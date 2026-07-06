@@ -1,0 +1,25 @@
+# Build output
+*.nvda-addon
+Maqamusic-source.zip
+*-source.zip
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# NVDA add-on template / SCons artifacts
+*.mo.bak
+manifest.ini.bak
+.sconsign.dblite
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db

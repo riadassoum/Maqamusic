@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Writing music as text: the Maqamusic (.mqm) format</title>
+</head>
+<body>
+<h1>Writing music as text: the Maqamusic (.mqm) format</h1>
+
+<p>This is a friendly guide to the Maqamusic text format — files that end in
+<code>.mqm</code>. Do not let the phrase "coding language" put you off: this is
+not real programming, and there is nothing hard about it. If you can write a
+shopping list, you can write an .mqm file. Each line is just one note, written in
+plain words and numbers, and you read and edit it in an ordinary text box.</p>
+
+<p>The whole point is control. A MIDI file is sealed — you cannot open it and fix a
+wrong note by hand. An .mqm file is wide open: every note is right there as text,
+so you can correct a pitch, nudge a timing, change an instrument, or rewrite a
+whole part, all in writing. And nothing is lost: when you turn a MIDI file into
+.mqm and back again without changing anything, you get exactly the same music,
+note for note.</p>
+
+<h2>The one thing to understand: a note is a line</h2>
+
+<p>Here is a single note:</p>
+
+<pre>0  480  C4  100</pre>
+
+<p>That is the whole idea. Four things, separated by spaces, in this order:</p>
+
+<ol>
+<li><strong>When it starts</strong> — here <code>0</code>, the very beginning.</li>
+<li><strong>How long it lasts</strong> — here <code>480</code>.</li>
+<li><strong>Which note</strong> — here <code>C4</code>, middle C.</li>
+<li><strong>How hard it is played</strong> — here <code>100</code> (loud-ish). This
+one is optional; leave it off and it defaults to 100.</li>
+</ol>
+
+<p>Start and length are measured in <em>ticks</em>. You do not need to worry about
+the exact number; just remember that bigger means later or longer. At the common
+setting of 480 ticks per quarter-note, a quarter-note lasts 480, an eighth-note
+240, a half-note 960. Two notes that start at the same tick sound together; a note
+that starts where the previous one ends follows it.</p>
+
+<h2>A first little tune</h2>
+
+<p>Put a few note-lines one after another and you have a melody:</p>
+
+<pre>0    480  C4  100
+480  480  D4  100
+960  480  E4  100
+1440 480  F4  100
+1920 960  G4  100</pre>
+
+<p>That is C, D, E, F, then a longer G — the first five notes of a scale, each a
+quarter-note apart, the last one held twice as long. Read it top to bottom and you
+can almost hear it.</p>
+
+<h2>Naming notes</h2>
+
+<p>A note is written as a letter, an optional sharp or flat, and an octave number:
+<code>C4</code> is middle C, <code>G4</code> the G above it, <code>C5</code> the C
+an octave up, <code>C3</code> an octave down. A sharp is <code>#</code> and a flat
+is <code>b</code>, so <code>F#4</code> is F-sharp and <code>Bb3</code> is B-flat.
+If you prefer, you can write a plain MIDI number instead of a name (<code>60</code>
+means C4) — names and numbers both work.</p>
+
+<h2>Quarter tones — the heart of maqam music</h2>
+
+<p>Arabic music lives in the notes between the piano keys, and .mqm handles them
+simply. After the velocity, add <code>cents=</code> and a small number to bend the
+note. A half-flat (the quarter tone a "b" gets you halfway to) is
+<code>cents=-50</code>; a half-sharp is <code>cents=+50</code>. You can be as
+precise as you like — <code>cents=-33</code> or <code>cents=+25.5</code> are fine.</p>
+
+<pre>0    480  E4  100  cents=-50
+480  480  B4  100  cents=-50</pre>
+
+<p>Those are the two half-flats of maqam Rast, written exactly. This is something
+ordinary sheet music and plain MIDI cannot do cleanly, and here it is just a small
+note on the end of a line.</p>
+
+<h2>Layers (tracks)</h2>
+
+<p>A real piece has several parts playing together — a melody, a bass, some
+percussion. Each part is a <strong>layer</strong>, and a layer begins with a line
+in square brackets that names it and sets its sound:</p>
+
+<pre>[track "Melody" program=40 channel=0]
+0    480  D4  100
+480  480  E4  100
+
+[track "Percussion" percussion channel=9]
+0    240  36  100
+240  240  38  100</pre>
+
+<p>Everything after a <code>[track ...]</code> line, until the next one, belongs to
+that layer. In the bracket line:</p>
+
+<ul>
+<li><code>"Melody"</code> is just a name you choose, in quotes.</li>
+<li><code>program=40</code> is the instrument (the General-MIDI sound number;
+40 is a violin, 0 a piano, 73 a flute, and so on). Leave it off for piano. When
+Maqamusic writes a file for you it adds the instrument's name as a comment after
+the header — for example <code># instrument: Violin</code> — so you always know
+what a program number means without looking it up.</li>
+<li><code>channel=0</code> is the MIDI channel; you can usually ignore it and let
+each layer take its own.</li>
+<li><code>pan=-0.5</code> would place the layer half-left in the stereo picture
+(<code>-1</code> full left, <code>1</code> full right, <code>0</code> centre).
+Leave it off for centre.</li>
+<li>The word <code>percussion</code> (or <code>drums</code>) marks a drum layer.
+On a drum layer the "pitch" is a drum: a number like <code>36</code> (kick) or
+<code>38</code> (snare), or a name like <code>kick</code>, <code>snare</code>,
+<code>hihat</code>, <code>tambourine</code>.</li>
+</ul>
+
+<h2>The top of the file</h2>
+
+<p>Before the first layer you can set a few things about the whole piece, each on
+a line starting with an at-sign. All of them are optional:</p>
+
+<pre>@title    My Piece
+@maqam    Rast
+@ppq      480
+@tempo    0 120
+@timesig  0 4/4</pre>
+
+<ul>
+<li><code>@title</code> and <code>@maqam</code> are just labels.</li>
+<li><code>@ppq</code> is the timebase — ticks per quarter-note (480 is typical).</li>
+<li><code>@tempo 0 120</code> means "at tick 0, the speed is 120 beats a minute".
+You can add more tempo lines at other ticks to speed up or slow down.</li>
+<li><code>@timesig 0 4/4</code> sets the time signature from tick 0.</li>
+</ul>
+
+<h2>Comments and blank lines</h2>
+
+<p>Anything after a <code>#</code> is a note to yourself, ignored when the file is
+read. Blank lines are ignored too, so you can space things out to keep them
+readable. (A <code>#</code> only starts a comment when it stands alone or follows a
+space, so a sharp like <code>F#4</code> is never mistaken for a comment.)</p>
+
+<pre># This is the answering phrase — a little softer.
+0    480  A4  70   # start gently
+480  480  G4  70</pre>
+
+<h2>One more option: tied notes</h2>
+
+<p>If you want a note to run smoothly into the next without re-striking, add the
+word <code>tied</code> at the end of its line. It is a small touch, useful for
+long, singing lines on the ney or strings.</p>
+
+<pre>0    480  D4  90  tied
+480  480  D4  90</pre>
+
+<h2>A complete little example</h2>
+
+<p>Here is a small but complete .mqm file — a melody and a drum, in maqam Rast. You
+could type this from scratch:</p>
+
+<pre>@title    First Steps in Rast
+@maqam    Rast
+@ppq      480
+@tempo    0 100
+
+[track "Ney" program=73 channel=0]
+# the scale of Rast going up, with its two half-flats
+0     480  C4  90
+480   480  D4  90
+960   480  E4  90   cents=-50
+1440  480  F4  90
+1920  480  G4  90
+2400  480  A4  90
+2880  480  B4  90   cents=-50
+3360  960  C5  90
+
+[track "Frame drum" percussion channel=9]
+0     240  36  100      # kick (dum)
+240   240  38  80       # snare (tak)
+480   240  36  100
+720   240  38  80</pre>
+
+<p>Read it through: the top sets the title, maqam, timebase and speed; the first
+layer is a ney playing the Rast scale up to the octave, with the two quarter-tones
+marked; the second layer is a simple frame-drum pattern. That is a real piece, and
+there is nothing in it you cannot see and change.</p>
+
+<h2>How you use it in Maqamusic</h2>
+
+<p>Open the layer editor (in the Files and MIDI menu). It shows any MIDI or .mqm
+file as layers; pick a layer and its notes appear as this same text, ready to
+edit. Change what you like, choose <em>Apply</em> to put your edits back, and hear
+the result — one layer on its own, or the whole piece. When you are happy, save it
+as an .mqm file to keep working on it later, or export it back to MIDI to share or
+play elsewhere. A file opened and exported again with no changes plays exactly the
+same, so you never lose anything by editing.</p>
+
+<h2>You do not even have to type</h2>
+
+<p>If you would rather not write the lines yourself, the editor's <strong>Notes</strong>
+menu adds them for you. Choose <em>Add a note here</em> (or press Control I) and a
+small dialog appears with everything as a list to pick from: the note, its
+accidental, the octave, a quarter-tone choice, the length (as familiar note values
+like "quarter note"), and how loud it is — or, on a drum layer, simply which drum.
+Pick your choices, press OK, and the note is written into the layer for you at the
+cursor. It is the same .mqm line you would have typed, so you can always see and
+adjust it afterwards.</p>
+
+<p>To hear what you are working on, put the cursor on a note and press F8 (or use
+<em>Play the note(s) at the cursor</em> on the Notes menu) to play just that note;
+select several lines first and it plays all of them. Press Control R to have the
+note under the cursor read out in words. So you can move through a layer note by
+note, hear each one, and fix anything that sounds wrong.</p>
+
+<h2>That is all there is to it</h2>
+
+<p>A note is a line: when, how long, which note, how hard. Layers start with a
+bracket line. A few at-lines at the top set the piece up. Quarter tones are a small
+<code>cents=</code> on the end. Everything else is comments and blank space to keep
+it readable. You now know the whole format — go and fix that note.</p>
+
+</body>
+</html>

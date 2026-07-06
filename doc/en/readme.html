@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Maqamusic for NVDA</title>
+<style>
+body{font-family:Georgia,serif;max-width:760px;margin:2em auto;padding:0 1em;line-height:1.5;color:#222}
+h1{border-bottom:2px solid #C8A24B;padding-bottom:.3em}
+h2{color:#8a6d2a;margin-top:1.6em}
+code{background:#f3efe6;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace}
+kbd{background:#eee;border:1px solid #ccc;border-bottom-width:2px;border-radius:4px;padding:1px 6px;font-family:Consolas,monospace;font-size:.9em}
+table{border-collapse:collapse;width:100%;margin:1em 0}
+td,th{border:1px solid #ddd;padding:7px 10px;text-align:left}
+th{background:#f3efe6}
+.note{background:#fbf7ec;border-left:3px solid #C8A24B;padding:.6em 1em;margin:1em 0}
+</style>
+</head>
+<body>
+<h1>Maqamusic</h1>
+
+<p>Maqamusic turns your computer keyboard into an accessible Arabic / oriental
+musical instrument that speaks through NVDA. It plays all twenty maqamat with
+exact quarter tones, lets you build compound maqamat (مقامات فرعية) live by
+swapping the lower and upper jins, and includes thirty-two instruments, flat and
+half-flat accidentals, transpose, and over thirty classic dum-tak rhythm cycles.</p>
+
+<p>All sound is synthesized inside the add-on in pure Python. There are no
+external dependencies and nothing to download separately, so it installs and
+runs anywhere NVDA does.</p>
+
+<div class="note">
+<strong>To play notes</strong> the add-on uses NVDA's raw-key feature, which
+requires <strong>NVDA 2025.1 or newer</strong>. On older NVDA the spoken
+commands (changing maqam, instrument, rhythm, etc.) still work, but the letter
+keys will not play notes.
+</div>
+
+<div class="note">
+<h3>A note from the author</h3>
+<p>I am happy with what Maqamusic has become. As far as I am concerned it is
+<strong>complete</strong>: it does what I set out for it to do, and I consider it
+finished. I will only update it if and when I decide it is truly necessary, and I
+do not expect to put much more of my time into it. Please treat it as a finished
+work rather than something with more features on the way.</p>
+<p>The source code of this add-on is <strong>free for anyone to use</strong>. You
+are welcome to take it and develop it further, fix or extend it, or build entirely
+new add-ons from it — whether they follow the same idea as Maqamusic or a
+completely different one. If this project is useful to you as a starting point,
+that is exactly what I hope for. (See the LICENSE file for the formal terms.)</p>
+</div>
+
+<h2>A short guide to Arabic music for Western players</h2>
+<p>If your musical background is Western, much of what this add-on does will feel
+unfamiliar at first — the notes “in the cracks” of the piano, the talk of jins
+and maqam, the long odd-numbered rhythms. This section explains the essentials so
+the rest of the add-on makes sense. None of it is required to start playing, but
+it will help you understand what you are hearing.</p>
+
+<h3>Quarter tones: the notes between the keys</h3>
+<p>Western music divides the octave into twelve equal semitones — the white and
+black keys of a piano — and a piano simply has no pitch between, say, E and E-flat.
+Arabic music uses those in-between pitches. The most important is the
+<strong>half-flat</strong> (also called a neutral or three-quarter-tone): a note
+lowered by roughly a <em>quarter</em> of a tone, half of a Western flat. So
+“E half-flat” sits midway between E and E-flat, in a place a piano cannot reach.
+These microtones are not out-of-tune Western notes; they are the heart of the
+sound, and a maqam that uses them sounds wrong if you round them to the nearest
+piano key. In this add-on the half-flat is its own accidental: hold <kbd>Alt</kbd>
+while playing a note to lower it a quarter tone, just as you would hold
+<kbd>Shift</kbd> for a full flat. (Note that quarter tones are a tuning system, not
+a fixed grid — different regions and performers tune them slightly differently. The
+add-on uses a consistent, widely-accepted tuning.)</p>
+
+<h3>Maqam: a mode, not a scale</h3>
+<p>A <strong>maqam</strong> (plural <em>maqamat</em>) is often translated as
+“scale,” but it is closer to a Western <em>mode</em> with extra rules. A maqam
+defines not just which notes are available but how a melody is expected to move
+through them: where it begins, which notes it leans on, how it ascends and
+descends, and where it pauses. Two maqamat can share the very same notes yet feel
+completely different because their melodic behaviour differs. Where Western music
+leans on <em>harmony</em> — chords moving underneath a melody — traditional Arabic
+music is <strong>melodic and heterophonic</strong>: one melodic line, elaborated,
+with little or no chordal accompaniment. There is no chord progression driving the
+piece; the maqam itself supplies the colour and the sense of journey.</p>
+
+<h3>Jins: the building blocks</h3>
+<p>Each maqam is built from smaller note-groups called <strong>ajnas</strong>
+(singular <em>jins</em>, from the Greek <em>genos</em>). A jins is a short run of
+three, four, or five notes with a characteristic flavour — Rast, Bayati, Hijaz,
+Kurd, Saba and so on. A maqam is typically a <em>lower</em> jins on its first note
+joined to an <em>upper</em> jins higher up. Change the upper jins and you change
+the maqam: the same lower Rast with a Hijaz on top becomes one maqam, with a
+Nahawand on top another. This add-on lets you do exactly that in real time — swap
+the lower or upper jins and the scale rebuilds under your fingers, announcing the
+new maqam by name when it recognises the combination. The Hijaz jins, with its
+wide step between the second and third notes, is the sound a Western listener most
+often associates with “Middle Eastern” music.</p>
+
+<h3>Iqa‘: the rhythmic cycles</h3>
+<p>Rhythm in Arabic music is organised into repeating cycles called
+<strong>iqa‘at</strong> (singular <em>iqa‘</em>), built from two basic drum
+sounds: the <strong>dum</strong> (a low, resonant stroke, written D) and the
+<strong>tak</strong> (a high, sharp stroke, written T), separated by rests. A
+percussionist learns the skeleton of a cycle and then ornaments it. Unlike the
+steady 4/4 of most Western pop, these cycles come in a huge range of lengths,
+including odd metres that feel “limping” to a Western ear — 5/8, 7/8, 9/8, even
+13/4 — such as the famous Samai Thaqil in 10/8. This add-on plays over thirty of
+them; press <kbd>NVDA+Shift+B</kbd> to have a cycle’s dums, taks and rests read
+aloud so you can learn it by ear, and <kbd>NVDA+Shift+Y</kbd> to pick one from a
+list.</p>
+
+<h3>Tarab and ornamentation</h3>
+<p>A last idea worth knowing is <strong>tarab</strong> — the state of deep
+musical enchantment that a skilful performance aims to create in its listeners.
+It is reached less through composition than through <em>ornamentation</em> and
+subtle pitch inflection: slides, trills, vibrato, and tiny bends around the notes
+of the maqam. The pitch wheel in this add-on (the arrow keys) exists for this —
+gentle bends and vibrato are not decoration in Arabic music, they are the
+expression itself. If a maqam scale sounds bare when you play it straight, that is
+expected; the life is in how you shape each note.</p>
+
+<h2>Getting started</h2>
+<ol>
+<li>Press <kbd>NVDA+Shift+M</kbd> to turn the keyboard on. NVDA announces the
+current maqam and instrument.</li>
+<li>Play the three bottom letter rows. Each row is one octave of the maqam, and
+the rows are stacked: the <strong>Z row</strong> is the low octave, the
+<strong>A row</strong> one octave higher, the <strong>Q row</strong> one octave
+higher again. The same column on Z, A and Q is the same note in three octaves.</li>
+<li>Press <kbd>NVDA+Shift+M</kbd> again to turn it off and give your keyboard
+back to normal typing.</li>
+</ol>
+
+<p>Keys are read by physical position, so the layout is identical on any
+keyboard language (Arabic, French, Dvorak, and so on).</p>
+
+<p><strong>Prefer not to memorise shortcuts?</strong> You don't have to. Press
+<kbd>NVDA+Alt+M</kbd> to open the add-on's menu bar, and you can reach
+<em>everything</em> from there. The menus are grouped the way the app itself is
+organised — <strong>Performance</strong> (playing live: demonstrate, drone,
+metronome, rhythm, jam along, octave, tempo and volume), <strong>Maqam &amp;
+rhythm</strong> (choosing a maqam, building a compound maqam from its ajnas,
+choosing an iqa'), <strong>Sound</strong> (instrument, sound engine, effects),
+<strong>Studio</strong> (record, the saved-recordings library, presets, layers,
+the mixer, arrangement, the note editor, every transform, and analysis),
+<strong>Files &amp; MIDI</strong> (open, play and convert files, export your
+recording, connect a MIDI keyboard), and <strong>Learn</strong> (the maqam theory
+guide and the ear-training practice). Each top menu opens onto labelled submenus,
+so the whole feature set is laid out in front of you. It is a classic menu bar, so
+it works exactly the way you expect: <kbd>Left</kbd> and <kbd>Right</kbd> arrows
+move between the top-level menus, <kbd>Up</kbd> and <kbd>Down</kbd> move through a
+menu's items, <kbd>Enter</kbd> chooses one, and <kbd>Escape</kbd> closes the menu.
+Where a menu has a submenu, <kbd>Right</kbd> opens it and <kbd>Left</kbd> closes
+it again. Each item also shows its keyboard shortcut beside it, so the menu
+doubles as a way to learn the shortcuts for the few things you do often. The only
+shortcut worth remembering is <kbd>NVDA+Alt+M</kbd> for the menu itself (and
+<kbd>NVDA+Shift+M</kbd> to turn the keyboard on and off).</p>
+
+<h2>Playing</h2>
+<table>
+<tr><th>Key</th><th>Action</th></tr>
+<tr><td>Bottom three letter rows</td><td>Play notes; left to right ascends the scale</td></tr>
+<tr><td><kbd>Shift</kbd> + a letter</td><td>Play that note <em>flat</em> (a semitone lower)</td></tr>
+<tr><td><kbd>Alt</kbd> + a letter</td><td>Play that note <em>half-flat</em> (a quarter-tone lower)</td></tr>
+<tr><td><kbd>1</kbd>–<kbd>0</kbd></td><td>Select the first ten maqamat (Rast is <kbd>1</kbd>)</td></tr>
+<tr><td><kbd>Shift</kbd> + <kbd>1</kbd>–<kbd>0</kbd></td><td>Select the second ten maqamat (numbers 11–20), so all twenty are reachable from the number row</td></tr>
+<tr><td><kbd>-</kbd> / <kbd>=</kbd></td><td>Transpose down / up a semitone</td></tr>
+<tr><td><kbd>Backspace</kbd></td><td>Reset the jins to the maqam's default</td></tr>
+<tr><td><kbd>Space</kbd></td><td>Stop all sound</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Stop all sound and turn the keyboard off</td></tr>
+<tr><td><kbd>F1</kbd></td><td>Open the command reference window (arrow keys to read, Copy and Close buttons)</td></tr>
+</table>
+
+<h2>Playing aids</h2>
+<p>While the keyboard is on you can layer a <strong>drone</strong> (ison) on the
+tonic with <kbd>NVDA+Ctrl+D</kbd>, run a <strong>metronome</strong> with
+<kbd>NVDA+Ctrl+M</kbd>, or start a <strong>rhythm</strong> pattern with
+<kbd>NVDA+Shift+R</kbd> and improvise over it. <strong>No-sustain mode</strong>
+(<kbd>NVDA+Ctrl+S</kbd>) makes every instrument play short, plucked notes; the
+<strong>hold pedal</strong> (<kbd>NVDA+Ctrl+H</kbd>) keeps sustained instruments
+ringing. The tempo slider drives the metronome and rhythm together
+(<kbd>NVDA+Ctrl+=</kbd> / <kbd>-</kbd>).</p>
+
+<h2>Commands</h2>
+<p>All commands are assignable in NVDA's Input Gestures dialog (under the
+"Maqamusic" category). The defaults are:</p>
+<table>
+<tr><th>Command</th><th>Default gesture</th></tr>
+<tr><td>Toggle the keyboard on/off</td><td><kbd>NVDA+Shift+M</kbd></td></tr>
+<tr><td>Stop all sound (stay in play mode)</td><td><kbd>NVDA+Shift+Space</kbd> (or <kbd>Space</kbd> while playing)</td></tr>
+<tr><td>Stop sound and exit play mode</td><td><kbd>NVDA+Shift+Esc</kbd> (or <kbd>Esc</kbd> while playing)</td></tr>
+<tr><td>Next / previous maqam</td><td><kbd>NVDA+Shift+Right</kbd> / <kbd>Left</kbd></td></tr>
+<tr><td>Choose a maqam from a list</td><td><kbd>NVDA+Shift+O</kbd></td></tr>
+<tr><td>Jump to first maqam (Rast)</td><td><kbd>NVDA+Ctrl+Home</kbd></td></tr>
+<tr><td>Next / previous instrument</td><td><kbd>NVDA+Shift+Down</kbd> / <kbd>Up</kbd></td></tr>
+<tr><td>Choose an instrument from a list</td><td><kbd>NVDA+Shift+L</kbd></td></tr>
+<tr><td>Next / previous instrument bank (+/-10)</td><td><kbd>NVDA+Alt+Down</kbd> / <kbd>Up</kbd></td></tr>
+<tr><td>Announce current instrument</td><td><kbd>NVDA+Ctrl+I</kbd></td></tr>
+<tr><td>Cycle upper jins (build a compound maqam)</td><td><kbd>NVDA+Ctrl+Right</kbd> / <kbd>Left</kbd></td></tr>
+<tr><td>Cycle lower jins</td><td><kbd>NVDA+Ctrl+Shift+Right</kbd> / <kbd>Left</kbd></td></tr>
+<tr><td>Announce current jins</td><td><kbd>NVDA+Ctrl+J</kbd></td></tr>
+<tr><td>Reset jins to the maqam's own</td><td><kbd>Backspace</kbd> (while playing)</td></tr>
+<tr><td>Transpose up / down a semitone</td><td><kbd>=</kbd> / <kbd>-</kbd> (while playing)</td></tr>
+<tr><td>Toggle drone (ison)</td><td><kbd>NVDA+Ctrl+D</kbd></td></tr>
+<tr><td>Toggle metronome</td><td><kbd>NVDA+Ctrl+M</kbd></td></tr>
+<tr><td>Toggle rhythm</td><td><kbd>NVDA+Shift+R</kbd></td></tr>
+<tr><td>Next rhythm pattern</td><td><kbd>NVDA+Ctrl+R</kbd></td></tr>
+<tr><td>Choose a rhythm from a list</td><td><kbd>NVDA+Shift+Y</kbd></td></tr>
+<tr><td>Read out the beats of the current rhythm</td><td><kbd>NVDA+Shift+B</kbd></td></tr>
+<tr><td>Announce current rhythm</td><td><kbd>NVDA+Ctrl+Shift+R</kbd></td></tr>
+<tr><td>Faster / slower tempo</td><td><kbd>NVDA+Ctrl+=</kbd> / <kbd>NVDA+Ctrl+-</kbd></td></tr>
+<tr><td>Tap tempo (tap in rhythm)</td><td><kbd>NVDA+Shift+T</kbd></td></tr>
+<tr><td>Toggle no-sustain (short notes)</td><td><kbd>NVDA+Ctrl+S</kbd></td></tr>
+<tr><td>Toggle hold pedal (keep sustained notes ringing)</td><td><kbd>NVDA+Ctrl+H</kbd></td></tr>
+<tr><td>Toggle speaking note names as you play</td><td><kbd>NVDA+Shift+N</kbd></td></tr>
+<tr><td>Announce the notes of the current scale</td><td><kbd>NVDA+Shift+S</kbd></td></tr>
+<tr><td>Where am I? (speak full state)</td><td><kbd>NVDA+Shift+W</kbd></td></tr>
+<tr><td>Play the current scale (ascending and descending)</td><td><kbd>NVDA+Ctrl+P</kbd></td></tr>
+<tr><td>Play a characteristic phrase (sayr) of the maqam</td><td><kbd>NVDA+Ctrl+Shift+P</kbd></td></tr>
+<tr><td>Describe the maqam (family and character)</td><td><kbd>NVDA+Shift+I</kbd></td></tr>
+<tr><td>Jump to a random maqam</td><td><kbd>NVDA+Ctrl+Shift+G</kbd></td></tr>
+<tr><td>Toggle reverb (sense of space)</td><td><kbd>NVDA+Ctrl+Shift+V</kbd></td></tr>
+<tr><td>Play the tonic as a pitch reference</td><td><kbd>NVDA+Ctrl+K</kbd></td></tr>
+<tr><td>Shift the whole keyboard up / down an octave</td><td><kbd>NVDA+Ctrl+Up</kbd> / <kbd>Down</kbd></td></tr>
+<tr><td>Louder / quieter</td><td><kbd>NVDA+Ctrl+PageUp</kbd> / <kbd>PageDown</kbd></td></tr>
+<tr><td>Start / stop recording your playing</td><td><kbd>F2</kbd> or <kbd>NVDA+Ctrl+E</kbd></td></tr>
+<tr><td>Play back your recording</td><td><kbd>F3</kbd> or <kbd>NVDA+Ctrl+Y</kbd></td></tr>
+<tr><td>Clear your recording</td><td><kbd>F7</kbd> or <kbd>NVDA+Ctrl+Shift+E</kbd></td></tr>
+<tr><td>Save the current recording to a file</td><td><kbd>F4</kbd> or <kbd>NVDA+Ctrl+W</kbd></td></tr>
+<tr><td>Select previous / next saved recording</td><td><kbd>F8</kbd> / <kbd>F9</kbd> (or <kbd>NVDA+Ctrl+Comma</kbd> / <kbd>NVDA+Ctrl+Period</kbd>)</td></tr>
+<tr><td>Load the selected saved recording</td><td><kbd>F5</kbd> or <kbd>NVDA+Ctrl+L</kbd></td></tr>
+<tr><td>Delete the selected saved recording</td><td><kbd>F6</kbd> or <kbd>NVDA+Ctrl+Delete</kbd></td></tr>
+<tr><td>Reset everything to defaults</td><td><kbd>NVDA+Ctrl+Shift+Backspace</kbd></td></tr>
+<tr><td>Speak the help summary</td><td><kbd>NVDA+Shift+H</kbd></td></tr>
+<tr><th colspan="2">Studio (3.0)</th></tr>
+<tr><td>Record / finish a layer (overdub)</td><td><kbd>NVDA+Alt+L</kbd></td></tr>
+<tr><td>Play all layers together</td><td><kbd>NVDA+Alt+P</kbd></td></tr>
+<tr><td>Undo the last layer</td><td><kbd>NVDA+Alt+Z</kbd></td></tr>
+<tr><td>Clear all layers</td><td><kbd>NVDA+Alt+C</kbd></td></tr>
+<tr><td>Export layers as multi-track MIDI</td><td><kbd>NVDA+Alt+Shift+L</kbd></td></tr>
+<tr><td>Open and play a MIDI file</td><td><kbd>NVDA+Alt+O</kbd></td></tr>
+<tr><td>Export the recording as MIDI</td><td><kbd>NVDA+Alt+E</kbd></td></tr>
+<tr><td>Export the recording as MusicXML</td><td><kbd>NVDA+Alt+X</kbd></td></tr>
+<tr><td>Export the recording as ABC notation</td><td><kbd>NVDA+Alt+A</kbd></td></tr>
+<tr><td>Analyse the recording's maqam</td><td><kbd>NVDA+Alt+D</kbd></td></tr>
+<tr><td>Transpose the recording (type semitones)</td><td><kbd>NVDA+Alt+T</kbd></td></tr>
+<tr><td>Retune the recording to the current maqam</td><td><kbd>NVDA+Alt+R</kbd></td></tr>
+<tr><td>Quantize the recording (snap to the beat)</td><td><kbd>NVDA+Ctrl+Alt+Q</kbd></td></tr>
+<tr><td>Add swing / humanize the recording</td><td><kbd>NVDA+Ctrl+Alt+W</kbd> / <kbd>H</kbd></td></tr>
+<tr><td>Add a drone (ison) on the tonic</td><td><kbd>NVDA+Ctrl+Alt+D</kbd></td></tr>
+<tr><td>Use my recording again (forget the loaded MIDI)</td><td><kbd>NVDA+Alt+U</kbd></td></tr>
+<tr><th colspan="2">Note editor (3.0)</th></tr>
+<tr><td>Next / previous note (plays and is read)</td><td><kbd>NVDA+Ctrl+Alt+N</kbd> / <kbd>B</kbd></td></tr>
+<tr><td>First / last note</td><td><kbd>NVDA+Ctrl+Alt+Home</kbd> / <kbd>End</kbd></td></tr>
+<tr><td>Where am I (note number, name)</td><td><kbd>NVDA+Shift+Q</kbd></td></tr>
+<tr><td>Raise / lower a semitone</td><td><kbd>NVDA+Ctrl+Alt+I</kbd> / <kbd>K</kbd></td></tr>
+<tr><td>Quarter-flat / quarter-sharp / natural</td><td><kbd>NVDA+Ctrl+Alt+V</kbd> / <kbd>Y</kbd> / <kbd>C</kbd></td></tr>
+<tr><td>Longer / shorter</td><td><kbd>NVDA+Ctrl+Alt+L</kbd> / <kbd>O</kbd></td></tr>
+<tr><td>Louder / quieter</td><td><kbd>NVDA+Ctrl+Alt+U</kbd> / <kbd>J</kbd></td></tr>
+<tr><td>Nudge earlier / later</td><td><kbd>NVDA+Ctrl+Alt+R</kbd> / <kbd>T</kbd></td></tr>
+<tr><td>Change the edit grid</td><td><kbd>NVDA+Shift+G</kbd></td></tr>
+<tr><td>Delete / insert a note</td><td><kbd>NVDA+Ctrl+Alt+X</kbd> / <kbd>Insert</kbd></td></tr>
+<tr><td>Undo / redo edit</td><td><kbd>NVDA+Ctrl+Alt+Z</kbd> / <kbd>NVDA+Shift+Z</kbd></td></tr>
+<tr><td>Open the keyboard menu</td><td><kbd>NVDA+Alt+M</kbd></td></tr>
+<tr><th colspan="2">Mixer (3.0, after recording layers)</th></tr>
+<tr><td>Select next / previous layer</td><td><kbd>NVDA+Ctrl+Alt+Down</kbd> / <kbd>Up</kbd></td></tr>
+<tr><td>Selected layer louder / quieter</td><td><kbd>NVDA+Ctrl+Alt+PageUp</kbd> / <kbd>PageDown</kbd></td></tr>
+<tr><td>Pan selected layer left / right</td><td><kbd>NVDA+Ctrl+Alt+Left</kbd> / <kbd>Right</kbd></td></tr>
+<tr><td>Mute / unmute the selected layer</td><td><kbd>NVDA+Ctrl+Alt+M</kbd></td></tr>
+<tr><td>Solo / unsolo the selected layer</td><td><kbd>NVDA+Ctrl+Alt+S</kbd></td></tr>
+<tr><td>Reset the selected layer (0 dB, centre)</td><td><kbd>NVDA+Ctrl+Alt+Backspace</kbd></td></tr>
+<tr><td>Fade the selected layer in / out</td><td><kbd>NVDA+Ctrl+Alt+F</kbd> / <kbd>G</kbd></td></tr>
+<tr><td>Clear the selected layer's fade</td><td><kbd>NVDA+Ctrl+Alt+Delete</kbd></td></tr>
+<tr><td>Play the mix (volumes, mutes, solos, fades applied)</td><td><kbd>NVDA+Ctrl+Alt+P</kbd></td></tr>
+<tr><th colspan="2">Arrangement (3.0, after recording layers)</th></tr>
+<tr><td>Play your layers repeated as a longer piece</td><td><kbd>NVDA+Ctrl+Alt+A</kbd></td></tr>
+<tr><td>More / fewer repeats</td><td><kbd>NVDA+Ctrl+Alt+=</kbd> / <kbd>-</kbd></td></tr>
+<tr><td>Export the repeated piece as MIDI</td><td><kbd>NVDA+Ctrl+Alt+E</kbd></td></tr>
+<tr><th colspan="2">Loaded MIDI file (3.0)</th></tr>
+<tr><td>Play / stop the loaded MIDI file</td><td><kbd>NVDA+Alt+Space</kbd></td></tr>
+<tr><td>Turn looping on / off</td><td><kbd>NVDA+Alt+J</kbd></td></tr>
+<tr><td>Previous / next MIDI file in the folder</td><td><kbd>NVDA+Alt+,</kbd> / <kbd>.</kbd></td></tr>
+<tr><td>Describe the loaded MIDI file</td><td><kbd>NVDA+Alt+I</kbd></td></tr>
+<tr><td>Stop studio playback</td><td><kbd>NVDA+Alt+S</kbd></td></tr>
+</table>
+
+<div class="note">
+<strong>Speaking the notes is off by default</strong> so playing is quiet. Turn
+it on with <kbd>NVDA+Shift+N</kbd> when you are learning — NVDA will then say
+the scale degree and note name of each key you play.
+</div>
+
+<h2>Building compound maqamat (مقامات فرعية)</h2>
+<p>A maqam is a lower jins (tetrachord) on the tonic plus an upper jins on the
+fourth or fifth degree. Cycle either one with the jins commands and the scale
+rebuilds live. For example, from Rast, cycling the upper jins to Hijaz gives
+<strong>Suznak</strong>; to Nahawand gives <strong>Nairuz</strong>. From Bayati,
+an upper Kurd gives <strong>Bayati Shuri</strong>, an upper Bayati gives
+<strong>Husseini</strong>. NVDA announces the result by name when it is a known
+maqam, otherwise as "lower / upper".</p>
+
+<h2>Maqamat included</h2>
+<p>Rast, Bayati, Hijaz, Saba, Kurd, Nahawand, Ajam, Sikah, Suznak, Nikriz, Athar
+Kurd, Hijazkar, Bayati Shuri, Farahfaza, Mahur, Awj Ara, Shawq Afza, Lami, Saba
+Zamzam, Bayati Husseini — plus the compound maqamat you build from their ajnas.
+Sikah is the head of its own family: keep its lower trichord and change the upper
+jins to reach Huzam, Iraq or Bastanigar.</p>
+
+<h2>Rhythms included</h2>
+<p>Over thirty Arabic rhythmic cycles (iqa‘at), grouped by their time signature:
+Malfuf, Ayyub, Fallahi, Wahda Saghira and Karachi (2/4); Samai Darij (3/4) and
+Samai Saraband (3/8); Maqsum, Baladi, Saidi, Wahda, Wahda wa Nuss, Rumba, Zaffa
+and Nawari (4/4); Thurayya (5/8); Sudasi (6/4) and Yuruk Semai (6/8); Dawr Hindi
+(7/8) and Nawakht (7/4); Masmudi Kabir, Chiftetelli, Wahda Kabira, Katakufti and
+Bambi (8/4–8/8); Aqsaq and Karsilama (9/8); Samai Thaqil, Jurjina (10/8) and
+Mudawwar Shami (10/4); ‘Awis (11/8); Murabba‘ (13/4); and Mukhammas (16/4).</p>
+<p>Choose a rhythm from a searchable list with <kbd>NVDA+Shift+Y</kbd> (type the
+first letters to jump), step through them with <kbd>NVDA+Ctrl+R</kbd>, turn the
+rhythm on or off with <kbd>NVDA+Shift+R</kbd>, and have its skeleton read out to
+you — every dum, tak and rest — with <kbd>NVDA+Shift+B</kbd>.</p>
+
+<p><strong>Ornamented rhythms.</strong> Every iqa' can be played either as its
+bare skeleton — the defining pattern of strong dum and tak strokes — or in an
+<em>ornamented</em> form, in which the spaces between those strokes are filled
+with light finger taps, the way a real riqq or tabla player decorates the cycle
+to give it life and forward motion. The ornaments never change the rhythm: every
+dum and tak stays exactly where it was, and only the silent moments are coloured
+with soft strokes. Turn ornamentation on or off in the Maqamusic settings (under
+NVDA's Settings, in the Maqamusic category), from the Maqam &amp; rhythm menu, or
+with its command in the command list. It is off by default, so you hear the clean
+skeleton until you ask for the embellished version.</p>
+
+<div class="note">
+<strong>No sound?</strong> While the keyboard is on, press <kbd>NVDA+Ctrl+T</kbd>
+to play a test note. NVDA will say which audio engine is active. If you still
+hear nothing, make sure your speakers work in other programs and that NVDA's
+own audio ducking is not muting other sounds.
+</div>
+
+<h2>A note on sound</h2>
+<p>This add-on synthesizes its sound in pure Python so it can be shared as a
+single file with no dependencies. The built-in timbres are intentionally simpler
+than a dedicated audio application, and there may be a little latency on very fast
+passages. For a richer sound you don't need anything separate: the add-on includes
+two fuller engines you can switch to — a SoundFont engine (play any .sf2 you like),
+and an enhanced WebAudio engine that runs the full Web Audio simulator inside a
+browser view. See "Sound engines" below.</p>
+
+<h2>Sound engines: built-in, SoundFont, and WebAudio</h2>
+<p>The add-on has three sound engines you can switch between, in the settings or
+by pressing <kbd>NVDA+Shift+E</kbd> (which cycles through them):</p>
+<p><strong>Built-in (recommended).</strong> A pure-Python engine that synthesises
+the sound directly inside NVDA. It is reliable, needs nothing extra, and is the
+default. All of this add-on's features work in this mode.</p>
+<p><strong>SoundFont — sample playback.</strong> This engine plays real recorded
+instrument samples from a SoundFont (.sf2) file, which sounds more realistic than
+synthesis. It needs no installation: the add-on includes a General MIDI
+SoundFont and plays it itself. Highlights:</p>
+<ul>
+<li>All <strong>128 General MIDI instruments</strong> are available. With this
+engine the next/previous instrument commands and the instrument list in settings
+move through the full General MIDI set.</li>
+<li>Quarter tones work fully — the engine pitches the samples freely, so every
+maqam's microtones are exact.</li>
+<li>You can build a <strong>library of your own .sf2 files</strong> in the
+settings. Use "Add .sf2 file" to add a SoundFont to the list, pick any entry and
+choose "Use selected" to switch to it, and "Remove from list" to take one off the
+list again. Every SoundFont you add stays in the list across sessions, so you can
+switch between them freely. The bundled General MIDI SoundFont is always first and
+cannot be removed; removing any other entry only takes it off the list — it never
+deletes the file from your disk. Ogg-compressed SoundFonts (often .sf3) are not
+supported — use an uncompressed .sf2.</li>
+<li>The settings also list some <strong>well-known free SoundFonts you can
+download</strong>. Pick one to read a short description, then "Copy download link"
+to put its address on the clipboard (paste it into your browser to download), or
+try "Open link in browser". After downloading a file, add it with "Add .sf2
+file".</li>
+<li>Everything else — drone, metronome, rhythm, recording, all the commands —
+keeps working the same; only the way the notes sound changes.</li>
+</ul>
+<p><strong>Enhanced WebAudio (experimental — use at your own risk).</strong> This
+opens the full WebAudio version of the simulator inside a browser view that is
+embedded in NVDA (it does not open a normal web page or browser window). It can
+sound richer, but please understand the trade-offs before relying on it:</p>
+<ul>
+<li><strong>It is experimental and provided as-is. Use it at your own risk.</strong>
+It depends on a browser engine being present on your computer (the Microsoft
+WebView2 runtime, which is built into current versions of Windows). If that
+engine is not available, the add-on will offer to download Microsoft's free
+WebView2 installer for you — choose Yes, run the small installer once, then open
+the enhanced engine again. Until then, the built-in and SoundFont engines work
+without it.</li>
+<li>Because it runs inside a browser view, NVDA intercepts every
+<kbd>NVDA+…</kbd> shortcut before the page can see it. So in this mode the same
+commands use the <kbd>Ctrl</kbd> family with the very same keys and meanings —
+for example <kbd>Ctrl+D</kbd> for the drone where the built-in engine uses
+<kbd>NVDA+Ctrl+D</kbd>. The letter rows, <kbd>Shift</kbd> for flat, <kbd>Alt</kbd>
+for half-flat, and the number row are identical in both. Press <kbd>F1</kbd>
+inside the enhanced engine for its full command list.</li>
+<li>Close the enhanced engine window (Escape, or close the window) to return to
+the built-in engine.</li>
+</ul>
+
+<h2>MIDI keyboard</h2>
+<p>You can play the Maqam Keyboard from a hardware MIDI keyboard. Press
+<kbd>NVDA+Shift+K</kbd> (or use the button in settings) to connect or disconnect
+the first MIDI device found. Notes you play on the controller sound through
+whichever engine is active, and the controller's extras work too:</p>
+<ul>
+<li><strong>Snap to maqam.</strong> By default, each MIDI key is snapped to the
+nearest note of the current maqam — including quarter tones — so a normal piano-
+style keyboard plays the maqam correctly. You can turn this off in settings to
+play straight equal-tempered pitches instead.</li>
+<li><strong>Sustain pedal.</strong> A sustain pedal (controller 64) holds notes
+while pressed and releases them when you lift it.</li>
+<li><strong>Pitch-bend wheel</strong> bends the pitch up or down (two semitones
+either way).</li>
+<li><strong>Program change.</strong> Selecting a sound on the controller changes
+the instrument here too.</li>
+</ul>
+<p>Choosing the instrument is also easy from the computer keyboard: press
+<kbd>NVDA+Shift+L</kbd> to open a list of instruments. The list reads each item
+as you arrow through it, and you can type a number or a letter to jump (so "7"
+jumps among instruments numbered 7, and "f" jumps to Flute, French Horn, and so
+on). With the SoundFont engine this list holds all 128 General MIDI instruments.
+You can also step instruments without the list using <kbd>NVDA+Shift+Down/Up</kbd>
+(by one) or <kbd>NVDA+Alt+Down/Up</kbd> (by ten).</p>
+
+<h2>Converting between audio and MIDI</h2>
+<p>Maqamusic can convert a recording into MIDI, and a MIDI file into audio. Both
+live under NVDA's menu in <strong>Files &amp; MIDI &rarr; Convert audio and
+MIDI</strong>.</p>
+<h3>Audio to MIDI (transcribe a recording)</h3>
+<p>This listens to an audio file and writes out the notes it hears as a MIDI file.
+It works entirely on your computer. It is at its best on clear, simple material —
+a solo instrument, a single voice, a clean melody — and it is quarter-tone aware,
+so a maqam played on an oud or ney keeps its microtones. On a dense full-band mix
+it still works, but expect it to catch the strongest notes rather than every
+detail; think of it as a helpful sketch of the music, not a perfect score.</p>
+<p>Before it starts you can set a <strong>sensitivity</strong> with a slider:
+higher catches more of the quieter, subtler notes (at the risk of some spurious
+ones), while lower keeps only the clear, strong notes. If the result has too many
+stray notes, lower it; if it misses notes you can hear, raise it.</p>
+<h3>MIDI to audio (render a file to sound)</h3>
+<p>This plays a MIDI file and records the result to an audio file, using whichever
+sound you're set to: if the SoundFont engine is your current engine, the audio is
+rendered with your chosen SoundFont; otherwise it uses the built-in instrument. It
+does not play through the speakers — it writes straight to a file — so it is
+faster than listening in real time.</p>
+<h3>Progress, cancelling, and what happens if it seems stuck</h3>
+<p>While a conversion runs, a small dialog shows a status line and a percentage
+progress bar, with a <strong>Cancel</strong> button. Your keyboard works normally
+in this dialog and in the file pickers — the musical keys don't get in the way.
+The work runs in the background, so you can close the add-on's own window and the
+conversion keeps going. If the progress sits at zero for a while, the dialog will
+tell you the likely reason — most often that FFmpeg isn't installed for a
+compressed file, in which case it suggests using WAV instead.</p>
+<h3>WAV always; MP3 and others when FFmpeg is present</h3>
+<p>WAV files are read and written directly and need nothing extra. Compressed
+formats — MP3, M4A, OGG, FLAC — need <strong>FFmpeg</strong>, a free tool, to be
+installed on your computer. If FFmpeg is found, those formats appear as choices
+automatically; if not, the add-on simply works with WAV (and tells you if you pick
+a format it can't handle). To add MP3 support, install FFmpeg and make sure it's on
+your system PATH.</p>
+
+<h2>Settings</h2>
+<p>Open NVDA's menu, then Preferences, then Settings, and choose the
+<strong>Maqam Keyboard</strong> category. There you can set the starting maqam,
+instrument, rhythm, tempo, master volume, transpose, and octave shift; the drone
+and rhythm volumes; and several behaviour options — speaking note names and
+whether to say the full name or just the scale degree, announcing "flat" and
+"half-flat" on accidentals, interrupting speech on each note, speaking degree
+names while the scale plays, starting in short-note mode, starting the drone
+automatically, whether the maqam and instrument lists wrap around, and whether
+to announce the maqam and instrument when the keyboard turns on. These are the
+defaults each time you turn the keyboard on.</p>
+<p>Three audio options also live here: <strong>rhythm ornamentation</strong>
+(soft fill strokes between the main beats), <strong>true stereo for the built-in
+engine</strong> (widens its sound across the two channels so a note sounds stereo
+rather than the identical mono signal in both speakers; on by default, and it
+never disturbs tracks that are deliberately panned), and — on newer NVDA —
+<strong>WASAPI output for the SoundFont engine</strong> (NVDA's modern sound
+system, which can lower latency and follows NVDA's chosen output device, falling
+back to the classic output automatically if it isn't available).</p>
+<p>A group of <strong>playing-feel</strong> options lets you shape how the keys
+respond: the <strong>note loudness</strong> (velocity) of each key; making the
+<strong>upper rows louder and the lower rows softer</strong> so playing has some
+natural dynamics; how long a <strong>released note keeps ringing</strong>; what the
+<strong>drone plays</strong> (the tonic, the fifth, or both); the
+<strong>metronome and rhythm click loudness</strong>; and whether the
+<strong>octave-shift shortcut keys</strong> are active. A few
+<strong>feedback</strong> options add a short confirming <strong>beep when the
+maqam changes</strong>, turn the brief on-screen and braille
+<strong>confirmations</strong> on or off, and switch to
+<strong>shorter, terser spoken read-outs</strong> if you prefer less chatter.</p>
+<p>Finally, the <strong>audio-and-MIDI conversion</strong> options set the
+defaults for the conversion tools: the starting <strong>sensitivity</strong> for
+audio-to-MIDI (also remembered from the slider each time), whether to keep
+<strong>quarter tones</strong>, whether to <strong>estimate the tempo</strong>, the
+shortest transcribed note to keep (in milliseconds), the <strong>audio
+bitrate</strong> for MP3 and other compressed files, and the extra decay
+<strong>tail</strong> added when rendering MIDI to audio.</p>
+
+<h2>Saved recordings</h2>
+<p>Recordings can now be saved to disk so they survive restarts. While playing,
+record with <kbd>NVDA+Ctrl+E</kbd>, then save with <kbd>NVDA+Ctrl+W</kbd>. To
+recall one later, step through your saved recordings with <kbd>NVDA+Ctrl+.</kbd>
+and <kbd>NVDA+Ctrl+,</kbd> (each is announced with its number, note count, and
+maqam), load the selected one with <kbd>NVDA+Ctrl+L</kbd>, then play it with
+<kbd>NVDA+Ctrl+Y</kbd>. Delete the selected one with <kbd>NVDA+Ctrl+Delete</kbd>.
+Recordings are stored as small files in your NVDA user configuration folder.</p>
+
+<h2>Practice and ear training</h2>
+<p>Maqamusic includes a set of spoken, fully keyboard-driven practice games made
+for ear training in the maqam tradition — the kind of intervals and tunings that
+Western ear-training tools never cover. Open it from the menu
+(<kbd>NVDA+Alt+M</kbd>, Theory, Practice) or with <kbd>NVDA+Alt+B</kbd>. A small
+window opens that owns the keyboard, so single keys answer instantly: the number
+keys choose an answer, <kbd>R</kbd> hears the phrase again, <kbd>N</kbd> moves on,
+<kbd>M</kbd> switches between games, <kbd>S</kbd> reads your score, and
+<kbd>Escape</kbd> stops. It keeps score, tracks your best streak, and gradually
+gets harder as you get them right.</p>
+<p>The games are: <strong>recognise the maqam</strong> (hear a short phrase and
+name the maqam from a few choices), <strong>name the interval</strong> (including
+the neutral, three-quarter-tone intervals at the heart of Arabic music),
+<strong>name the scale degree</strong> (which degree of the current maqam was
+played after the tonic), <strong>recognise the jins</strong> (which tetrachord
+you heard), <strong>hear the quarter tone</strong> (tell which of two intervals
+used the neutral, in-between note — pure maqam-intonation ear training), and
+<strong>call and response</strong> (hear a little motif, then play it back on the
+keyboard; Maqamusic listens and tells you how close you were, giving credit for
+getting the shape right). The games use the maqam you currently have selected, so
+you can drill exactly what you are studying.</p>
+
+<h2>Jam along</h2>
+<p>Press <kbd>NVDA+Shift+U</kbd> (or use the Play menu) and Maqamusic builds a
+looping backing track on the spot — the rhythm (iqa') you have selected played as
+percussion, with a held drone on the tonic and fifth, in the current maqam and at
+your chosen tempo — and plays it in a loop so you can improvise over a real
+groove. Press the same command again to stop. It turns solo practice into playing
+with a band, which is one of the best ways to internalise a maqam.</p>
+
+<h2>The studio: layering, MIDI, notation, analysis and transforms (3.0)</h2>
+<p>Version 3.0 adds a “studio” layer that turns Maqamusic from an instrument into
+a small production tool. Everything here is reached with <kbd>NVDA+Alt</kbd>
+shortcuts, and all of it works on the recording you make with the ordinary record
+command (<kbd>NVDA+Ctrl+E</kbd> to start and stop recording).</p>
+
+<h3>Layering (multi-track overdub)</h3>
+<p>You can build a piece one part at a time. Press <kbd>NVDA+Alt+L</kbd> to record
+your first layer; after a four-beat count-in, play, then press
+<kbd>NVDA+Alt+L</kbd> again to keep it. Press it once more to record a second
+layer — this time the layers you already have play back so you can play along in
+time — and so on for as many parts as you like. Play everything together with
+<kbd>NVDA+Alt+P</kbd>, remove the most recent layer with <kbd>NVDA+Alt+Z</kbd>,
+clear them all with <kbd>NVDA+Alt+C</kbd>, and export the whole stack as a
+multi-track MIDI file with <kbd>NVDA+Alt+Shift+L</kbd>. The tempo is fixed once
+your first layer is down, so the parts stay locked together.</p>
+
+<h3>MIDI files</h3>
+<p>Open and play any standard MIDI file through the current sound engine —
+built-in or SoundFont — with <kbd>NVDA+Alt+O</kbd>. A multi-instrument file is
+played multi-timbrally: each track sounds with its own General MIDI instrument,
+and a drum track on channel 10 plays as percussion. Press <kbd>NVDA+Alt+I</kbd>
+to hear a description of the loaded file (how many tracks, which instruments, the
+tempo and the length), and <kbd>NVDA+Alt+S</kbd> to stop playback. Export your
+own recording as a MIDI file with <kbd>NVDA+Alt+E</kbd>. Quarter tones survive
+the round trip, carried as pitch-bend, so a maqam line exported to MIDI and
+played back keeps its true intonation.</p>
+
+<h3>Sheet music: MusicXML and ABC</h3>
+<p>Export your recording as a MusicXML score with <kbd>NVDA+Alt+X</kbd> — this is
+the format that notation programs such as MuseScore, Finale and Sibelius open, so
+you can turn what you played into engraved sheet music. Export as ABC notation, a
+compact text format popular for folk and traditional tunes, with
+<kbd>NVDA+Alt+A</kbd>. Half-flats and other microtones are written using each
+format’s microtonal accidentals.</p>
+
+<h3>Maqam analysis</h3>
+<p>Press <kbd>NVDA+Alt+D</kbd> and Maqamusic listens to your recording and tells
+you which maqam it most resembles, where its tonic sits, and how confident the
+guess is, along with the next most likely possibilities. It works by comparing
+how long you dwell on each pitch against the scale of every known maqam. This is
+a genuinely useful study aid, though it is a best guess from the notes alone — it
+does not hear melodic direction or phrasing, so treat it as a knowledgeable
+opinion rather than the last word.</p>
+
+<h3>Transforms</h3>
+<p>Two ways to reshape a recording, each playing the result back at once.
+<kbd>NVDA+Alt+T</kbd> transposes the whole recording by a number of semitones you
+type (negative to go down). <kbd>NVDA+Alt+R</kbd> retunes the recording onto the
+current maqam, snapping every note to the nearest correct degree including the
+quarter tones — a quick way to pull a loosely played or equal-tempered line into
+proper maqam intonation. (When a MIDI file is open, these — and the analysis and
+notation commands — work on it instead; press <kbd>NVDA+Alt+U</kbd> to go back to
+your own recording.)</p>
+
+<h3>Mixer</h3>
+<p>Once you have recorded a few layers (see above), you can balance them. Move
+between layers with <kbd>NVDA+Ctrl+Alt+Down</kbd> and <kbd>Up</kbd> — each is
+announced with its number, volume and pan. Set the selected layer’s level with
+<kbd>NVDA+Ctrl+Alt+PageUp</kbd> and <kbd>PageDown</kbd>, and its position in the
+stereo image with <kbd>NVDA+Ctrl+Alt+Left</kbd> and <kbd>Right</kbd>. Mute a
+layer with <kbd>NVDA+Ctrl+Alt+M</kbd>, solo one with <kbd>NVDA+Ctrl+Alt+S</kbd>
+(everything else falls silent while a solo is active), and reset a layer to its
+default with <kbd>NVDA+Ctrl+Alt+Backspace</kbd>. When the balance is right, play
+the whole mix with <kbd>NVDA+Ctrl+Alt+P</kbd>. Volumes, mutes, solos and stereo
+panning are all applied to what you hear; EQ is remembered in the mix (its
+per-band shaping isn't applied through this path yet).</p>
+
+<h3>Automation (fades)</h3>
+<p>You can have a layer’s volume change over time. With a layer selected in the
+mixer, <kbd>NVDA+Ctrl+Alt+F</kbd> fades it in (from silent to full across the
+length of the piece) and <kbd>NVDA+Ctrl+Alt+G</kbd> fades it out, both with a
+smooth curve. <kbd>NVDA+Ctrl+Alt+Delete</kbd> clears the fade. The fade is
+applied whenever you play the mix or the arrangement, so you can, for example,
+bring a drone in gently underneath a melody.</p>
+
+<h3>Arrangement (build a longer piece)</h3>
+<p>Your layers together form a block; the arrangement repeats that block into a
+longer piece. <kbd>NVDA+Ctrl+Alt+A</kbd> plays your layers repeated (twice by
+default), with the mix and any fades applied. <kbd>NVDA+Ctrl+Alt+=</kbd> and
+<kbd>NVDA+Ctrl+Alt+-</kbd> set how many times it repeats, and
+<kbd>NVDA+Ctrl+Alt+E</kbd> exports the whole repeated piece as a MIDI file. It is
+a quick way to turn a short idea into a full-length take.</p>
+
+<div class="note"><strong>About the studio features.</strong> The studio (layering,
+MIDI, mixer, automation, arrangement, transforms and analysis) has been carefully
+built and tested. If something ever behaves oddly, the underlying instrument is
+unaffected. Stereo panning is now audible on the built-in engine, and volume,
+mute, solo, pan and fades all take effect in the mix; channel EQ is remembered and
+applied where the engine supports it.</div>
+
+<h2>Changelog</h2>
+
+<h3>Version 3.0</h3>
+<p>The 3.0 release. This version adds the full studio (multi-track recording,
+layering, a mixer, arrangement, note editing, over twenty transforms, and maqam
+analysis), the SoundFont and enhanced WebAudio engines, a SoundFont library you
+can build and switch between, audio&harr;MIDI conversion, far better MIDI
+playback, and much more, on top of everything from earlier versions.</p>
+<ul>
+<li><strong>The volume keys now work with the SoundFont too.</strong> Turning the
+add-on's volume up or down (Control+NVDA+Page Up / Page Down) now changes the level
+of the SoundFont engine as well, not only the built-in one, and it keeps its effect
+after the SoundFont loads, so the control always affects whatever you are hearing.</li>
+<li><strong>The bundled SoundFont's sustained instruments loop cleanly.</strong>
+Held notes on the bundled "Bundled General MIDI (Maqamusic)" font no longer have a
+click at the loop point. This was fixed in two places: the sample loop points are
+placed on whole wave cycles, and the engine now reads the wrapped sample when it
+interpolates across the loop seam (the missing piece that made instruments like
+Lead 4 (chiff) click once per loop, faster on higher notes). Organ, strings, flute,
+lead and pad notes now hold smoothly for as long as you press them.</li>
+<li><strong>Every instrument now plays at its proper level.</strong> When you play
+or render a MIDI file, each instrument sounds at the right relative loudness — a
+flute is no longer as loud as a trumpet at the same velocity. This is applied
+across both engines: the built-in instruments are level-balanced against each
+other, and the SoundFont engine now reads each instrument's own level from the
+font and, for fonts that leave every instrument at the same level, gently balances
+them by instrument type. The file's own volume and expression are still respected,
+so a part the file mixes quiet still plays quiet.</li>
+<li><strong>A layer editor for MIDI and Maqamusic files.</strong> A new window
+(Files &amp; MIDI menu, or its own menu bar) opens any MIDI or Maqamusic (.mqm)
+file as layers: pick a layer to hear it on its own, mute, solo, delete, rename, or
+set its volume and stereo position, and edit its notes as plain text. You can add
+notes without typing — a Notes menu opens a dialog with lists to choose the note,
+octave, quarter-tone, length and loudness (or a drum) — and audition your work by
+pressing F8 to play the note or selected notes under the cursor, or Control R to
+hear the note read out. Instrument names are written into the file as comments so
+program numbers are always clear. Save the piece as a .mqm text file — a
+human-readable format you can hand-edit to fix a note or a timing — and export back
+to MIDI with no loss (a file opened and exported unchanged plays exactly the same,
+with the same instruments in place). A full, friendly guide to the .mqm text format
+is included: see <code>doc/en/mqm-guide.html</code>.</li>
+<li><strong>A percussion kit for the built-in engine.</strong> A new "Percussion
+Kit" instrument turns the keyboard into drums and hand percussion — kick, snare,
+hi-hats, toms, congas, cymbals, shakers and more spread across the keys — instead
+of pitched notes, so you can play rhythms directly. Every key is its own drum
+(they no longer all play the same sound), and holding Shift reaches a second bank
+of percussion while holding Alt reaches a third, so all sixty-odd drum sounds are
+playable across the three rows.</li>
+<li><strong>Realistic, ornamented rhythms.</strong> The backing/jam rhythms are
+now voiced with the same palette of sounds heard on real Arabic recordings — a
+frame-drum bass, tabla, and a steady hi-hat and tambourine shimmer — ornamented
+and with a human feel, instead of a bare kick and snare.</li>
+<li><strong>Sustained instruments sing in the games and example phrases.</strong>
+When a phrase plays on a sustained instrument (ney, strings and the like), each
+note is now held for its full length and released, so it sings instead of sounding
+like a plucked piano — while plucked instruments still decay naturally, and notes
+always play one after another, never all at once.</li>
+<li><strong>Call-and-response without leaving the window.</strong> In the practice
+game's call-and-response mode you can now play your answer on the letter keys from
+inside the game window, instead of having to switch away to the keyboard and back.</li>
+<li><strong>The drone stays put when you bend a note.</strong> Using the pitch
+wheel now bends only the note you are playing; the drone (ison) holds its pitch
+steady underneath, instead of sliding along with the note.</li>
+<li><strong>Steadier sound when the computer is busy.</strong> The SoundFont
+engine now registers as pro-audio work with Windows and keeps a deeper safety
+buffer, so playback is far less likely to stutter when other programs are loading
+the processor — and live playing steps up its buffer automatically under load,
+then returns to low latency when the machine is free.</li>
+<li><strong>Bright instruments and velocity response sound right.</strong> The
+SoundFont engine now reads and applies SF2 modulators, including the standard
+velocity-to-brightness and velocity-to-loudness ones that fonts like FluidR3 rely
+on. So soft notes are darker and quieter and loud notes brighter and fuller, the
+way the font's author intended — and bright sounds (things like a bird tweet or
+other high one-shots) are no longer muffled into a faint whisper, because the tone
+filter also tracks the pitch.</li>
+<li><strong>Stereo panning in the mix is now heard.</strong> A layer's or track's
+pan set in the mixing console is applied to what you hear (through each engine's
+stereo image), not just remembered — so parts you place left and right actually
+sit there.</li>
+<li><strong>Smoother SoundFont reverb.</strong> The reverb is now much lighter on
+the processor, so turning reverb on no longer causes the sound to glitch or
+stutter on a busy piece.</li>
+<li><strong>Correct percussion from a SoundFont.</strong> A drum key that a
+SoundFont's kit doesn't define no longer plays a wrong, arbitrary drum; the right
+drums play and undefined keys stay quiet.</li>
+<li><strong>Built-in renders sound like playback.</strong> Converting a MIDI to
+audio with the built-in engine now uses the exact same synthesis you hear when you
+play the file, so the rendered audio matches — and rendering releases its memory
+promptly so it never slows later playback.</li>
+<li><strong>Convert audio to MIDI and MIDI to audio.</strong> A new tool
+transcribes a recording (WAV, or MP3 and other formats when FFmpeg is installed)
+into a MIDI file — quarter-tone aware, so a maqam keeps its microtones — and
+renders a MIDI file back to audio using your current sound, whether that's a
+SoundFont or the built-in instrument. When rendering with the built-in engine the
+percussion is included too, so the audio matches what you hear on playback. The
+renderer is memory-light and several times faster than real time. Both tools are
+under Files &amp; MIDI in the menu.</li>
+<li><strong>SoundFont library.</strong> You can now keep a list of your own .sf2
+files in the settings and switch between them at any time; the list is remembered
+across sessions. The bundled SoundFont is always available and can't be removed,
+and removing another entry only takes it off the list, never off your disk. The
+settings also point to some well-known free SoundFonts you can download, with a
+button to copy each one's link for your browser.</li>
+<li><strong>Lower, steadier latency on the SoundFont engine.</strong> Live playing
+now stays responsive even with a large SoundFont loaded — the engine no longer
+slips into a higher-latency mode during ordinary playing, and returns to its quick
+setting the moment a file finishes.</li>
+<li><strong>Every instrument always sounds.</strong> On SoundFonts whose sampled
+ranges don't cover every note in a song, the engine now falls back to the nearest
+available sample instead of leaving a note silent, so all the instruments in a
+file are heard.</li>
+<li><strong>The bundled SoundFont is now correctly tuned.</strong> Several
+instruments in the built-in General MIDI SoundFont (for example the trumpet,
+violin, flute and some others) were playing at the wrong pitch — an octave or a
+fifth off — because their samples were mislabelled. Every instrument now plays at
+its true pitch, so a scale that should start on C really does.</li>
+<li><strong>Drums use the SoundFont's own kit.</strong> When a SoundFont has a
+drum kit, that real kit is used for percussion, with each drum played from the
+font's own samples — the same drums a standard media player would use. Fast drum
+rolls (a quickly repeated drum meant to sound continuous) are smoothed so they no
+longer stack into a buzzy, glitchy pile-up, and repeated hits are cached so a busy
+beat stays light on the processor. Only when a SoundFont has no drum kit at all
+does the engine synthesise percussion so rhythm still sounds like drums.</li>
+<li><strong>More accurate tuning with third-party SoundFonts.</strong> The
+SoundFont engine now reads a font's full set of tuning instructions — including
+per-preset tuning offsets and scale tuning — so instruments that a large font
+tunes with those settings (some wind and reed instruments in FluidR3, for example)
+play at the correct pitch instead of a semitone off.</li>
+<li><strong>Switching SoundFonts works and is remembered.</strong> Highlight a
+SoundFont in the library list and click OK or Apply to switch to it. The change
+takes effect immediately and is saved, so it stays in force after you close the
+settings and after you restart NVDA, even with several SoundFonts in the list.</li>
+<li>Earlier 3.0 beta notes follow below.</li>
+</ul>
+
+<h3>Version 3.0 Public Beta 5</h3>
+<p>Beta 5 fixes the practice games and adds a maqam-comparison tool, a credits
+section and a licence.</p>
+<ul>
+<li><strong>The ear-training games now work correctly.</strong> Two bugs were
+fixed: the interval game could offer a question whose right answer wasn't among
+the choices, and the call-and-response game mis-scored a played tonic against the
+octave. Both are resolved, and the games were stress-tested across every mode.</li>
+<li><strong>Compare two maqamat.</strong> A new theory command (in the Learn
+menu) compares the current maqam with another you pick and tells you, tone by
+tone, which scale degrees they share, where they differ and by how much, and
+whether they share a lower or upper jins — a precise way to hear what turns one
+maqam into another. It states only facts about the notes.</li>
+<li><strong>Credits and licence.</strong> The readme now credits the sources of
+the music theory, and the add-on includes a LICENSE file (GNU GPL v2, the NVDA
+add-on convention).</li>
+<li><strong>Lower latency for live playing on the SoundFont engine.</strong> The
+SoundFont engine now responds noticeably faster when you play the keyboard — the
+delay before a note sounds is about half what it was — while keeping enough
+buffered audio that held notes stay smooth and heavy multi-track MIDI files (which
+get a deeper buffer automatically) play without breaking up.</li>
+<li><strong>Optional WASAPI output.</strong> On newer versions of NVDA the
+SoundFont engine can output through WASAPI (NVDA's modern sound system), which can
+lower latency further and follows NVDA's chosen output device. Turn it on in the
+Maqamusic settings; it falls back to the classic output automatically if WASAPI
+isn't available.</li>
+<li><strong>Smoother file playback.</strong> The MIDI, MusicXML and ABC players
+now schedule their notes more precisely — waiting exactly until the next note
+instead of waking in fixed steps, and starting the notes of a chord together in
+one batch. This tightens timing and leaves more room for the sound engine, so
+files play with less lag and glitching on both the built-in and SoundFont
+engines. (MusicXML and ABC files already open and play directly, just like
+MIDI.) All the tracks of a file stay tightly in sync: notes that share a moment
+start together with no channel lagging behind, and the SoundFont engine now warms
+up each instrument the instant before playback so the opening chord is perfectly
+aligned even with a large soundfont.</li>
+<li><strong>Better percussion and instruments for real Arabic MIDI files.</strong>
+After studying a large collection of Arabic MIDI files, several percussion sounds
+that those files use — but that fell back to a generic click before — now have
+proper drum timbres on both engines, so the rhythm tracks sound right. Files that
+use a koto or shamisen as a stand-in for the qanun now play through the add-on's
+qanun. And the MIDI reader now honours a file's declared pitch-bend range, so
+wide expressive slides land on the correct pitch instead of being under-bent.</li>
+<li><strong>Track volume, expression and stereo are now respected.</strong> The
+MIDI reader now reads each track's volume (CC7), expression (CC11) and pan (CC10),
+so a file plays with the balance and left-to-right image its author intended,
+instead of every track at full volume and dead centre. The hi-hat now chokes
+correctly on the SoundFont engine too — a closed hi-hat cuts off the ringing open
+hi-hat, as on a real kit (the same applies to triangle, cuica, whistle, guiro and
+surdo pairs).</li>
+<li><strong>Correct volume mix and true stereo for MIDI files.</strong> Two things
+that made every track sound the same are fixed. First, the built-in engine now
+plays each note at the loudness its velocity (and the file's volume and expression
+settings) call for, so a quiet accompaniment sits under a loud lead instead of
+everything blaring at once — matching how a normal media player balances a file.
+Second, each track now plays in the part of the stereo image it was authored for,
+kept per track so two tracks sharing an instrument but panned to opposite sides
+both keep their place. The built-in engine also gained a true-stereo option that
+widens its sound across both channels (on by default, toggleable in settings).</li>
+<li><strong>More SoundFont-engine MIDI features (closer to a full GM/GS
+player).</strong> The engine now honours the sustain (damper) and soft pedals,
+all-notes-off and all-sound-off messages, track volume, expression and pan, the
+universal master-volume message, and a soundfont's own low-pass filter (which
+gives instruments their warm, rounded tone instead of a raw buzz), and it chokes
+the hi-hat correctly — on top of the pitch-bend range, velocity layers, reverb and
+per-note instruments it already had. It now covers the full set of features a
+standard media player's MIDI synth provides, and then some.</li>
+</ul>
+
+<h3>Version 3.0 Public Beta 4</h3>
+<p>Beta 4 widens what the add-on can open, adds interactive practice and a
+jam-along mode, fills in the menus so nothing needs a memorised shortcut, and
+clears out odds and ends.</p>
+<ul>
+<li><strong>A classic menu bar.</strong> The menu (<kbd>NVDA+Alt+M</kbd>) is now a
+standard Windows menu bar: <kbd>Left</kbd> and <kbd>Right</kbd> move between the
+top menus, <kbd>Up</kbd> and <kbd>Down</kbd> through a menu's items,
+<kbd>Right</kbd> opens a submenu and <kbd>Left</kbd> closes it, <kbd>Enter</kbd>
+runs an item and <kbd>Escape</kbd> closes — the navigation you already know.</li>
+<li><strong>Ornamented rhythms.</strong> Every iqa' can now be played in an
+ornamented form that fills the spaces between the main dum and tak strokes with
+soft finger taps, the way a real percussionist decorates the cycle. It is
+toggleable in the Maqamusic settings, from the menu, or with its own command, and
+is off by default. The built-in engine now plays the rhythm with the same real
+drum sounds as the rest of the add-on — a proper deep dum and a crisp tak —
+rather than a plain beep.</li>
+<li><strong>Interactive practice and ear training.</strong> A new set of spoken,
+keyboard-driven games (<kbd>NVDA+Alt+B</kbd>, or the Theory menu) trains the maqam
+ear: recognise the maqam, name intervals (including the neutral three-quarter-tone
+ones), name the scale degree, recognise the jins, hear which note is the quarter
+tone, and call-and-response where you play a phrase back and Maqamusic tells you
+how close you were. It keeps score, tracks your streak, and gets harder as you
+improve.</li>
+<li><strong>Jam along.</strong> <kbd>NVDA+Shift+U</kbd> loops the selected rhythm
+as percussion with a drone in the current maqam, so you can improvise over a real
+groove. Press again to stop.</li>
+<li><strong>Open, play and convert any of three formats.</strong>
+<kbd>NVDA+Alt+O</kbd> now opens not just MIDI but also MusicXML (including
+compressed <code>.mxl</code>) and ABC notation files — and any of the three can
+be exported to any of the others, or to MIDI, so the add-on doubles as a small
+format converter. <kbd>NVDA+Alt+G</kbd> opens the window that fits the file: the
+MIDI tools for a MIDI file, the note editor for MusicXML or ABC.</li>
+<li><strong>Everything is in the menu.</strong> The menu bar
+(<kbd>NVDA+Alt+M</kbd>) now reaches every feature — maqam, jins, rhythm and
+instrument selection; octave, transpose, tempo and volume; recording, presets,
+layers, mixer, arrangement, the note editor, the theory guide and every
+transform — so if you would rather not memorise shortcuts, you can do everything
+from there, and each item shows its shortcut beside it.</li>
+<li><strong>More ways to reshape a recording.</strong> New studio commands (in
+the Studio menu) invert the melody, add a harmony a third above, add an echo, and
+change the tempo to a number of beats per minute you type.</li>
+<li><strong>Tidier.</strong> The F1 command reference no longer lists each
+shortcut twice, and some unused code was removed.</li>
+<li><strong>Real drum sounds, and no more overload from the beat.</strong> When
+you use a full General MIDI soundfont (one with a drum kit on bank 128, such as
+FluidR3), each percussion sound now plays its own real sample — the kick, snare,
+hi-hat, tambourine and cymbals are all distinct — instead of every drum sounding
+the same. And percussion now has its own voice budget, so a busy drum track can
+never crowd out the melodic instruments: a sustained piano or guitar keeps
+playing cleanly underneath a dense beat instead of breaking up. The built-in
+engine now plays MIDI percussion too — as proper short drum hits (a thump for
+kicks, noise for snares and hi-hats, a wash for cymbals) instead of leaving a
+continuous tone ringing. The SoundFont engine was also tuned for steadier
+playback on a wider range of computers (a faster mixing path for held notes and a
+more conservative voice limit), though on slower machines the lighter built-in
+engine still plays the most smoothly.</li>
+</ul>
+
+<h3>Version 3.0 Public Beta 3</h3>
+<p>Beta 3 makes the version 3.0 studio deeper and more robust: a real maqam
+theory guide, dedicated tool windows with their own simple keys, a much richer
+MIDI toolbox, and stronger, safer analysis under the hood.</p>
+<ul>
+<li><strong>Tools in their own windows — simpler keys.</strong> The heavier tools
+now open in their own window, where they use plain single keys (no modifier
+chords) because the window owns the keyboard while it is open; Escape always
+closes it. This keeps everyday shortcuts uncrowded.
+  <ul>
+  <li><kbd>NVDA+Alt+N</kbd> opens the <strong>note editor window</strong>: Up and
+  Down move between notes (each plays and is read), Right and Left change pitch,
+  the bracket keys tune quarter tones, plus and minus change loudness, full stop
+  and comma change length, I inserts, D duplicates, Delete deletes, Z and Y undo
+  and redo, and H reads the keys.</li>
+  <li><kbd>NVDA+Alt+G</kbd> opens the <strong>MIDI tools window</strong>: Space
+  plays or stops, Right and Left step through the files in the folder, L loops,
+  and single keys run transforms (T transpose, R retune, Q quantize, S swing, U
+  humanize, O drone, V reverse), while M merges tracks, C splits by channel, and
+  the number keys isolate a track.</li>
+  </ul>
+</li>
+<li><strong>A maqam theory guide.</strong> Ask about the maqam you have selected:
+<kbd>NVDA+Alt+K</kbd> describes it (its family and its lower and upper ajnas),
+<kbd>NVDA+Alt+H</kbd> gives its traditional character and mood (Rast: pride and
+soundness; Bayati: vitality and joy; Saba: sadness; Hijaz: the distant desert),
+<kbd>NVDA+Alt+V</kbd> names each interval of its scale, <kbd>NVDA+Alt+F</kbd>
+lists the maqams in its family, <kbd>NVDA+Alt+W</kbd> suggests maqams you can
+modulate to (favouring its own family and shared ajnas), and <kbd>NVDA+Alt+Y</kbd>
+plays a characteristic phrase (sayr) that follows the maqam's documented melodic
+direction — ascending maqams rise to the ghammaz and octave, while Saba and the
+Sikah family unwind from above. The ajnas, families and moods follow established
+references (maqamworld, Abu Shumays's <em>Inside Arabic Music</em>, and the
+standard quarter-tone descriptions).</li>
+<li><strong>A richer MIDI toolbox.</strong> A loaded MIDI file can now be
+examined and reshaped track by track: describe every track (instrument, range,
+note count), isolate or mute a track, change a track's instrument, merge all
+tracks into one, or split a track into one part per channel. <kbd>NVDA+Alt+Q</kbd>
+describes the whole piece — its pitch range, length, how many notes play at once,
+and how many use quarter tones.</li>
+<li><strong>More ways to shape a recording.</strong> Beyond quantize, swing and
+humanize: <kbd>NVDA+Shift+J</kbd> makes it smooth and connected (legato),
+<kbd>NVDA+Shift+C</kbd> makes it short and detached (staccato),
+<kbd>NVDA+Shift+V</kbd> reverses it (retrograde), and from the Studio menu you can
+add a crescendo or diminuendo, or even out the loud and soft notes.</li>
+<li><strong>Stronger, safer under the hood.</strong> The maqam analysis is more
+accurate — it now weighs which notes behave like the tonic (maqam melodies begin
+and end on it) and the colour of the third degree, and the report describes the
+maqam's structure. Every MIDI file is checked and repaired on opening (out-of-range
+notes are corrected, empty notes dropped, a sensible tempo ensured), so unusual
+files can't misbehave.</li>
+<li><strong>True multi-instrument polyphony, with exact instruments.</strong> When a
+multi-instrument piece plays, each note sounds with its own original General MIDI
+instrument — a trumpet part stays a trumpet, never an approximation — and
+overlapping parts no longer interfere. By default MIDI files now play through the
+SoundFont engine (which holds all 128 GM instruments and selects the precise one,
+with velocity layers, per note), so a file plays the way a normal MIDI player
+would, with its instruments and its exact rhythm untouched — while your selected
+engine (built-in or otherwise) still drives the keyboard itself. This can be
+turned off in Settings if you prefer MIDI files to use your selected engine.
+Playback was also made smoother: a deeper audio buffer absorbs momentary load so
+dense files play cleanly without glitching, and the SoundFont voice handling never
+cuts off a note that is still sounding.</li>
+<li><strong>Multi-channel MIDI files are read correctly.</strong> Many MIDI files
+(especially single-track "type 0" files) pack a whole ensemble — each instrument
+on its own channel, drums on channel 10 — into one track. These are now split
+into a separate part per channel, each keeping the exact instrument the file
+assigns it and the drum channel sounding as real percussion. Previously the whole
+file collapsed onto a single instrument with the drums voiced as melodic notes,
+which both sounded wrong and, because the drum notes piled up as sustained voices,
+caused the playback to lag after a few seconds. With each part on its own voice
+and the drums playing as short hits, a busy Arabic arrangement now plays with its
+real instruments, its real rhythm, and without the build-up that caused the lag.</li>
+<li><strong>Layers lock together.</strong> When you overdub a new layer over your
+earlier ones, the recording clock is aligned to the exact instant the earlier
+layers begin sounding, so the layers line up with no drift between them.</li>
+<li><strong>Effects replace instead of stacking, and never overlap.</strong>
+Adding a drone now replaces any existing drone rather than piling a second and
+third on top, and the drone key in the MIDI tools window toggles it on and off.
+Re-applying any effect (or pressing play again) now stops the previous playback
+first, so two performances can no longer sound over each other.</li>
+</ul>
+
+<h3>Version 3.0 Public Beta 2</h3>
+<p>Beta 2 builds on the studio with practice and editing tools drawn from what
+makes mainstream music software work for blind musicians, plus fixes from Beta 1
+feedback.</p>
+<ul>
+<li><strong>A spoken note editor.</strong> Move through the notes of your
+recording — or any loaded MIDI file — one at a time and reshape each. Each note
+plays and is read aloud (its name, length and beat) as you land on it.
+  <ul>
+  <li>Move with <kbd>NVDA+Ctrl+Alt+N</kbd> / <kbd>B</kbd> (next / previous),
+  jump to the first or last note with <kbd>NVDA+Ctrl+Alt+Home</kbd> /
+  <kbd>End</kbd>, and ask where you are with <kbd>NVDA+Shift+Q</kbd>.</li>
+  <li>Change pitch a semitone with <kbd>NVDA+Ctrl+Alt+I</kbd> / <kbd>K</kbd>; tune
+  to maqam quarter tones with <kbd>NVDA+Ctrl+Alt+V</kbd> (quarter-flat) /
+  <kbd>Y</kbd> (quarter-sharp), or back to natural with <kbd>NVDA+Ctrl+Alt+C</kbd>.</li>
+  <li>Make a note longer or shorter (<kbd>NVDA+Ctrl+Alt+L</kbd> / <kbd>O</kbd>),
+  louder or quieter (<kbd>NVDA+Ctrl+Alt+U</kbd> / <kbd>J</kbd>), nudge it earlier
+  or later (<kbd>NVDA+Ctrl+Alt+R</kbd> / <kbd>T</kbd>, by the grid you choose with
+  <kbd>NVDA+Shift+G</kbd>), delete it (<kbd>NVDA+Ctrl+Alt+X</kbd>) or insert one
+  (<kbd>NVDA+Ctrl+Alt+Insert</kbd>).</li>
+  <li>Every edit can be undone with <kbd>NVDA+Ctrl+Alt+Z</kbd> and redone with
+  <kbd>NVDA+Shift+Z</kbd>. Edits are kept, so you can play or export the result.</li>
+  </ul>
+</li>
+<li><strong>Tap tempo.</strong> Tap <kbd>NVDA+Shift+T</kbd> a few times in
+rhythm and the tempo is set to your tapping — the quickest way to dial in a
+speed without typing a number.</li>
+<li><strong>Looping.</strong> <kbd>NVDA+Alt+J</kbd> turns looping on or off, so a
+loaded MIDI file or a played piece repeats continuously — ideal for practising
+along with a phrase.</li>
+<li><strong>More ways to shape a recording (or a loaded MIDI file).</strong>
+  <ul>
+  <li><kbd>NVDA+Ctrl+Alt+Q</kbd> quantizes — snaps your notes to the beat for a
+  tight, even feel.</li>
+  <li><kbd>NVDA+Ctrl+Alt+W</kbd> adds a swing feel; <kbd>NVDA+Ctrl+Alt+H</kbd>
+  humanizes (subtle, natural variation in timing and loudness).</li>
+  <li><kbd>NVDA+Ctrl+Alt+D</kbd> lays a held drone (ison) on the tonic under the
+  whole piece, the way a tanbura underpins maqam music.</li>
+  <li>Like transpose and retune, these work on a loaded MIDI file too, and the
+  edits build up.</li>
+  </ul>
+</li>
+<li><strong>Stereo panning is now heard.</strong> The mixer's pan control places
+each layer across the stereo image for real, not just on paper: when you play the
+mix, each instrument sits where you panned it. The whole sound engine — built-in
+and SoundFont — now carries per-voice stereo position.</li>
+<li><strong>Fixes carried in from Beta 1 feedback.</strong> Stopping now stops a
+playing MIDI file or layer stack (not just the live keyboard); the Open and Save
+file browsers no longer swallow your keystrokes; multi-instrument MIDI files no
+longer glitch during playback; each recorded layer keeps its own instrument; and
+an opened MIDI file stays loaded for editing while only its sound plays.</li>
+</ul>
+
+<h3>Version 3.0 Public Beta 1</h3>
+<p>This is the largest release so far: it opens up the “studio” layer that has
+been quietly built up over many versions, turning Maqamusic from a maqam
+instrument into a small but real production tool — while keeping everything that
+made the instrument itself work. Because it is a public beta, the studio features
+are switched on for everyone to try, but they are new and will keep improving.</p>
+<ul>
+<li><strong>Layering (multi-track overdub).</strong>
+  <ul>
+  <li>Build a piece one part at a time. <kbd>NVDA+Alt+L</kbd> records a layer
+  after a four-beat count-in; press it again to keep the layer. Each further
+  layer plays the previous ones back so you can play along in time.</li>
+  <li><kbd>NVDA+Alt+P</kbd> plays all layers together; <kbd>NVDA+Alt+Z</kbd>
+  removes the last layer; <kbd>NVDA+Alt+C</kbd> clears them all;
+  <kbd>NVDA+Alt+Shift+L</kbd> exports the whole stack as a multi-track MIDI
+  file.</li>
+  <li>The tempo locks once the first layer is recorded, so all parts stay in
+  sync, and a count-in keeps your entries in time.</li>
+  <li>Each layer keeps the instrument you had chosen when you recorded it, so a
+  piece can mix voices — an oud on one layer, a ney on the next, a drum on a
+  third — and they all play back, and export, with their own sounds.</li>
+  </ul>
+</li>
+<li><strong>MIDI files — a player you can edit with.</strong>
+  <ul>
+  <li>Open any standard MIDI file with <kbd>NVDA+Alt+O</kbd>. Multi-instrument
+  files play multi-timbrally — each track with its own General MIDI voice, drums
+  on channel 10 as percussion. (You can choose in Settings whether a file starts
+  playing the moment it opens, or waits for you to press play.)</li>
+  <li>The file has its own little player: <kbd>NVDA+Alt+Space</kbd> plays or
+  stops it, and <kbd>NVDA+Alt+,</kbd> / <kbd>NVDA+Alt+.</kbd> step to the previous
+  or next MIDI file in the same folder. <kbd>NVDA+Alt+I</kbd> describes the file
+  and <kbd>NVDA+Alt+S</kbd> stops playback.</li>
+  <li>The open file stays loaded in the main keyboard, so you can <em>edit and
+  examine it</em> while only the sound plays in the background — analyse its
+  maqam, transpose it, retune it. Transpose and retune now change the loaded file
+  for real, so edits build on each other, and you can re-export the result to
+  MIDI, MusicXML or ABC. <kbd>NVDA+Alt+U</kbd> switches back to your own
+  recording. So any MIDI file in the world can be analysed and reshaped, not just
+  what you played.</li>
+  <li>Export your own recording as a standard MIDI file with
+  <kbd>NVDA+Alt+E</kbd>. Quarter tones are preserved as pitch-bend, so maqam
+  intonation survives the round trip.</li>
+  </ul>
+</li>
+<li><strong>Mixer, automation and arrangement (build a full piece).</strong>
+  <ul>
+  <li>After recording layers, mix them: select a layer with
+  <kbd>NVDA+Ctrl+Alt+Down</kbd> / <kbd>Up</kbd>, then set its volume with
+  <kbd>NVDA+Ctrl+Alt+PageUp</kbd> / <kbd>PageDown</kbd> and its pan with
+  <kbd>NVDA+Ctrl+Alt+Left</kbd> / <kbd>Right</kbd>.</li>
+  <li>Mute a layer with <kbd>NVDA+Ctrl+Alt+M</kbd>, solo one with
+  <kbd>NVDA+Ctrl+Alt+S</kbd>, reset with <kbd>NVDA+Ctrl+Alt+Backspace</kbd>, and
+  play the balanced mix with <kbd>NVDA+Ctrl+Alt+P</kbd>. Every step is spoken.</li>
+  <li>Fade a layer in or out over time with <kbd>NVDA+Ctrl+Alt+F</kbd> /
+  <kbd>G</kbd> (clear with <kbd>NVDA+Ctrl+Alt+Delete</kbd>); the fade is applied
+  whenever the mix plays.</li>
+  <li>Turn a short idea into a full take: <kbd>NVDA+Ctrl+Alt+A</kbd> plays your
+  layers repeated into a longer piece, <kbd>NVDA+Ctrl+Alt+=</kbd> /
+  <kbd>-</kbd> set how many repeats, and <kbd>NVDA+Ctrl+Alt+E</kbd> exports the
+  repeated piece as MIDI.</li>
+  <li>This brings the mixing console, automation and arrangement models to life
+  through the note path: faders, mutes, solos, fades and stereo pan are all heard.
+  (EQ is tracked in the model but its shaping isn't applied through this path
+  yet.)</li>
+  </ul>
+</li>
+<li><strong>Sheet-music export.</strong>
+  <ul>
+  <li>Export your recording as a <strong>MusicXML</strong> score with
+  <kbd>NVDA+Alt+X</kbd>, ready to open in MuseScore, Finale, Sibelius and other
+  notation software.</li>
+  <li>Export as <strong>ABC notation</strong> with <kbd>NVDA+Alt+A</kbd>, a
+  compact text format for traditional tunes.</li>
+  <li>Microtones (half-flats and the rest) are written using each format’s own
+  microtonal accidentals.</li>
+  </ul>
+</li>
+<li><strong>Maqam analysis.</strong>
+  <ul>
+  <li><kbd>NVDA+Alt+D</kbd> analyses your recording and names the maqam it most
+  resembles, with its tonic, a confidence estimate, and the next most likely
+  candidates.</li>
+  <li>It compares how long you dwell on each pitch against every known maqam’s
+  scale. It is an honest best guess from the notes alone — it does not yet
+  account for melodic direction or phrasing — so it is offered as a study aid,
+  not a verdict.</li>
+  </ul>
+</li>
+<li><strong>Transforms.</strong>
+  <ul>
+  <li><kbd>NVDA+Alt+T</kbd> transposes the whole recording by a number of
+  semitones you type, and plays the result.</li>
+  <li><kbd>NVDA+Alt+R</kbd> retunes the recording onto the current maqam,
+  snapping every note to the nearest correct degree — quarter tones included — to
+  pull a loosely played or equal-tempered line into proper intonation.</li>
+  </ul>
+</li>
+<li><strong>Menus.</strong> The keyboard’s menu (<kbd>NVDA+Alt+M</kbd>) gains a
+<strong>Layers</strong> submenu and a <strong>Studio</strong> submenu gathering
+the new analysis and transform commands, and the File menu now offers the MIDI,
+MusicXML and ABC exports directly.</li>
+<li><strong>Everything from before, intact.</strong>
+  <ul>
+  <li>All twenty maqamat with exact quarter tones, live compound-maqam building
+  by swapping the lower and upper jins, thirty-two instruments, three sound
+  engines (built-in, SoundFont and WebAudio), flat and half-flat accidentals, the
+  spring-loaded pitch wheel, drone, metronome, and the thirty-plus rhythmic
+  cycles with the rhythm picker (<kbd>NVDA+Shift+Y</kbd>) and beat reader
+  (<kbd>NVDA+Shift+B</kbd>).</li>
+  <li>The keyboard-capture system that makes every shortcut work — overriding
+  conflicting NVDA or third-party shortcuts while the keyboard is on, with both
+  left and right Control, Shift and Alt, and with Insert, the numpad zero, or
+  CapsLock as the NVDA key — is unchanged and underpins the new
+  <kbd>NVDA+Alt</kbd> commands too.</li>
+  </ul>
+</li>
+<li><strong>Under the hood.</strong> The 3.0 studio is built on a set of tested,
+engine-independent models — a score with full quarter-tone support, MIDI and
+notation readers and writers, a maqam analyser, musical transforms, a mixing
+console, parameter automation, and a clip/section arrangement model — so the
+features above rest on solid foundations and there is room to grow.</li>
+<li><strong>Fixes in this beta.</strong>
+  <ul>
+  <li>Stopping now stops everything: pressing the stop key, panic, leaving play
+  mode, or turning the add-on off all silence a playing MIDI file or layer stack,
+  not just the live keyboard.</li>
+  <li>The Open and Save file browsers no longer swallow your keystrokes — you can
+  type a filename and use the dialog normally while the keyboard is on.</li>
+  <li>Multi-instrument MIDI files no longer glitch during playback (the sound
+  engine was rebuilding its instrument data on every note; it now remembers each
+  instrument, which also makes playback lighter).</li>
+  </ul>
+</li>
+</ul>
+
+<h3>Version 2.9.1</h3>
+<ul>
+<li>Fixed the NVDA key when it is the numpad zero (with NumLock off). The
+shortcuts now work the same whether your NVDA key is Insert, the numpad zero, or
+CapsLock — and whichever Control, Shift or Alt you use, left or right. Typing the
+digit zero on the numpad (with NumLock on) is still just a zero, not the NVDA
+key.</li>
+<li>Fixed choosing from a list. In the maqam, instrument and rhythm choosers,
+pressing Enter or Choose now actually switches to the highlighted item. (The
+choice was being read before the list had returned it.)</li>
+<li>More groundwork for the future version 3.0 — the “studio” layer for serious
+producers (still not switched on): a mixing console model (per-track volume, pan,
+mute, solo, a three-band EQ and sends to shared reverb/delay busses), parameter
+automation (volume, pan and more drawn as curves that rise and fall over time,
+with linear, hold and smooth shapes), and a song arrangement model (reusable
+clips placed as regions on a timeline, grouped into sections like verse and
+chorus, with one-tap “repeat the chorus”). These join the score, notation, MIDI,
+analysis and transform tools already being prepared for 3.0.</li>
+</ul>
+
+<h3>Version 2.9.0</h3>
+<ul>
+<li>The add-on is now called <strong>Maqamusic</strong> (Arabic: مقاميوزك). The
+readme also gains a short guide to Arabic music — quarter tones, maqam, jins and
+the rhythmic cycles — for players coming from a Western background.</li>
+<li>Many more rhythms. The add-on now includes over thirty Arabic iqa‘at across
+their many time signatures — from the 2/4 Malfuf and Ayyub, through the 4/4
+family (Maqsum, Baladi, Saidi, Wahda and more), the odd metres (5/8 Thurayya,
+7/8 Dawr Hindi, 9/8 Aqsaq and Karsilama), the 10/8 Samai Thaqil and Jurjina, and
+on to the long Muwashah cycles (11/8 ‘Awis, 13/4 Murabba‘, 16/4 Mukhammas).</li>
+<li>New: choose a rhythm from a searchable list with <kbd>NVDA+Shift+Y</kbd>,
+just like the maqam and instrument lists — type the first letters to jump to a
+rhythm.</li>
+<li>New: <kbd>NVDA+Shift+B</kbd> reads out the beats of the current rhythm — every
+dum, tak and rest in turn — so you can learn a pattern by ear. The strokes are
+spoken in Arabic (dum, tak, es) when NVDA is set to Arabic.</li>
+<li>Corrected and refined the rhythm skeletons to match the standard references.
+In particular Samai Thaqil (10/8) is now dum, rest, rest, tak, rest, dum, rest,
+tak, rest, rest (the 3+2+2+3 grouping), and the 4/4 folk rhythms now place their
+strokes on the correct subdivisions. Each rhythm also plays at the right speed for
+its time signature.</li>
+</ul>
+
+<h3>Version 2.8.5</h3>
+<ul>
+<li>Fixed the right-hand modifier keys. The shortcuts now work with the right
+Control, right Shift and right Alt exactly as they do with the left ones. The
+cause was an internal check that, when tidying up held keys, asked Windows about
+the right-hand keys in a way it answers unreliably — so they were being dropped.
+It now asks in the reliable way, and a key held on either side is recognised the
+same. The bare accidental keys (Shift and Alt while playing) are unchanged, and
+nothing about the working shortcuts from the previous version was altered.</li>
+</ul>
+
+<h3>Version 2.8.4</h3>
+<ul>
+<li>Fixed the add-on's shortcuts so they work reliably and take priority. While
+the keyboard is on, the add-on now captures its command chords itself — matched by
+the physical key position, so they work on any keyboard layout — and runs them
+before NVDA does. This means NVDA-key shortcuts using Shift or Alt (the menu, the
+scale and jins announcements, the instrument and maqam lists, and the rest) now
+work the same as the Control ones did, whichever Shift or Alt key you use.</li>
+<li>While the keyboard is on, conflicting shortcuts from NVDA or other add-ons no
+longer fire — the add-on's own shortcuts win, and stray NVDA-key chords are held
+back — so the experience is the same whatever else you have installed. Turning the
+keyboard off restores everything immediately.</li>
+<li>The bare accidental keys are unaffected: Shift plays a note a half-step lower
+and Alt a quarter-step lower, exactly as before.</li>
+</ul>
+
+<h3>Version 2.8.3</h3>
+<ul>
+<li>Rebuilt how the add-on reads modifier keys, to fix shortcuts that were not
+working. The cause was that it relied on Windows' live key state inside the key
+hook, which is unreliable for keys NVDA holds — and it told left and right Shift
+(and left and right Alt) apart inconsistently. Now it tracks each modifier key
+itself, left and right variants separately, so NVDA-key shortcuts work the same
+whichever Shift or Alt you use, and the Alt commands (the menu and the instrument
+bank keys) work again.</li>
+<li>In the reference (help) window, the arrow keys no longer change the pitch
+bend range — they move through the window normally. The add-on now also steps
+aside for any dialog that has focus, as a safeguard.</li>
+<li>The key handling is fully fail-safe: any internal error hands the key
+straight to NVDA, so the add-on can never stop NVDA from speaking the keys you
+press.</li>
+</ul>
+
+<h3>Version 2.8.2</h3>
+<ul>
+<li>Reworked the Sikah family. Sikah is now the head of a family: its lower
+trichord (E-half-flat, F, G) stays fixed, and changing the upper jins on the
+third degree turns it into <strong>Sikah</strong> (Rast above),
+<strong>Huzam</strong> (Hijaz above), <strong>Iraq</strong> (Bayati above) or
+<strong>Bastanigar</strong> (Saba above). Use the upper-jins controls
+(<kbd>Ctrl</kbd> with the arrows) while Sikah is selected. Because of this, Huzam
+and Iraq are no longer separate entries in the maqam list — they live inside
+Sikah now — which keeps the list at twenty maqamat. <strong>Bayati Husseini</strong>
+remains in the list.</li>
+</ul>
+
+<h3>Version 2.8.1</h3>
+<ul>
+<li>Fixed the keyboard handling thoroughly. After version 2.8 the musical keys
+had gone silent; then certain shortcuts (NVDA together with Shift and a key, and
+some Alt combinations) were heard as notes instead of running their command. The
+add-on now recognises the NVDA key reliably — whether it is Insert, the numpad
+Insert, or CapsLock — so all those shortcuts work again, and the plain note keys
+still sound.</li>
+<li>The pitch wheel now bends only when an arrow is pressed on its own. If you
+hold an arrow as part of a shortcut or a selection (with Shift, Alt, Ctrl or the
+NVDA key), it no longer bends.</li>
+<li>In the reference window and the instrument and maqam lists, the arrow keys
+now move through the window as usual instead of bending the pitch.</li>
+<li>Made the key handling fail-safe: if anything ever goes wrong inside it, the
+keystroke is handed straight to NVDA. A problem in the add-on can no longer stop
+NVDA from speaking the keys you press.</li>
+<li>New: add-on messages now interrupt speech by default, so the latest one is
+heard at once rather than waiting behind older speech. This can be turned off in
+NVDA Settings, under the Maqam Keyboard category.</li>
+<li>Corrected several maqams. <strong>Bayati Shuri</strong> and Qarjighar
+(Karjighar) are the same maqam — a Bayati lower jins with a Hijaz jins above — so
+there is now one, not two. <strong>Nairuz</strong> is built from Rast plus Bayati
+(not Rast plus Kurd). Added the <strong>Iraq</strong> maqam: the Sikah lower
+trichord (E-half-flat, F, G) continuing A-half-flat, B-flat, C, D — close to
+Huzam but with a Bayati colour above instead of Hijaz. Added <strong>Bayati
+Husseini</strong>: a Bayati jins on the tonic joined at the fifth to a second
+Bayati jins, giving the characteristic Husseini sound.</li>
+<li>More groundwork for the future version 3.0 (still not switched on): a new set
+of musical tools that can retune a whole performance onto a chosen maqam — adding
+the right quarter tones automatically — and transpose within a mode, quantise,
+humanise, add a drone, and build simple harmonies. These join the maqam-detection
+and full MIDI-player work already under way, all being readied for public testing
+when 3.0 arrives.</li>
+</ul>
+
+<h3>Version 2.8.0</h3>
+<ul>
+<li>New: a <strong>pitch wheel</strong>, like the one on an oriental keyboard.
+While playing, hold the Right or Left arrow to bend the sounding notes up or
+down; let go and the pitch springs smoothly back to centre. A quick tap of
+either arrow instead gives a short vibrato, for ornamentation. The Up and Down
+arrows widen or narrow how far a full bend reaches, and the range and step are
+also in the settings. It works in both the built-in and SoundFont engines.</li>
+<li>Fixed an input problem where, with certain NVDA setups, holding the NVDA key
+together with Shift and another key could be heard as a note instead of running
+the command. The add-on now recognises the NVDA key whether it is Insert or
+CapsLock, so those shortcuts work again.</li>
+<li>Continued building toward version 3.0 (still not switched on): the MIDI side
+grew into a full General-MIDI player that can sound every track of a file with
+its own instrument and route the drum channel to percussion, and there is new,
+experimental groundwork that analyses a piece and estimates its maqam — or the
+sequence of maqams if it modulates — from the notes. Sheet-music import and
+export (MusicXML and ABC) and the note editor continue to mature. All of this is
+being made correct and tested now so that version 3.0 can be opened for public
+testing when it is ready.</li>
+</ul>
+
+<h3>Version 2.7.0</h3>
+<ul>
+<li>New: a searchable <strong>maqam list</strong>. Press <kbd>NVDA+Shift+O</kbd>
+to open a list of all the maqams, type a number or the first letters of a name
+to jump, and press Enter to switch to it — the same quick picker the instrument
+list uses. Each maqam is shown with a short note on its character.</li>
+<li>New: three <strong>presets</strong>. Save your current setup — the maqam, the
+ajnas you have selected, the instrument, and the tempo — into a slot, and bring
+it all back later in one keypress. Useful when you return to the same setups
+often (for example, in teaching). Saving and recalling are available as commands
+you can assign keys to in NVDA's Input Gestures dialog.</li>
+<li>Continued groundwork for the future version 3.0 (a full accessible music
+producer with MIDI editing, multi-track layering, and sheet-music import and
+export). That machinery is being built and tested inside the add-on but is not
+switched on yet; this release stays focused on the live keyboard.</li>
+</ul>
+
+<h3>Version 2.6.0</h3>
+<ul>
+<li>The SoundFont engine is dramatically improved. Instruments that used to play
+on one side, or too quietly, or with the wrong tuning, now play correctly in
+full stereo at a healthy level. Sustained instruments hold properly via their
+loops, and — importantly — releasing a key now fades the note smoothly instead
+of cutting it off abruptly when sustain is on. The engine also has its own
+reverb. It is still experimental, but it is far more capable.</li>
+<li>New: a studio <strong>echo</strong> for the built-in engine — rhythmic
+stereo repeats that bounce left to right. Toggle it with
+<kbd>NVDA+Ctrl+Shift+O</kbd>, and set its amount and timing in the settings.
+Reverb and echo are mutually exclusive: turning one on turns the other off, so
+only one space effect runs at a time (this also keeps the sound smooth under
+load).</li>
+<li>Fixed: playing notes over a running rhythm no longer glitches, including with
+reverb or echo on. The reverb was made much more efficient and the audio mixer
+reworked so the rhythm, metronome, and your notes no longer interfere.</li>
+<li>Fixed: an input problem where, after a while, the musical keys could stop
+responding (or the wrong accidental sounded). Modifier keys are now read live
+from the system, which is immune to the stuck-key situation that caused it.</li>
+<li>Fixed: closing the add-on now cleans up more thoroughly — releasing its
+keyboard hook, its gesture bindings, and the system timer it raises — which
+avoids occasional sluggish typing afterwards and keeps shortcuts behaving after
+NVDA reloads add-ons.</li>
+<li>With the SoundFont engine, the drone, metronome, and rhythm now play through
+the SoundFont too, instead of the built-in sounds.</li>
+<li>New: an option to interrupt speech when switching instruments (on by
+default), so rapidly cycling through instruments feels snappy.</li>
+<li>New: a <strong>panic</strong> command, <kbd>NVDA+Ctrl+Shift+X</kbd>, stops
+all sound at once and clears any stuck notes.</li>
+<li>New (foundation): pressing <kbd>NVDA+Alt+M</kbd> opens a menu bar from which
+features can be reached. This is the first step toward a much larger version 3.0
+that will add full MIDI file playback, recording, and editing, and sheet-music
+import and export.</li>
+</ul>
+
+<h3>Version 2.5.0</h3>
+<ul>
+<li>New: press <kbd>NVDA+Shift+L</kbd> to open an instrument list you can browse
+with the arrows, with first-character typing — type a number or letter to jump
+straight to it. With the SoundFont engine the list holds all 128 instruments.</li>
+<li>The MIDI keyboard is now full-featured: notes snap to the current maqam
+(including quarter tones; switchable in settings), and the sustain pedal,
+pitch-bend wheel, and program-change all work.</li>
+<li><kbd>NVDA+Alt+Down/Up</kbd> jumps the instrument by ten, and
+<kbd>NVDA+Shift+Down/Up</kbd> by one, in both the built-in and SoundFont engines.</li>
+</ul>
+
+<h3>Version 2.4.0</h3>
+<ul>
+<li>New: a <strong>SoundFont engine</strong> that plays real recorded instrument
+samples for a more realistic sound, with no installation needed — the add-on
+includes a General MIDI SoundFont and plays it itself. It offers all 128 General
+MIDI instruments, full quarter-tone support, and you can load your own .sf2
+files. Switch to it with <kbd>NVDA+Shift+E</kbd> or in the settings.</li>
+<li>New (experimental): you can play the keyboard from a <strong>hardware MIDI
+keyboard</strong>. Connect or disconnect with <kbd>NVDA+Shift+K</kbd>.</li>
+<li>The engine switch (<kbd>NVDA+Shift+E</kbd>) now cycles through all three
+engines: built-in, SoundFont, and WebAudio.</li>
+</ul>
+
+<h3>Version 2.3.0</h3>
+<ul>
+<li>The reverb is now in stereo and much more realistic. The left and right
+sides of the echo are different from each other, which gives a wide, spacious,
+almost-surrounding sound instead of a flat, doubled echo — close to the WebAudio
+version. The whole instrument output is now stereo.</li>
+<li>Warmer, more natural tone. The harmonics of each instrument are no longer all
+aligned at the same instant (which sounds buzzy and electronic); they are now
+spread out the way a real instrument's are, which keeps the same character but a
+rounder, less synthetic sound.</li>
+<li>Fast plucked runs are a little lighter still: notes that have faded to
+silence are now retired promptly instead of lingering.</li>
+</ul>
+
+<h3>Version 2.2.0</h3>
+<ul>
+<li>Fixed the lag on plucked and string instruments when gliding quickly across
+the keys. The sound engine now does much less work per note, and limits how many
+plucked notes ring at once (dropping the quietest, which is inaudible), so fast
+runs and glides stay smooth. Sustained instruments were already fast and are
+unchanged.</li>
+<li>More realistic sound. Bowed and wind instruments now have a gentle vibrato,
+and the note envelopes were refined, bringing the built-in engine closer to the
+WebAudio version while keeping it light.</li>
+<li>If you choose the enhanced WebAudio engine and the required Microsoft
+WebView2 runtime is not on your computer, the add-on now explains this clearly
+and offers to open the free download page, instead of just saying it could not
+start. The built-in engine still needs none of this and is recommended.</li>
+<li>Tidy-up: the documentation is now only inside the add-on's documentation
+folders (the duplicate copy in the add-on root was removed).</li>
+</ul>
+
+<h3>Version 2.1.0</h3>
+<ul>
+<li>New: an optional <strong>enhanced WebAudio engine</strong>. Switch to it in
+the settings or with <kbd>NVDA+Shift+E</kbd>. It opens the full WebAudio
+simulator inside a browser view embedded in NVDA (no separate browser window).
+It is experimental and <strong>used at your own risk</strong>: it needs a browser
+engine (WebView2) on the system, and if that is missing it will not open and will
+tell you to use the built-in engine. See the "Sound engines" section above.</li>
+<li>Both engines now use the same keyboard shortcuts — the same keys and
+mnemonics throughout. The enhanced engine uses the <kbd>Ctrl</kbd> family for the
+feature commands (e.g. <kbd>Ctrl+D</kbd>) because NVDA's own <kbd>NVDA+…</kbd>
+chords cannot reach a page; the built-in engine keeps its <kbd>NVDA+Ctrl+…</kbd>
+form. Notes, accidentals and the number row are identical in both.</li>
+<li>The enhanced engine gained the features the built-in one has — describe the
+maqam, play a phrase (sayr), random maqam, octave shift, play the scale, reverb,
+the announce commands, and an F1 command reference.</li>
+<li>The maqam corrections from the recent versions are now in the WebAudio engine
+too, so both engines agree. Two more scales, Mahur and Saba Zamzam, were tidied
+into correct fixed scales in both engines.</li>
+</ul>
+
+<h3>Version 2.0.0</h3>
+<ul>
+<li>Much lower latency, without glitches. The audio engine now runs at full
+quality (44.1 kHz). The delay between pressing a key and hearing it is greatly
+reduced, and the cause of the stuttering or glitching has been fixed: the audio
+thread now runs at high priority with a fine system timer, so it always refills
+the sound buffers in time.</li>
+<li>Fixed the clicking on the wind and bowed instruments that appeared in the
+previous version. Their brightness now changes smoothly instead of jumping, and
+sustained tones keep a steady tone colour, so they sound clean again.</li>
+<li>The accordion now has real free-reed mechanics: two reeds tuned slightly
+apart that beat together for the classic musette shimmer, plus a gentle bellows
+swell. The harmonium gained a touch of the same reed character.</li>
+<li>New: reverb. An optional sense of space (room reverberation) that you can
+turn on with <kbd>NVDA+Ctrl+Shift+V</kbd> or in the settings, where you can also
+set how much.</li>
+<li>The left and right bracket keys are once more used only for playing the top
+octave. Browsing saved recordings has moved to <kbd>F8</kbd> and <kbd>F9</kbd>
+(or NVDA+Ctrl+Comma and NVDA+Ctrl+Period).</li>
+<li>The numeric settings (tempo, volumes, transpose, octave, concert pitch,
+reverb amount) are now number boxes that NVDA reads with their name and value,
+instead of sliders that were announced as a bare number.</li>
+<li>New: describe the current maqam — its family and character — with
+<kbd>NVDA+Shift+I</kbd>.</li>
+<li>New: play a characteristic phrase (sayr) that traces the typical melodic
+path of the maqam with <kbd>NVDA+Ctrl+Shift+P</kbd>.</li>
+<li>New: jump to a random maqam for practice and discovery with
+<kbd>NVDA+Ctrl+Shift+G</kbd>.</li>
+<li>New: adjustable concert pitch (A4 from 415 to 466 Hz, default 440) in the
+settings, so you can match other instruments or recordings.</li>
+</ul>
+
+<h3>Version 1.9.0</h3>
+<ul>
+<li>The recording commands now work reliably. The save, browse, load, delete,
+record, play and clear actions are available as plain keys while playing —
+<kbd>[</kbd> and <kbd>]</kbd> step through saved recordings, and <kbd>F2</kbd>
+to <kbd>F7</kbd> handle record, play, save, load, delete and clear — so they no
+longer clash with NVDA's own shortcuts. The NVDA+Ctrl combinations still work
+too.</li>
+<li>Fixed the F1 reference window so it can always be closed: it now uses a list
+you move through with the arrow keys, Tab reaches the Copy and Close buttons,
+and Escape (or Close) always shuts it.</li>
+<li>Corrected Maqam Saba: it no longer has a Hijaz upper jins. It is now D, E
+half-flat, F, G flat, A, B flat, C (with D flat available in the upper octave).</li>
+<li>Maqam Shawq Afza is now distinct from Suznak: it is Jins Ajam plus Jins
+Hijaz on the fifth (a natural major third), whereas Suznak keeps the neutral
+third of Jins Rast.</li>
+<li>Fixed the sliders in NVDA's Settings panel so each one announces its name
+(tempo, master volume, transpose, octave, drone volume, rhythm volume) instead
+of just reading a number.</li>
+</ul>
+
+<h3>Version 1.8.0</h3>
+<ul>
+<li>Corrected several maqam scales to match the standard references: Huzam is
+now E half-flat, F, G, A flat, B, C, D; Saba's upper tetrachord is fixed (with
+the D flat in its upper octave); and Bayati Shuri / Qarjighar is now Jins Bayati
+plus Jins Hijaz. Sikah, Awj Ara and others now correctly sit on their
+quarter-tone tonic.</li>
+<li>Note names are now spoken in Arabic solfège (دو, ري, مي, فا, صول, لا, سي)
+when NVDA runs in Arabic, using the conventional flat (bemol) spellings.</li>
+<li>Fixed the hold pedal: it now actually keeps notes ringing after you release
+the key, and releases them when you turn the pedal off.</li>
+<li>The instruments are now clearly distinct from one another. Each has its own
+brightness that fades over time (so an oud darkens quickly while a qanun stays
+bright), giving the plucked strings their own character.</li>
+<li>Shift plus a number key now selects the second set of ten maqamat (so all
+twenty are reachable from the number row).</li>
+<li>F1 now opens a proper reference window: move through the commands line by
+line with the arrow keys, copy the whole list with the Copy button, and close
+with Escape or the Close button. The list is generated from the live commands,
+so it always stays complete and up to date.</li>
+<li>Improved the Arabic translation of musical terms (for example a correct word
+for the metronome), with the English term shown alongside where a literal
+Arabic rendering would be ambiguous (transpose, sustain, octave).</li>
+</ul>
+
+<h3>Version 1.7.0</h3>
+<ul>
+<li>Recordings can now be saved to disk and reloaded in later sessions. Save the
+current recording (NVDA+Ctrl+W), step through saved recordings (NVDA+Ctrl+. and
+NVDA+Ctrl+,, each announced with its note count and maqam), load one
+(NVDA+Ctrl+L), and delete one (NVDA+Ctrl+Delete).</li>
+<li>The NVDA settings panel gained many more options: default octave shift,
+separate drone and rhythm volumes, announcing "flat" and "half-flat" on
+accidental notes, interrupting speech on each note, speaking degree names while
+the scale plays, starting the drone automatically, and whether the maqam and
+instrument lists wrap around.</li>
+<li>All new commands and settings are translated to Arabic.</li>
+</ul>
+
+<h3>Version 1.6.0</h3>
+<ul>
+<li>Transpose is now done with the bare <kbd>-</kbd> and <kbd>=</kbd> keys while
+playing, and reset is the bare <kbd>Backspace</kbd> key — simpler and quicker
+than the old combinations.</li>
+<li>New: play the whole scale ascending and descending to hear the maqam
+(NVDA+Ctrl+P).</li>
+<li>New: play the tonic as a pitch reference (NVDA+Ctrl+K).</li>
+<li>New: shift the entire keyboard up or down an octave (NVDA+Ctrl+Up/Down), so
+you can reach low and high registers without transposing.</li>
+<li>New: master volume up and down while playing (NVDA+Ctrl+PageUp/PageDown).</li>
+<li>New: record your playing and play it back (NVDA+Ctrl+E to record,
+NVDA+Ctrl+Y to play, NVDA+Ctrl+Shift+E to clear) — useful for practising and
+capturing ideas.</li>
+<li>Completed the Arabic translation, including the settings panel and all new
+commands.</li>
+</ul>
+
+<h3>Version 1.5.0</h3>
+<ul>
+<li>Fixed wind and breath instruments (ney, kawala, flute, and similar) so they
+fade in with a soft, breathy onset and a gentle breath shimmer while held,
+instead of starting abruptly like a plucked string.</li>
+<li>Fixed a key-interception bug: combinations using the NVDA key, such as
+NVDA+Shift+R, are no longer heard as notes. The musical keyboard now only ever
+claims bare Shift or bare Alt (for flat and half-flat), so all NVDA commands
+reach their proper functions.</li>
+<li>The drone (NVDA+Ctrl+D) is now one continuous, steady ison that plays at all
+times until turned off, rather than being re-struck. It also retunes when you
+change maqam.</li>
+</ul>
+
+<h3>Version 1.4.0</h3>
+<ul>
+<li>Continuous instruments (ney, flute, strings, organ, and the like) now hold
+a single, smoothly looping tone while a key is held, instead of re-triggering
+the note. Releasing the key, or moving to another note, stops it.</li>
+<li>Fixed audio lag during fast playing and dense chords. The synthesis engine
+now uses cached wavetables, so each timbre's waveform is computed once and
+reused, which keeps playback smooth at full sound quality.</li>
+<li>Held continuous tones are released automatically when you change instrument
+or maqam, so notes never get stuck ringing.</li>
+<li>Operating-system key auto-repeat no longer machine-guns plucked notes.</li>
+</ul>
+
+<h3>Version 1.3.0</h3>
+<ul>
+<li>Fixed the bug where no sound came out at all on 64-bit NVDA. The Windows
+audio calls now declare their argument types, so pointers are no longer
+truncated. This was the cause of complete silence.</li>
+<li>The audio engine now verifies it is really producing sound on startup and
+falls back automatically to a simpler player if the real-time mixer cannot
+stream, so there is always audio.</li>
+<li>Added a sound-test command (NVDA+Ctrl+T) that plays a test note and says
+which audio engine is active.</li>
+<li>Corrected the developer's name in Arabic.</li>
+</ul>
+
+<h3>Version 1.2.0</h3>
+<ul>
+<li>Add-on commands now work only while play mode is on, so they never conflict
+with NVDA's own shortcuts or those of other add-ons.</li>
+<li>F1 while playing speaks a full keyboard and command summary.</li>
+<li>Fixed the sustain behaviour: every instrument now decays naturally with true
+overlapping polyphony, so notes no longer cut each other off.</li>
+<li>Full Arabic translation of the interface, and a bilingual readme (English
+and Arabic) served according to your NVDA language.</li>
+<li>Added a dedicated Maqam Keyboard category in NVDA's Settings dialog, with
+configurable defaults for maqam, instrument, rhythm, tempo, volume, transpose,
+and speech.</li>
+<li>Set the developer name to Riad Assoum.</li>
+</ul>
+
+<h3>Version 1.1.0</h3>
+<ul>
+<li>Added a stop command and a stop-and-exit command, and made Space and Escape
+stop sound while playing.</li>
+<li>Note speech is now off by default for quiet playing; turn it on while
+learning.</li>
+<li>Brought over more features from the web version: drone (ison), metronome,
+no-sustain (short-note) mode, and a hold pedal.</li>
+<li>Expanded to 32 instruments and added many more commands, including announce
+jins, announce instrument, announce rhythm, jump to first maqam, reset
+everything, and a spoken help summary.</li>
+</ul>
+
+<h3>Version 1.0.0</h3>
+<ul>
+<li>First release. A native NVDA add-on that turns the keyboard into a
+quarter-tone maqam instrument speaking through NVDA: 20 maqamat with exact
+quarter tones, the jins system for building compound maqamat live, 20
+instruments, flat and half-flat accidentals, transpose, and dum-tak rhythm
+patterns. Audio synthesized internally with no external dependencies.</li>
+</ul>
+
+<h2>Credits and acknowledgements</h2>
+<p>Maqamusic is written and maintained by <strong>Riad Assoum</strong>.</p>
+<p>The music theory it teaches and plays — the maqam scales, the ajnas
+(tetrachords), the iqa‘at (rhythmic cycles), and their moods, families and
+modulation relationships — follows the descriptions of Arabic maqam theory
+documented by the maqam community, in particular the reference material at
+<strong>maqamworld.com</strong>, and standard scholarship on Arabic music such as
+<strong>Habib Hassan Touma, “The Music of the Arabs.”</strong> The rhythmic
+ornamentation applies the decoration principles of riqq and tabla practice rather
+than transcribing any one performer's fixed variation. Only the underlying
+factual musical data — scale steps and stroke patterns — is used; none of these
+sources' text is reproduced.</p>
+<p>All of the software is original work written for this add-on in pure Python:
+the sound synthesis, the SoundFont (SF2) parser and renderer, the MIDI, MusicXML
+and ABC readers and writers, the maqam analysis, and everything else. It uses
+only the Python standard library and the interfaces NVDA itself provides; no
+third-party audio, MIDI or notation libraries are bundled. The optional external
+SoundFont a user may supply (such as FluidR3 GM) remains under its own licence and
+is not distributed with the add-on.</p>
+<p><strong>NVDA</strong> is free software by <strong>NV Access</strong>. This
+add-on is built on its scripting, settings, input and speech interfaces, and is
+grateful to the NVDA project and its add-on community.</p>
+
+<h2>License</h2>
+<p>Maqamusic is free software, released under the <strong>GNU General Public
+License, version 2</strong>, the same licence used by NVDA and its add-on
+community. You may redistribute and modify it under those terms. It comes with no
+warranty. The full text is in the <code>LICENSE</code> file included with the
+add-on, and online at
+<a href="https://www.gnu.org/licenses/gpl-2.0.html">gnu.org/licenses/gpl-2.0.html</a>.</p>
+
+</body>
+</html>

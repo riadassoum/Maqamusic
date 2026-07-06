@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maqam — Arabic Music Simulator</title>
+<style>
+  :root {
+    --bg: #0d0b14;
+    --panel: #17131f;
+    --panel-2: #1f1a2b;
+    --ink: #ECE6D8;
+    --muted: #9b93a8;
+    --line: #2c2638;
+    --brass: #C8A24B;
+    --brass-dim: #6e5a2a;
+    --rose: #B6456A;
+    --teal: #3FA99B;
+    --active: #C8A24B;
+    --radius: 10px;
+    --mono: "SF Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background:
+      radial-gradient(1200px 600px at 80% -10%, #1c1730 0%, transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, #1a1226 0%, transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--serif);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    padding: 18px clamp(12px, 3vw, 36px) 40px;
+  }
+  a { color: var(--brass); }
+  .skip {
+    position: absolute; left: -9999px; top: 0;
+    background: var(--brass); color: #1a1206; padding: 10px 14px;
+    border-radius: 0 0 8px 0; font-family: var(--mono); z-index: 100;
+  }
+  .skip:focus { left: 0; }
+
+  header.top {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px;
+    border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 18px;
+  }
+  .wordmark {
+    font-size: clamp(26px, 4.4vw, 44px); letter-spacing: .5px; margin: 0;
+    font-weight: 600;
+  }
+  .wordmark .ar { font-family: "Noto Naskh Arabic", "Geeza Pro", "Amiri", serif; color: var(--brass); margin-left: 8px; }
+  .tagline { color: var(--muted); font-family: var(--mono); font-size: 12px; letter-spacing: .4px; }
+  .badge {
+    margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted);
+    border: 1px solid var(--line); padding: 5px 9px; border-radius: 999px;
+  }
+  .badge b { color: var(--teal); }
+
+  .grid {
+    display: grid; gap: 16px;
+    grid-template-columns: 1.15fr 1fr;
+  }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: linear-gradient(180deg, var(--panel) 0%, #141019 100%);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px;
+  }
+  .panel h2 {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 12px; font-weight: 600;
+  }
+
+  /* Live readout — the "thesis" instrument face */
+  .readout { grid-column: 1 / -1; }
+  .face {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 14px 22px; align-items: center;
+  }
+  @media (max-width: 620px){ .face { grid-template-columns: 1fr; } }
+  .nowplaying { display: flex; flex-direction: column; gap: 2px; }
+  .np-label { font-family: var(--mono); font-size: 10px; letter-spacing: 1.4px; color: var(--muted); text-transform: uppercase; }
+  .np-maqam {
+    font-size: clamp(30px, 5vw, 52px); line-height: 1; font-weight: 600; color: var(--ink);
+    display: flex; align-items: baseline; gap: 12px;
+  }
+  .np-maqam .ar { font-family: "Noto Naskh Arabic","Geeza Pro","Amiri",serif; color: var(--brass); font-size: .82em; }
+  .np-sub { color: var(--muted); font-family: var(--mono); font-size: 12.5px; margin-top: 4px; }
+  .np-sub strong { color: var(--teal); font-weight: 600; }
+
+  .meters { display: flex; gap: 18px; align-items: center; }
+  .vu { width: 8px; height: 56px; background: #100c17; border: 1px solid var(--line); border-radius: 4px; position: relative; overflow: hidden; }
+  .vu > i { position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+    background: linear-gradient(180deg, var(--rose), var(--brass) 55%, var(--teal)); transition: height .05s linear; }
+  .transpose-readout { font-family: var(--mono); font-size: 13px; color: var(--ink); text-align: right; }
+  .transpose-readout span { color: var(--brass); }
+
+  /* Scale degrees strip */
+  .scale-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .deg {
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 34px; text-align: center;
+    transition: background .12s, color .12s, border-color .12s, transform .05s;
+  }
+  .deg.lit { background: rgba(200,162,75,.16); color: var(--brass); border-color: var(--brass-dim); transform: translateY(-1px); }
+  .deg.q { border-style: dashed; }
+  .deg small { display:block; font-size: 9px; color: var(--muted); margin-top: 2px; }
+
+  /* lists */
+  .list { display: grid; gap: 6px; max-height: 320px; overflow: auto; padding-right: 4px; }
+  .row {
+    display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 11px; cursor: pointer; text-align: left; color: inherit; font: inherit; width: 100%;
+  }
+  .row:hover { border-color: var(--brass-dim); }
+  .row[aria-current="true"] { border-color: var(--brass); background: rgba(200,162,75,.12); }
+  .row:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .kbd {
+    font-family: var(--mono); font-size: 11px; color: var(--ink); background: #0e0a15;
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 4px 0; text-align: center;
+  }
+  .row .name { font-size: 16px; }
+  .row .name .ar { font-family: "Noto Naskh Arabic","Geeza Pro","Amiri",serif; color: var(--brass); margin-left: 6px; }
+  .row .meta { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  /* keyboard map */
+  .keymap { grid-column: 1 / -1; }
+  .kb-rows { display: grid; gap: 8px; }
+  .kb-line { display: flex; gap: 8px; align-items: center; }
+
+  /* jins / murakkab builder */
+  .jins { grid-column: 1 / -1; }
+  .jins-cols { display: grid; grid-template-columns: 1fr 1fr auto; gap: 18px; align-items: start; }
+  @media (max-width: 760px){ .jins-cols { grid-template-columns: 1fr; } }
+  .jins-label { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 8px; letter-spacing: .3px; }
+  .jins-cur { color: var(--brass); margin-left: 4px; }
+  .jins-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+  .jins-choice {
+    font-family: var(--mono); font-size: 12px; color: var(--ink); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 7px; padding: 7px 11px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 56px;
+  }
+  .jins-choice .ar { font-family: "Noto Naskh Arabic","Geeza Pro","Amiri",serif; color: var(--brass); font-size: 13px; }
+  .jins-choice:hover { border-color: var(--brass-dim); }
+  .jins-choice[aria-selected="true"] { border-color: var(--brass); color: var(--brass); background: rgba(200,162,75,.14); }
+  .jins-choice:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .jins-reset { align-self: end; }
+
+  /* rhythm / recorder / presets */
+  .rhythm, .rec { grid-column: 1 / -1; }
+  .rhythm-row, .rec-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .rhythm-cur { font-family: var(--mono); font-size: 12px; color: var(--brass); min-width: 110px; }
+  .iqa-choices, .preset-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .iqa-choice, .preset-item {
+    font-family: var(--mono); font-size: 12px; color: var(--ink); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 52px;
+  }
+  .iqa-choice .ar, .preset-item .ar { font-family: "Noto Naskh Arabic","Geeza Pro","Amiri",serif; color: var(--brass); font-size: 12px; }
+  .iqa-choice:hover, .preset-item:hover { border-color: var(--brass-dim); }
+  .iqa-choice[aria-selected="true"] { border-color: var(--brass); color: var(--brass); background: rgba(200,162,75,.14); }
+  .iqa-choice:focus-visible, .preset-item:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .rec-info, .preset-empty { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .rec .toggle[aria-pressed="true"] { border-color: var(--rose); color: var(--rose); background: rgba(182,69,106,.14); }
+  .preset-item { min-width: auto; }
+  .kb-line .rowtag { font-family: var(--mono); font-size: 9px; color: var(--brass-dim); width: 96px; flex: 0 0 96px; text-align: right; padding-right: 6px; }
+  .key {
+    position: relative; width: 46px; height: 52px; border-radius: 7px;
+    background: linear-gradient(180deg, #211b2d, #161020);
+    border: 1px solid var(--line); border-bottom: 3px solid #0c0813;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: var(--mono); user-select: none;
+  }
+  .key .lbl { font-size: 13px; color: var(--ink); }
+  .key .note { font-size: 8.5px; color: var(--muted); margin-top: 3px; height: 10px; }
+  .key.down { background: linear-gradient(180deg, var(--brass), #9c7c2f); border-bottom-color: #5e4a1c; transform: translateY(2px); }
+  .key.down .lbl, .key.down .note { color: #1a1206; }
+  .kb-line.indent-1, .kb-line.indent-2 { padding-left: 0; }
+
+  /* controls */
+  .controls { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
+  .ctl { display: flex; align-items: center; gap: 9px; }
+  .ctl label { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: .4px; }
+  input[type=range] { width: 130px; accent-color: var(--brass); }
+  .toggle {
+    font-family: var(--mono); font-size: 11px; color: var(--ink); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 7px; padding: 8px 12px; cursor: pointer;
+  }
+  .toggle[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); background: rgba(200,162,75,.12); }
+  .toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  output.val { font-family: var(--mono); font-size: 11px; color: var(--brass); min-width: 38px; }
+
+  details.help { grid-column: 1/-1; }
+  details.help summary { cursor: pointer; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  details.help summary:hover { color: var(--brass); }
+  .help-body { margin-top: 12px; columns: 2; column-gap: 28px; font-size: 14px; color: var(--ink); }
+  @media (max-width: 720px){ .help-body { columns: 1; } }
+  .help-body p { margin: 0 0 10px; break-inside: avoid; }
+  .help-body code { font-family: var(--mono); font-size: 12px; color: var(--brass); background: #0e0a15; padding: 1px 5px; border-radius: 4px; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  footer { color: var(--muted); font-family: var(--mono); font-size: 11px; margin-top: 22px; border-top: 1px solid var(--line); padding-top: 12px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .deg, .key, .vu > i { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#keyboard-map">Skip to keyboard map</a>
+
+<header class="top">
+  <h1 class="wordmark">Maqam<span class="ar" aria-hidden="true">مقام</span></h1>
+  <span class="tagline">live arabic-tone synthesizer · keyboard only</span>
+  <span class="badge">engine <b>idle</b></span>
+</header>
+
+<p class="sr-only" id="intro">
+  Arabic music simulator. The three bottom letter rows each play one octave of the current maqam, stacked so the same
+  column gives the same note one octave higher per row up: the Z row is lowest, the A row one octave higher, the Q row
+  one octave higher still. Pressing the same column on Z, A and Q sounds the same note across octaves, like spanning qanun strings.
+  Keys map by physical position, so any keyboard language plays identically.
+  Hold Shift with a playing key to flatten that note a semitone, or Alt to lower it a quarter tone.
+  Press number keys 1 through 0 to change maqam, hold Shift with a number for additional maqams.
+  Press minus to transpose down a semitone and equals to transpose up.
+  Hold Alt with a number to change instrument. Press the Help section for the full key list.
+  Sounds are generated live with the Web Audio API.
+</p>
+
+<!-- LIVE READOUT -->
+<section class="panel readout" aria-labelledby="np-h">
+  <h2 id="np-h">Now playing</h2>
+  <div class="face">
+    <div class="nowplaying">
+      <span class="np-label">Maqam</span>
+      <span class="np-maqam"><span id="maqamName">Rast</span><span class="ar" id="maqamAr" aria-hidden="true">راست</span></span>
+      <span class="np-sub" id="maqamSub">tonic <strong id="tonicNote">D</strong> · contains quarter tones</span>
+    </div>
+
+    <div class="nowplaying">
+      <span class="np-label">Instrument</span>
+      <span class="np-maqam" style="font-size:clamp(24px,3.6vw,38px)"><span id="instName">Qanun</span></span>
+      <span class="np-sub" id="instSub">plucked · short decay</span>
+    </div>
+
+    <div class="meters">
+      <div class="transpose-readout">
+        transpose<br><span id="transReadout">0 st</span><br>
+        <span style="color:var(--muted)" id="concertReadout">concert D</span>
+      </div>
+      <div class="vu" aria-hidden="true"><i id="vuBar"></i></div>
+    </div>
+  </div>
+
+  <div class="scale-strip" id="scaleStrip" aria-hidden="true"></div>
+</section>
+
+<div class="grid">
+  <!-- MAQAM LIST -->
+  <section class="panel" aria-labelledby="maqam-h">
+    <h2 id="maqam-h">Maqams — keys 1‑0 / Shift 1‑0</h2>
+    <div class="list" id="maqamList" role="listbox" aria-label="Maqam selection"></div>
+  </section>
+
+  <!-- INSTRUMENT LIST -->
+  <section class="panel" aria-labelledby="inst-h">
+    <h2 id="inst-h">Instruments — Alt 1‑0 / Alt Shift 1‑0</h2>
+    <div class="list" id="instList" role="listbox" aria-label="Instrument selection"></div>
+  </section>
+</div>
+
+<!-- JINS / MURAKKAB BUILDER -->
+<section class="panel jins" id="jins-panel" aria-labelledby="jins-h">
+  <h2 id="jins-h">Build the maqam — lower &amp; upper jins
+    <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">
+      &nbsp;swap either tetrachord to form فروع / مركّبات (Ctrl+← → upper, Ctrl+Shift+← → lower)</span>
+  </h2>
+  <div class="jins-cols">
+    <div class="jins-col">
+      <div class="jins-label">Lower jins (from tonic) <span class="jins-cur" id="lowerCur"></span></div>
+      <div class="jins-choices" id="lowerChoices" role="listbox" aria-label="Lower jins"></div>
+    </div>
+    <div class="jins-col">
+      <div class="jins-label">Upper jins (on the <span id="joinDegLabel">5th</span>) <span class="jins-cur" id="upperCur"></span></div>
+      <div class="jins-choices" id="upperChoices" role="listbox" aria-label="Upper jins"></div>
+    </div>
+    <button class="btn jins-reset" id="jinsReset" title="Return to the maqam's own ajnas">Reset to maqam</button>
+  </div>
+</section>
+
+<!-- KEYBOARD MAP -->
+<section class="panel keymap" id="keyboard-map" aria-labelledby="kb-h">
+  <h2 id="kb-h">Playing keys — physical layout (language‑independent)</h2>
+  <div class="kb-rows" id="kbRows"></div>
+</section>
+
+<!-- CONTROLS -->
+<section class="panel controls" aria-labelledby="ctl-h">
+  <h2 id="ctl-h" class="sr-only">Controls</h2>
+  <div class="ctl">
+    <label for="vol">Master</label>
+    <input type="range" id="vol" min="0" max="100" value="70" aria-describedby="volv">
+    <output class="val" id="volv">70%</output>
+  </div>
+  <div class="ctl">
+    <label for="rev">Reverb</label>
+    <input type="range" id="rev" min="0" max="100" value="22" aria-describedby="revv">
+    <output class="val" id="revv">22%</output>
+  </div>
+  <div class="ctl">
+    <label for="atk">Sustain</label>
+    <input type="range" id="atk" min="0" max="100" value="0" aria-describedby="atkv" title="Forces held/legato voicing">
+    <output class="val" id="atkv">auto</output>
+  </div>
+  <div class="ctl">
+    <label for="bpm">Tempo</label>
+    <input type="range" id="bpm" min="50" max="180" value="100" aria-describedby="bpmv" title="Beats per minute for metronome, rhythm and loops">
+    <output class="val" id="bpmv">100</output>
+  </div>
+  <button class="toggle" id="noSusBtn" aria-pressed="false" title="Make every instrument play short, decaying notes that stop on key release">No sustain — short notes</button>
+  <button class="toggle" id="droneBtn" aria-pressed="false">Drone (ison) — D</button>
+  <button class="toggle" id="metroBtn" aria-pressed="false">Metronome — M</button>
+  <button class="toggle" id="speakNotesBtn" aria-pressed="false" title="Speak the degree and note name as you play">Speak notes</button>
+  <button class="toggle" id="speakBtn" aria-pressed="true" title="Toggle spoken announcements for maqam and transpose changes">Announce changes</button>
+  <button class="btn" id="whereBtn" title="Speak the current maqam, jins, instrument and transpose (Ctrl+Q)">Where am I?</button>
+</section>
+
+<!-- RHYTHM (IQA'AT) -->
+<section class="panel rhythm" id="rhythm-panel" aria-labelledby="rhythm-h">
+  <h2 id="rhythm-h">Rhythm — إيقاعات
+    <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">&nbsp;dum &amp; tak percussion · play over it (backquote ` to toggle, Ctrl+` to change)</span>
+  </h2>
+  <div class="rhythm-row">
+    <button class="toggle" id="iqaBtn" aria-pressed="false">▶ Play rhythm — `</button>
+    <span class="rhythm-cur" id="iqaCur">Maqsum · 4/8</span>
+    <div class="iqa-choices" id="iqaChoices" role="listbox" aria-label="Rhythm pattern"></div>
+    <div class="ctl">
+      <label for="iqavol">Level</label>
+      <input type="range" id="iqavol" min="0" max="100" value="50" aria-describedby="iqavolv">
+      <output class="val" id="iqavolv">50%</output>
+    </div>
+  </div>
+</section>
+
+<!-- RECORDER / LOOPER + PRESETS -->
+<section class="panel rec" id="rec-panel" aria-labelledby="rec-h">
+  <h2 id="rec-h">Record, loop &amp; presets
+    <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">&nbsp;build a taqsim over layered loops</span>
+  </h2>
+  <div class="rec-row">
+    <button class="toggle" id="recBtn" aria-pressed="false" title="Start/stop recording your playing">● Record</button>
+    <button class="btn" id="playRecBtn" title="Play back the last recording">► Play</button>
+    <button class="btn" id="addLoopBtn" title="Turn the recording into a repeating loop">↻ Add as loop</button>
+    <button class="btn" id="clearLoopBtn" title="Stop and remove all loops">✕ Clear loops</button>
+    <span class="rec-info" id="recCount">no recording yet</span>
+  </div>
+  <div class="rec-row">
+    <button class="btn" id="savePresetBtn" title="Save the current maqam, jins, instrument and settings">★ Save preset</button>
+    <div class="preset-list" id="presetList" role="listbox" aria-label="Saved presets"><span class="preset-empty">no presets saved</span></div>
+  </div>
+</section>
+
+<details class="help">
+  <summary>Full keyboard reference & how it works</summary>
+  <div class="help-body">
+    <p><strong>Play notes — vertical octaves:</strong> each of the three bottom rows plays one full octave of the maqam, and the rows are <em>stacked</em>: the <code>z</code> row is the low octave, the <code>a</code> row one octave higher, the <code>q</code> row one octave higher again. Because the columns line up, the same finger column gives the same note in different octaves — press <code>Z</code>+<code>A</code>+<code>Q</code> in a column for a three-octave unison, like raking across qanun courses. Left to right within a row ascends the scale. Keys map by <em>physical position</em>, so an Arabic, French, or Dvorak layout plays identically.</p>
+    <p><strong>Fast playing:</strong> plucked notes ring and overlap, and you can retrigger any key immediately — no need to wait for the previous note to finish. Slide your fingers across the keys freely; rapid repeats of the same key stay crisp.</p>
+    <p><strong>Accidentals on the fly:</strong> hold <code>Shift</code> with any playing key to sound that note <em>flat</em> (a semitone lower), or <code>Alt</code> with any key to sound it <em>half-flat</em> (a quarter-tone lower). The bend applies wherever your finger is, in any octave — useful for ornaments, leading tones, and slipping between ajnas.</p>
+    <p><strong>Switch maqam:</strong> <code>1</code>–<code>0</code> select the first ten maqams; hold <code>Shift</code>+<code>1</code>–<code>0</code> for ten more. Quarter‑tone maqams (Rast, Bayati, Saba, Sikah, Huzam, Rast Suznak…) are tuned in just‑intonation‑flavoured cents, not equal temperament.</p>
+    <p><strong>Build فروع / مركّبات (compound maqams):</strong> a maqam is a <em>lower jins</em> on the tonic plus an <em>upper jins</em> on the 4th or 5th. Swap either tetrachord — from the panel above the keyboard, or with <code>Ctrl</code>+<code>→</code>/<code>←</code> for the upper jins and <code>Ctrl</code>+<code>Shift</code>+<code>→</code>/<code>←</code> for the lower — and the scale rebuilds live. So Rast + Hijaz on the 5th gives <em>Suznak</em>, Rast + Bayati gives <em>Nairuz</em>, Bayati + Hijaz gives <em>Bayati Shuri</em>, Bayati + Bayati gives <em>Husseini</em>, and so on across all maqams. The readout names the result when it's a known maqam, otherwise it shows "Lower / Upper". <code>Ctrl</code>+<code>Backspace</code> (or Reset) returns to the maqam's own ajnas. Choosing a maqam from the list also resets any swaps. Sikah is the head of its own family: keeping its lower trichord fixed and swapping the upper jins on the 3rd turns it into <em>Sikah</em>, <em>Huzam</em>, <em>Iraq</em> or <em>Bastanigar</em>.</p>
+    <p><strong>Transpose:</strong> <code>-</code> down a semitone, <code>=</code> up. Range ±12. The concert pitch of the tonic is shown live.</p>
+    <p><strong>Switch instrument:</strong> <code>Alt</code>+<code>1</code>–<code>0</code> and <code>Alt</code>+<code>Shift</code>+<code>1</code>–<code>0</code>. Sustained voices (Accordion, Ney, Strings, Organ) hold until key release; plucked voices (Qanun, Oud, Buzuq) decay naturally.</p>
+    <p><strong>Drone:</strong> <code>Ctrl+D</code> toggles a tonic‑plus‑fifth ison bed for practising intonation. <strong>Metronome:</strong> <code>Ctrl+M</code> (follows the Tempo slider).</p>
+    <p><strong>Rhythm (إيقاعات):</strong> the rhythm panel plays synthesized dum‑and‑tak percussion in classic patterns — Maqsum, Baladi, Saidi, Ayyub, Wahda, Masmudi, Chiftetelli, Samai (10/8), Karsilama (9/8), Dawr Hindi (7/8). Backquote <code>`</code> toggles it; <code>Ctrl+`</code> changes the pattern; the Tempo slider sets the speed and the Level slider the volume. Play your taqsim over it.</p>
+    <p><strong>Record, loop &amp; layer:</strong> <code>Ctrl+E</code> (or Record) captures your playing; Play replays it; <em>Add as loop</em> turns it into a repeating bed (<code>Ctrl+.</code>) that you can improvise over; add several loops to build up a texture; <em>Clear loops</em> stops them. Loops remember the exact instrument and maqam you used.</p>
+    <p><strong>Presets:</strong> <code>Ctrl+,</code> (or Save preset) stores the whole setup — maqam, jins makeup, instrument, transpose, reverb, tempo, rhythm. Click any saved preset to recall it instantly.</p>
+    <p><strong>Hold pedal:</strong> hold <code>Space</code> to keep sustained notes (ney, strings, organ…) ringing after you lift the keys, like a piano sustain pedal — useful for drones and overlapping lines.</p>
+    <p><strong>Accessibility:</strong> every control is a real focusable button or slider with ARIA labels, and nothing needs a mouse. <strong>Speak notes</strong> announces the scale degree and note name of every key as you play (off by default, so it never interrupts fast playing) through a dedicated polite region. <strong>Where am I?</strong> (<code>Ctrl+Q</code>) speaks your full current state — maqam, jins, instrument, transpose, rhythm. Maqam, instrument, jins and transpose changes are announced as you make them. Half‑flat and flat accidentals (<code>Alt</code> / <code>Shift</code> + a key) are spoken with the note when Speak notes is on.</p>
+    <p><strong>Engine:</strong> additive + FM synthesis on a single shared AudioContext, with per‑voice gain normalization so every instrument sits at a clean, consistent level. No samples, no network — it runs on very modest hardware.</p>
+  </div>
+</details>
+
+<footer>
+  No samples · no servers · sound synthesized in your browser. Click anywhere or press a key once to start the audio engine (browsers require a gesture).
+</footer>
+
+<div class="sr-only" id="announcer" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="sr-only" id="noteAnnouncer" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="sr-only" id="ariaHelp" aria-live="off">Audio engine ready.</div>
+
+<script>
+(() => {
+"use strict";
+
+/* ============================================================
+   1. TUNING — maqam jins/scale definitions in CENTS from tonic.
+   Quarter tones use ~ -50 / +150 style neutral intervals.
+   Two octaves are generated by mirroring degrees up.
+   ============================================================ */
+const E = 1200/12; // equal semitone in cents
+// Helper cent values
+const c = {
+  P1:0, m2:100, N2:150, M2:200, m3:300, N3:350, M3:400, P4:500,
+  A4:600, d5:600, P5:700, m6:800, N6:850, M6:900, m7:1000, N7:1050, M7:1100, P8:1200
+};
+
+// Each maqam: name, arabic, tonic letter (concert), degrees in cents (one octave, ascending, excluding octave),
+// quarter=true if it uses neutral seconds/thirds.
+const MAQAMS = [
+  { n:"Rast",        ar:"راست",      tonic:"C",  q:true,  deg:[0, 200, 350, 500, 700, 900, 1050], lower:"Rast",    upper:"Rast",     join:700 },
+  { n:"Bayati",      ar:"بياتي",     tonic:"D",  q:true,  deg:[0, 150, 300, 500, 700, 800, 1000], lower:"Bayati",  upper:"Nahawand", join:500 },
+  { n:"Hijaz",       ar:"حجاز",      tonic:"D",  q:false, deg:[0, 100, 400, 500, 700, 800, 1000], lower:"Hijaz",   upper:"Nahawand", join:500 },
+  // Saba: D, E-half-flat, F, Gb, A, Bb, C. Kept as a fixed scale (its ajnas
+  // overlap and the upper region is natural, NOT Hijaz).
+  { n:"Saba",        ar:"صبا",       tonic:"D",  q:true,  deg:[0, 150, 300, 400, 700, 800, 1000] },
+  { n:"Kurd",        ar:"كرد",       tonic:"D",  q:false, deg:[0, 100, 300, 500, 700, 800, 1000], lower:"Kurd",    upper:"Nahawand", join:500 },
+  { n:"Nahawand",    ar:"نهاوند",    tonic:"C",  q:false, deg:[0, 200, 300, 500, 700, 800, 1100], lower:"Nahawand",upper:"Hijaz",    join:700 },
+  { n:"Ajam",        ar:"عجم",       tonic:"Bb", q:false, deg:[0, 200, 400, 500, 700, 900, 1100], lower:"Ajam",    upper:"Ajam",     join:700 },
+  // Sikah / Huzam / Awj Ara sit on a quarter-tone tonic (tonicCents = -50).
+  // Sikah: base of the family. Swap the upper pentachord on the 3rd to get
+  // Sikah / Huzam / Iraq / Bastanigar. Tonic E-half-flat.
+  { n:"Sikah",       ar:"سيكاه",     tonic:"E", q:true, tonicCents:-50, deg:[0, 150, 350, 550, 700, 850, 1050], lower:"SikahTri", upper:"Rast.5", join:350 },
+  { n:"Suznak",      ar:"سوزناك",    tonic:"C",  q:true,  deg:[0, 200, 350, 500, 700, 800, 1100], lower:"Rast",    upper:"Hijaz",    join:700 },
+  // Shift bank (11–20)
+  { n:"Nikriz",      ar:"نكريز",     tonic:"C",  q:false, deg:[0, 200, 300, 600, 700, 900, 1000], lower:"Nikriz",  upper:"NahawandTri", join:700 },
+  { n:"Athar Kurd",  ar:"أثر كرد",   tonic:"C",  q:false, deg:[0, 100, 300, 600, 700, 800, 1100] },
+  { n:"Hijazkar",    ar:"حجازكار",   tonic:"C",  q:false, deg:[0, 100, 400, 500, 700, 800, 1100], lower:"Hijaz",   upper:"Hijaz",    join:700 },
+  // Bayati Shuri / Qarjighar: Bayati + Hijaz on the 4th.
+  { n:"Bayati Shuri",ar:"بياتي شوري",tonic:"D",  q:true,  deg:[0, 150, 300, 500, 600, 900, 1000], lower:"Bayati",  upper:"Hijaz",    join:500 },
+  { n:"Farahfaza",   ar:"فرحفزا",    tonic:"G",  q:false, deg:[0, 200, 300, 500, 700, 800, 1000], lower:"Nahawand",upper:"Nahawand", join:500 },
+  { n:"Mahur",       ar:"ماهور",     tonic:"C",  q:true,  deg:[0, 200, 350, 500, 700, 900, 1100] },
+  { n:"Awj Ara",     ar:"أوج آرا",   tonic:"B",  q:true, tonicCents:-50, deg:[0, 150, 350, 500, 700, 850, 1000] },
+  // Shawq Afza: Ajam + Hijaz on the 5th (natural major third — distinct from Suznak).
+  { n:"Shawq Afza",  ar:"شوق أفزا",  tonic:"C",  q:false, deg:[0, 200, 400, 500, 700, 800, 1100], lower:"Ajam",    upper:"Hijaz",    join:700 },
+  { n:"Lami",        ar:"لامي",      tonic:"D",  q:false, deg:[0, 100, 300, 500, 600, 800, 1000], lower:"Kurd",    upper:"Kurd",     join:500 },
+  // Saba Zamzam: Kurd trichord + Hijaz + Ajam (fixed scale).
+  { n:"Saba Zamzam", ar:"صبا زمزم",  tonic:"D",  q:false, deg:[0, 100, 300, 400, 700, 800, 1000] },
+  // Bayati Husseini: Bayati on D joined at the 5th to Bayati on A; differs from
+  // plain Bayati only at the 6th (B-half-flat, 850).
+  { n:"Bayati Husseini", ar:"بياتي حسيني", tonic:"D", q:true, deg:[0, 150, 300, 500, 700, 850, 1000], lower:"Bayati", upper:"Bayati", join:700 },
+];
+
+/* ============================================================
+   AJNAS — interval patterns in cents from the jins root.
+   A maqam = a LOWER jins (from the tonic) + an UPPER jins (rooted on
+   the join degree, the 4th=500 or 5th=700). Swapping either rebuilds
+   the scale live, which is how مقامات فرعية / مركبة are formed
+   (Rast lower + Hijaz upper = Suznak, Bayati + Hijaz = Shuri, etc.)
+   without defining separate maqams.
+   'lowerForms' span 0..join; 'upperForms' are rooted at the join.
+   *Tri forms are 3-note uppers used when the join is at the 5th and
+   only two scale tones remain before the octave.
+   ============================================================ */
+const LOWER_AJNAS = {
+  // tetrachords (used when join = 500)
+  "Rast":     { ar:"راست",   span:500, q:true,  deg:[0,200,350,500] },
+  "Nahawand": { ar:"نهاوند", span:500, q:false, deg:[0,200,300,500] },
+  "Hijaz":    { ar:"حجاز",   span:500, q:false, deg:[0,100,400,500] },
+  "Kurd":     { ar:"كرد",    span:500, q:false, deg:[0,100,300,500] },
+  "Ajam":     { ar:"عجم",    span:500, q:false, deg:[0,200,400,500] },
+  "Bayati":   { ar:"بياتي",  span:500, q:true,  deg:[0,150,300,500] },
+  "Saba":     { ar:"صبا",    span:400, q:true,  deg:[0,150,300,400] },
+  "Nikriz":   { ar:"نكريز",  span:600, q:false, deg:[0,200,300,600] },
+  // pentachord forms (used when join = 700) — same name, extended to the 5th
+  "Rast.P":     { ar:"راست",   span:700, q:true,  deg:[0,200,350,500,700] },
+  "Nahawand.P": { ar:"نهاوند", span:700, q:false, deg:[0,200,300,500,700] },
+  "Ajam.P":     { ar:"عجم",    span:700, q:false, deg:[0,200,400,500,700] },
+  "Nikriz.P":   { ar:"نكريز",  span:700, q:false, deg:[0,200,300,600,700] },
+  "Saba.P":     { ar:"صبا",    span:700, q:true,  deg:[0,150,300,400,700] },
+  "SabaZam.P":  { ar:"صبا زمزم",span:700,q:false, deg:[0,100,300,400,700] },
+  "Hijaz.P":    { ar:"حجاز",   span:700, q:false, deg:[0,100,400,500,700] },
+  // Sikah-family lower trichord (E-half-flat, F, G), joins at the 3rd (350).
+  "SikahTri":   { ar:"سيكاه",  span:350, q:true,  deg:[0,150,350] },
+};
+const UPPER_AJNAS = {
+  // full tetrachords rooted at the join (0..500 above join)
+  "Rast":     { ar:"راست",   q:true,  deg:[0,200,350,500] },
+  "Nahawand": { ar:"نهاوند", q:false, deg:[0,200,300,500] },
+  "Hijaz":    { ar:"حجاز",   q:false, deg:[0,100,400,500] },
+  "Kurd":     { ar:"كرد",    q:false, deg:[0,100,300,500] },
+  "Ajam":     { ar:"عجم",    q:false, deg:[0,200,400,500] },
+  "Bayati":   { ar:"بياتي",  q:true,  deg:[0,150,300,500] },
+  // trichord uppers (join at 5th: only +100..+300 then the octave)
+  "KurdTri":     { ar:"كرد",    q:false, deg:[0,100,300] },
+  "NahawandTri": { ar:"نهاوند", q:false, deg:[0,200,300] },
+  "HijazTri":    { ar:"حجاز",   q:false, deg:[0,100,400] },
+  // pentachord uppers (G..D) for the Sikah family
+  "Rast.5":   { ar:"راست",  q:true,  deg:[0,200,350,500,700] },
+  "Hijaz.5":  { ar:"حجاز",  q:false, deg:[0,100,400,500,700] },
+  "Bayati.5": { ar:"بياتي", q:true,  deg:[0,150,300,500,700] },
+  "Saba.5":   { ar:"صبا",   q:true,  deg:[0,150,300,400,700] },
+};
+// Which lower forms a user may cycle through (by join). Names without the .P suffix.
+const LOWER_CHOICES_4 = ["Rast","Bayati","Hijaz","Kurd","Ajam","Nahawand","Saba","Nikriz"];
+const LOWER_CHOICES_5 = ["Rast","Nahawand","Ajam","Nikriz","Hijaz","Saba"];        // have .P forms
+const UPPER_CHOICES_4 = ["Nahawand","Hijaz","Kurd","Rast","Ajam","Bayati"];        // full tetrachords (Hijaz enables Bayati Shuri)
+const UPPER_CHOICES_5 = ["Hijaz","Ajam","Rast","KurdTri","NahawandTri","HijazTri"];// for join=700
+const UPPER_CHOICES_SIKAH = ["Rast.5","Hijaz.5","Bayati.5","Saba.5"];              // Sikah family (join=350)
+
+// Known murakkab names by "lower|upper|join" signature (for the readout).
+const MURAKKAB_NAMES = {
+  "Rast|Rast|700":"Rast", "Rast|Hijaz|700":"Suznak",
+  "Rast|Ajam|700":"Dalanshin",
+  "Rast|Bayati|700":"Nairuz",
+  "Bayati|Nahawand|500":"Bayati", "Bayati|Hijaz|500":"Bayati Shuri",
+  "Bayati|Bayati|500":"Husseini", "Hijaz|Nahawand|500":"Hijaz", "Hijaz|Hijaz|700":"Hijazkar",
+  "Hijaz|Kurd|500":"Hijaz", "Kurd|Nahawand|500":"Kurd", "Kurd|Kurd|500":"Lami",
+  "Nahawand|Hijaz|700":"Nahawand", "Nahawand|Nahawand|500":"Farahfaza", "Nahawand|Kurd|700":"Nahawand Murassa",
+  "Ajam|Ajam|700":"Ajam", "Ajam|Rast|700":"Mahur", "Ajam|Hijaz|700":"Shawq Afza",
+  "Nikriz|NahawandTri|700":"Nikriz", "Nikriz|Rast|700":"Nikriz",
+  "SikahTri|Rast.5|350":"Sikah", "SikahTri|Hijaz.5|350":"Huzam",
+  "SikahTri|Bayati.5|350":"Iraq", "SikahTri|Saba.5|350":"Bastanigar",
+};
+
+// Family + short character for each maqam (for the "maqam info" command).
+const MAQAM_INFO = {
+  "Rast":["Rast","dignified, sober and proud; the cornerstone maqam"],
+  "Bayati":["Bayati","warm and tender, very common in folk and devotional song"],
+  "Hijaz":["Hijaz","evocative of the desert; longing and spiritual"],
+  "Saba":["Saba","deeply sad and aching, with a uniquely tight third"],
+  "Kurd":["Kurd","plaintive and gentle, simple and modern-sounding"],
+  "Nahawand":["Nahawand","like the Western minor; romantic and emotional"],
+  "Ajam":["Ajam","like the Western major; bright, open and stately"],
+  "Sikah":["Sikah","soft and contemplative, resting on a quarter tone"],
+  "Huzam":["Sikah","passionate and a little melancholic, from the Sikah family"],
+  "Iraq":["Sikah","from the Sikah family; resting on a quarter tone, grave and reflective"],
+  "Bastanigar":["Sikah","a Sikah-family maqam with a Saba colour above; plaintive and intricate"],
+  "Suznak":["Rast","Rast made yearning by an upper Hijaz colour"],
+  "Nikriz":["Nikriz","mysterious and tense, with an augmented step"],
+  "Athar Kurd":["Nikriz","dramatic and exotic, with a raised fourth"],
+  "Hijazkar":["Hijaz","symmetrical and grand, Hijaz on both halves"],
+  "Bayati Shuri":["Bayati","Bayati turning to Hijaz above; complex and expressive"],
+  "Farahfaza":["Nahawand","soft minor colour, a relative of Nahawand"],
+  "Mahur":["Ajam","bright major, often virtuosic and lively"],
+  "Awj Ara":["Sikah","a refined Sikah-family maqam, subtle and elevated"],
+  "Shawq Afza":["Ajam","major lower half with a Hijaz upper; increasing longing"],
+  "Lami":["Kurd","a gentle Kurd-family maqam"],
+  "Saba Zamzam":["Saba","a brighter cousin of Saba, less severe"],
+  "Bayati Husseini":["Bayati","Bayati doubled at the fifth; the classic Husseini colour, noble and serene"],
+};
+
+/* Resolve the lower-jins lookup key for a given join (pentachord forms when join=700). */
+function lowerKey(name, join){
+  if (join >= 700){ return LOWER_AJNAS[name+".P"] ? name+".P" : name; }
+  return name;
+}
+/* The live scale: assemble from chosen ajnas, or fall back to the raw deg
+   for special (half-tonic) maqams that don't split cleanly. */
+function activeDegrees(){
+  const m = MAQAMS[state.maqam];
+  if (!m.lower || !m.upper) return m.deg;            // special maqams keep their array
+  const join = state.curJoin != null ? state.curJoin : m.join;
+  const lname = state.curLower || m.lower;
+  const uname = state.curUpper || m.upper;
+  const L = LOWER_AJNAS[lowerKey(lname, join)] || LOWER_AJNAS[lname];
+  const U = UPPER_AJNAS[uname];
+  if (!L || !U) return m.deg;
+  const out = [];
+  L.deg.forEach(cn => { if (cn < join) out.push(cn); });
+  out.push(join);
+  U.deg.forEach(cn => { if (cn > 0) out.push(join + cn); });
+  return [...new Set(out.filter(cn => cn < 1200))].sort((a,b)=>a-b);
+}
+/* Name the current combination if known, else "Lower / Upper". */
+function activeName(){
+  const m = MAQAMS[state.maqam];
+  if (!m.lower || !m.upper) return { name:m.n, ar:m.ar };
+  const join = state.curJoin != null ? state.curJoin : m.join;
+  const lname = state.curLower || m.lower;
+  const uname = state.curUpper || m.upper;
+  const sig = `${lname}|${uname}|${join}`;
+  if (MURAKKAB_NAMES[sig]) return { name:MURAKKAB_NAMES[sig], ar:"" };
+  const lAr = (LOWER_AJNAS[lname]||{}).ar || lname;
+  const uAr = (UPPER_AJNAS[uname]||{}).ar || uname;
+  return { name:`${lname} / ${uname}`, ar:`${lAr} / ${uAr}` };
+}
+
+// Concert note name -> base frequency (4th octave reference, A4=440)
+const NOTE_FREQ = {
+  "C":261.63,"C#":277.18,"Db":277.18,"D":293.66,"D#":311.13,"Eb":311.13,
+  "E":329.63,"F":349.23,"F#":369.99,"Gb":369.99,"G":392.00,"G#":415.30,
+  "Ab":415.30,"A":440.00,"A#":466.16,"Bb":466.16,"B":493.88
+};
+
+/* ============================================================
+   2. INSTRUMENTS — synthesis recipes.
+   Realism comes from matching how each instrument actually makes sound:
+   plucked strings roll their partials off smoothly with a couple of soft
+   upper harmonics for body; reeds emphasise ODD harmonics with a nasal
+   formant; bowed voices approximate a sawtooth (all harmonics, smooth
+   rolloff) animated by bow-noise + vibrato; struck metal carries bright,
+   slightly uneven partials. The engine is unchanged — only the recipes are.
+   ============================================================ */
+const INSTRUMENTS = [
+  // — plucked strings: smooth harmonic rolloff, natural decay —
+  { n:"Qanun",     meta:"plucked · bright · resonant",    sustain:false,
+    type:"pluck", partials:[1,0.62,0.40,0.28,0.18,0.11,0.06,0.03], decay:1.6, bright:2.0 },
+  { n:"Oud",       meta:"plucked · warm · woody",         sustain:false,
+    type:"pluck", partials:[1,0.70,0.34,0.20,0.10,0.05,0.02], decay:2.0, bright:1.1 },
+  { n:"Buzuq",     meta:"plucked · bright · long",        sustain:false,
+    type:"pluck", partials:[1,0.66,0.48,0.34,0.22,0.14,0.08,0.04], decay:2.6, bright:1.8 },
+  { n:"Santur",    meta:"struck · shimmering",            sustain:false,
+    type:"pluck", partials:[1,0.45,0.58,0.30,0.34,0.18,0.16,0.08], decay:1.9, bright:2.4 },
+  // — winds: breath is the instrument (the Ney recipe is the reference) —
+  { n:"Ney",       meta:"breathy flute · air",            sustain:true,
+    type:"breath", partials:[1,0.05,0.12,0.02], noise:0.18, vibrato:5.2 },
+  { n:"Accordion", meta:"reed · vibrato",                 sustain:true,
+    type:"reed", partials:[1,0.55,0.42,0.30,0.20,0.13,0.08,0.05], detune:7, vibrato:4.6 },
+  // — bowed: saw-like full spectrum, smooth rolloff —
+  { n:"Strings",   meta:"bowed ensemble",                 sustain:true,
+    type:"bow", partials:[1,0.66,0.44,0.33,0.26,0.20,0.15,0.11,0.08], detune:9, vibrato:5.5 },
+  { n:"Organ",     meta:"drawbar · pure",                 sustain:true,
+    type:"organ", partials:[1,0,0.6,0,0.4,0,0.25,0,0.15], vibrato:0 },
+  { n:"Rabab",     meta:"bowed spike fiddle",             sustain:true,
+    type:"bow", partials:[1,0.64,0.46,0.34,0.24,0.16,0.10], detune:4, vibrato:6.5, noise:0.06 },
+  { n:"Kawala",    meta:"low breathy flute",              sustain:true,
+    type:"breath", partials:[1,0.08,0.05,0.02], noise:0.22, vibrato:4.4, octave:-1 },
+  // Shift bank (Alt+Shift 1–0)
+  { n:"Saz",       meta:"plucked · twangy · long",        sustain:false,
+    type:"pluck", partials:[1,0.60,0.44,0.32,0.22,0.14,0.08], decay:2.4, bright:1.6 },
+  { n:"Mizmar",    meta:"double‑reed · nasal · reedy",    sustain:true,
+    type:"reed", partials:[1,0.85,0.70,0.58,0.46,0.36,0.26,0.18], detune:3, vibrato:6.8 },
+  { n:"Harmonium", meta:"hand reed organ",                sustain:true,
+    type:"reed", partials:[1,0.52,0.40,0.30,0.22,0.15,0.10,0.06], detune:5, vibrato:3.2 },
+  { n:"Cello",     meta:"low bowed · warm",               sustain:true,
+    type:"bow", partials:[1,0.62,0.42,0.30,0.22,0.15,0.10], detune:6, vibrato:5.0, octave:-1 },
+  { n:"Glass Marimba", meta:"struck · pure · short",      sustain:false,
+    type:"pluck", partials:[1,0,0.32,0,0.14,0,0.05], decay:1.0, bright:1.4 },
+  { n:"Synth Pad", meta:"soft pad · lush",                sustain:true,
+    type:"bow", partials:[1,0.66,0.46,0.34,0.27,0.21,0.16,0.12,0.08], detune:12, vibrato:2.0 },
+  { n:"Bell",      meta:"FM bell · medium",               sustain:false,
+    type:"fm", ratio:3.5, index:6, decay:3.0 },
+  { n:"E‑Piano",   meta:"FM tine · short",                sustain:false,
+    type:"fm", ratio:2.0, index:3, decay:1.6 },
+  { n:"Pluck Bass",meta:"deep pluck · short",             sustain:false,
+    type:"pluck", partials:[1,0.38,0.16,0.07,0.03], decay:1.5, bright:0.7, octave:-1 },
+  { n:"Choir",     meta:"voices · airy",                  sustain:true,
+    type:"reed", partials:[1,0.42,0.50,0.22,0.32,0.14,0.10], detune:8, vibrato:4.0, noise:0.04 },
+];
+
+/* ============================================================
+   3. PLAYING KEYS — physical key layout via KeyboardEvent.code.
+   Bottom three rows = ascending scale degrees.
+   ============================================================ */
+const KEY_ROWS = [
+  ["KeyQ","KeyW","KeyE","KeyR","KeyT","KeyY","KeyU","KeyI","KeyO","KeyP","BracketLeft","BracketRight"],
+  ["KeyA","KeyS","KeyD","KeyF","KeyG","KeyH","KeyJ","KeyK","KeyL","Semicolon","Quote"],
+  ["KeyZ","KeyX","KeyC","KeyV","KeyB","KeyN","KeyM","Comma","Period","Slash"]
+];
+const KEY_GLYPH = {
+  KeyQ:"Q",KeyW:"W",KeyE:"E",KeyR:"R",KeyT:"T",KeyY:"Y",KeyU:"U",KeyI:"I",KeyO:"O",KeyP:"P",
+  BracketLeft:"[",BracketRight:"]",
+  KeyA:"A",KeyS:"S",KeyD:"D",KeyF:"F",KeyG:"G",KeyH:"H",KeyJ:"J",KeyK:"K",KeyL:"L",Semicolon:";",Quote:"'",
+  KeyZ:"Z",KeyX:"X",KeyC:"C",KeyV:"V",KeyB:"B",KeyN:"N",KeyM:"M",Comma:",",Period:".",Slash:"/"
+};
+// VERTICAL OCTAVE LAYOUT: each row is ONE octave of the maqam; the same column
+// across rows is the SAME note one octave apart. Z row = base octave, A row = +1,
+// Q row = +2. So Z/A/Q in one column give an octave stack (like qanun courses).
+// Column = position within the row; degree = column mod scale-length, with the
+// remainder spilling into the next octave at the right end of each row.
+const ROW_OCTAVE = { 0: 2, 1: 1, 2: 0 }; // KEY_ROWS index -> octave offset (Q top=+2, A=+1, Z=0)
+const KEY_POS = new Map(); // code -> {col, rowOct}
+KEY_ROWS.forEach((row, ri) => {
+  row.forEach((code, col) => { KEY_POS.set(code, { col, rowOct: ROW_OCTAVE[ri] }); });
+});
+// Flat list of all playable codes (used for membership checks)
+const PLAY_KEYS = [...KEY_ROWS[0], ...KEY_ROWS[1], ...KEY_ROWS[2]];
+const KEY_INDEX = new Map(PLAY_KEYS.map((k,i)=>[k,i])); // kept for any incidental references
+
+// Number row codes for selection (position independent)
+const NUM_CODES = ["Digit1","Digit2","Digit3","Digit4","Digit5","Digit6","Digit7","Digit8","Digit9","Digit0"];
+const NUM_INDEX = new Map(NUM_CODES.map((k,i)=>[k,i]));
+
+/* ============================================================
+   4. AUDIO ENGINE
+   ============================================================ */
+let actx = null, master = null, comp = null, convolver = null, dryGain = null, wetGain = null, analyser = null;
+let started = false;
+const voices = new Map();         // playKey -> HELD (sustained) voice, one per key
+const ringing = new Set();        // decaying (plucked) voices that overlap freely
+const MAX_RINGING = 24;           // polyphony cap for ringing voices
+let droneNodes = null;
+let metroTimer = null, metroOn = false;
+
+let state = {
+  maqam: 0,
+  instrument: 0,
+  transpose: 0,
+  volume: 0.70,
+  reverb: 0.22,
+  forceSustain: 0, // 0 = auto
+  noSustain: false, // when true, every instrument plays short/decaying (no held notes)
+  curLower: null, curUpper: null, curJoin: null, // live jins overrides (null = maqam default)
+  speakNotes: false, // speak degree+note as you play (accessibility)
+  bpm: 100,          // tempo for metronome / rhythm / loops
+  heldPedal: false,  // spacebar hold/pedal
+  octave: 0,         // whole-keyboard octave shift
+  speak: true
+};
+
+function ensureAudio() {
+  if (started) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  master = actx.createGain(); master.gain.value = state.volume;
+  comp = actx.createDynamicsCompressor();
+  comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 3.2;
+  comp.attack.value = 0.004; comp.release.value = 0.25;
+
+  // simple algorithmic reverb (impulse)
+  convolver = actx.createConvolver();
+  convolver.buffer = makeImpulse(2.2, 2.4);
+  dryGain = actx.createGain(); wetGain = actx.createGain();
+  setReverb(state.reverb);
+
+  analyser = actx.createAnalyser(); analyser.fftSize = 256;
+
+  // routing: voices -> comp -> [dry -> master] + [wet(conv) -> master] -> analyser -> destination
+  comp.connect(dryGain); dryGain.connect(master);
+  comp.connect(convolver); convolver.connect(wetGain); wetGain.connect(master);
+  master.connect(analyser); analyser.connect(actx.destination);
+
+  started = true;
+  setBadge("ready");
+  startVU();
+}
+
+function makeImpulse(seconds, decay) {
+  const rate = (actx||{sampleRate:44100}).sampleRate;
+  const len = Math.max(1, Math.floor(rate * seconds));
+  const buf = actx.createBuffer(2, len, rate);
+  for (let ch=0; ch<2; ch++){
+    const d = buf.getChannelData(ch);
+    for (let i=0;i<len;i++){
+      d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, decay);
+    }
+  }
+  return buf;
+}
+
+function setReverb(v){
+  if(!started) return;
+  wetGain.gain.value = v;
+  dryGain.gain.value = 1 - v*0.5;
+}
+
+/* cents -> frequency. Vertical layout: pitch from the key's column + row octave.
+   `accidental` is an extra cent offset (0 normal, -100 flat, -50 half-flat). */
+function freqForKey(code, accidental){
+  const m = MAQAMS[state.maqam];
+  let baseFreq = NOTE_FREQ[m.tonic] || 261.63;
+  baseFreq *= Math.pow(2, state.transpose/12);
+  baseFreq *= Math.pow(2, (m.tonicCents||0)/1200);  // quarter-tone tonic offset (Sikah/Huzam/Awj Ara)
+  baseFreq /= 2; // drop tonic an octave so the Z (base) row sits in a comfortable low register
+
+  const pos = KEY_POS.get(code);
+  if (!pos) return baseFreq;
+  const degs = activeDegrees();             // live scale (assembled from ajnas)
+  const N = degs.length;
+  const step = pos.col % N;                 // scale degree within the octave
+  const colOct = Math.floor(pos.col / N);   // columns past the top spill up an octave
+  const octave = pos.rowOct + colOct;       // row octave + spill
+  const cents = degs[step] + octave*1200 + (accidental || 0);
+  return baseFreq * Math.pow(2, cents/1200);
+}
+// scale degree (0-based) for a key, for the keyboard map + degree lights
+function degreeForCode(code){
+  const pos = KEY_POS.get(code);
+  if (!pos) return 0;
+  return pos.col % activeDegrees().length;
+}
+
+function scaleDegreeInfo(){
+  return activeDegrees().map((cents,i)=>{
+    const semis = cents/100;
+    const isQuarter = Math.abs(semis - Math.round(semis)) > 0.2;
+    return { i, cents, isQuarter };
+  });
+}
+
+/* ---- voice creation ---- */
+function noteOn(playKey, accidental){
+  ensureAudio();
+  if (actx.state === "suspended") actx.resume();
+  if (!KEY_POS.has(playKey)) return;
+  const inst = INSTRUMENTS[state.instrument];
+  const sustain = state.noSustain ? false : (state.forceSustain ? true : inst.sustain);
+  // Only a HELD (sustained) note blocks a repeat of the same key; plucked notes
+  // may always retrigger so fast finger runs aren't gated by the previous decay.
+  if (sustain && voices.has(playKey)) return;
+  const freq = freqForKey(playKey, accidental);
+
+  const out = actx.createGain();
+  out.gain.value = 0;
+  out.connect(comp);
+
+  const now = actx.currentTime;
+  const oscNodes = [];
+  const octShift = inst.octave ? Math.pow(2, inst.octave) : 1;
+  const f0 = freq * octShift;
+
+  if (inst.type === "fm"){
+    const carrier = actx.createOscillator();
+    const mod = actx.createOscillator();
+    const modGain = actx.createGain();
+    carrier.frequency.value = f0;
+    mod.frequency.value = f0 * (inst.ratio||2);
+    modGain.gain.value = f0 * (inst.index||3);
+    mod.connect(modGain); modGain.connect(carrier.frequency);
+    carrier.connect(out);
+    carrier.start(now); mod.start(now);
+    oscNodes.push(carrier, mod);
+    // FM index envelope
+    modGain.gain.setValueAtTime(modGain.gain.value, now);
+    modGain.gain.exponentialRampToValueAtTime(Math.max(1, f0*0.3), now + 0.6);
+  } else {
+    // additive partials, normalized so richer recipes don't run hotter than
+    // sparse ones (keeps every timbre intact but prevents distortion).
+    const parts = inst.partials || [1];
+    const detune = inst.detune || 0;
+    const sumAmp = parts.reduce((a,b)=>a+Math.max(0,b),0) || 1;
+    const norm = 1 / Math.max(1, sumAmp * 0.5); // target ~constant summed energy
+    parts.forEach((amp, k) => {
+      if (amp <= 0) return;
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = "sine";
+      o.frequency.value = f0 * (k+1);
+      if (detune) o.detune.value = (Math.random()*2-1)*detune;
+      g.gain.value = amp * norm;
+      o.connect(g); g.connect(out);
+      o.start(now);
+      oscNodes.push(o);
+    });
+    // breath/bow noise
+    if (inst.noise){
+      const nb = actx.createBufferSource();
+      nb.buffer = noiseBuffer();
+      nb.loop = true;
+      const nf = actx.createBiquadFilter();
+      nf.type = "bandpass"; nf.frequency.value = f0*2; nf.Q.value = 0.8;
+      const ng = actx.createGain(); ng.gain.value = inst.noise;
+      nb.connect(nf); nf.connect(ng); ng.connect(out);
+      nb.start(now); oscNodes.push(nb);
+    }
+    // vibrato LFO
+    if (inst.vibrato){
+      const lfo = actx.createOscillator();
+      const lg = actx.createGain();
+      lfo.frequency.value = inst.vibrato;
+      lg.gain.value = f0 * 0.006;
+      lfo.connect(lg);
+      oscNodes.forEach(o => { if (o.frequency) lg.connect(o.frequency); });
+      lfo.start(now); oscNodes.push(lfo);
+    }
+  }
+
+  // amplitude envelope
+  const peak = 0.22;
+  if (sustain){
+    out.gain.setValueAtTime(0, now);
+    out.gain.linearRampToValueAtTime(peak, now + 0.05);
+  } else {
+    // plucked instruments use their own decay; sustained ones forced short via
+    // the No-sustain toggle get a clean medium decay so they ring out, not hold.
+    const dec = inst.decay || (state.noSustain ? 1.2 : 1.6);
+    out.gain.setValueAtTime(0, now);
+    out.gain.linearRampToValueAtTime(peak, now + 0.005);
+    out.gain.exponentialRampToValueAtTime(0.0008, now + dec);
+  }
+
+  const voice = { out, oscNodes, sustain, started: now, decay: inst.decay||1.6, code: playKey };
+
+  if (sustain){
+    voices.set(playKey, voice);
+  } else {
+    // plucked/decaying: allow overlap so quick successions ring together.
+    // A still-ringing note of the SAME key is choked quickly so repeats stay crisp.
+    chokeKey(playKey);
+    ringing.add(voice);
+    if (ringing.size > MAX_RINGING){
+      let oldest = null;
+      ringing.forEach(v => { if (!oldest || v.started < oldest.started) oldest = v; });
+      if (oldest) reapRinging(oldest);
+    }
+    const life = (inst.decay || (state.noSustain ? 1.2 : 1.6)) + 0.2;
+    voice.timeout = setTimeout(() => { reapRinging(voice); }, life*1000);
+  }
+  litKey(playKey, true);
+  litDegrees();
+  // accessibility: speak the note/degree if enabled (polite, never blocks playing)
+  if (state.speakNotes) speakNote(playKey, accidental);
+  // recorder hook
+  recordNoteEvent(playKey, accidental);
+}
+
+/* Speak the scale degree + note name of a key (for blind players, on demand). */
+const DEGREE_WORDS = ["tonic","2nd","3rd","4th","5th","6th","7th","octave"];
+// Flat spellings (maqam convention). Arabic solfège used when the page is Arabic.
+const PC_FLAT = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const PC_AR   = ["دو","ري بيمول","ري","مي بيمول","مي","فا","صول بيمول","صول","لا بيمول","لا","سي بيمول","سي"];
+function pageIsArabic(){
+  try { return (document.documentElement.lang||"").toLowerCase().startsWith("ar"); }
+  catch(e){ return false; }
+}
+function noteNameForCents(centsAbsolute){
+  // Express quarter tones as the UPPER natural note lowered (e.g. 1050¢ above C
+  // = "B half-flat", not "Bb half-sharp"). Prefer flat spellings.
+  const ar = pageIsArabic();
+  const flat = ar ? PC_AR : PC_FLAT;
+  const semis = centsAbsolute / 100;
+  const baseFloor = Math.floor(semis + 1e-6);
+  const frac = semis - baseFloor;
+  const quarter = Math.abs(frac - 0.5) < 0.12;
+  if (quarter){
+    const upper = baseFloor + 1;
+    const idx = ((upper % 12) + 12) % 12;
+    return flat[idx] + (ar ? " نصف بيمول" : " half-flat");
+  }
+  const nearest = Math.round(semis);
+  const idx = ((nearest % 12) + 12) % 12;
+  return flat[idx];
+}
+function speakNote(code, accidental){
+  const pos = KEY_POS.get(code); if (!pos) return;
+  const degs = activeDegrees(); const N = degs.length;
+  const step = pos.col % N;
+  const degWord = DEGREE_WORDS[step] || (step+1)+"th";
+  const m = MAQAMS[state.maqam];
+  const names = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const flatToSharp = {"Db":"C#","Eb":"D#","Gb":"F#","Ab":"G#","Bb":"A#"};
+  let tonicName = flatToSharp[m.tonic] || m.tonic;
+  let tonicIdx = names.indexOf(tonicName); if (tonicIdx<0) tonicIdx=0;
+  const cents = tonicIdx*100 + (m.tonicCents||0) + state.transpose*100 + degs[step] + (accidental||0);
+  const note = noteNameForCents(cents);
+  noteAnnounce(`${degWord}, ${note}`);
+}
+// a second polite live region just for note names, so it doesn't fight status announcements
+let _noteRegion = null;
+function noteAnnounce(text){
+  if (!_noteRegion) _noteRegion = document.getElementById("noteAnnouncer");
+  if (!_noteRegion) return;
+  _noteRegion.textContent = "";
+  requestAnimationFrame(() => { _noteRegion.textContent = text; });
+}
+/* "Where am I" — speak the full current state on demand. */
+function announceState(){
+  const m = MAQAMS[state.maqam];
+  const info = (typeof activeName === "function") ? activeName() : { name:m.n };
+  const t = state.transpose;
+  const tstr = t===0 ? "no transpose" : `transpose ${t>0?"+":""}${t}`;
+  let jins = "";
+  if (m.lower && m.upper){
+    const lname = state.curLower || m.lower;
+    const uname = (state.curUpper || m.upper).replace("Tri","");
+    const join = state.curJoin != null ? state.curJoin : m.join;
+    jins = `, ${lname} plus ${uname} on the ${join===700?"fifth":"fourth"}`;
+  }
+  const rhythm = iqaOn ? `, rhythm ${IQAAT[iqaIndex].n}` : "";
+  announce(`${info.name}${jins}, tonic ${m.tonic}, ${INSTRUMENTS[state.instrument].n}, ${tstr}${rhythm}`);
+}
+
+// Quickly fade any still-ringing voices for a given key (crisp retrigger).
+function chokeKey(playKey){
+  if (!ringing.size) return;
+  const now = actx.currentTime;
+  ringing.forEach(v => {
+    if (v.code !== playKey || v.choked) return;
+    try {
+      v.out.gain.cancelScheduledValues(now);
+      v.out.gain.setValueAtTime(Math.max(v.out.gain.value, 0.0001), now);
+      v.out.gain.exponentialRampToValueAtTime(0.0006, now + 0.04);
+    } catch(e){}
+    if (v.timeout) clearTimeout(v.timeout);
+    v.timeout = setTimeout(() => reapRinging(v), 60);
+    v.choked = true;
+  });
+}
+function reapRinging(voice){
+  if (!voice || voice.dead) return;
+  voice.dead = true;
+  voice.oscNodes.forEach(o => { try{o.stop();}catch(e){} try{o.disconnect();}catch(e){} });
+  try{ voice.out.disconnect(); }catch(e){}
+  if (voice.timeout) clearTimeout(voice.timeout);
+  ringing.delete(voice);
+  litDegrees();
+}
+
+function noteOff(playKey){
+  const voice = voices.get(playKey);
+  litKey(playKey, false);
+  if (!voice) return;
+  // hold pedal (spacebar): keep sustained notes ringing until the pedal releases
+  if (state.heldPedal && voice.sustain){
+    pedalHeld.add(playKey);
+    return;
+  }
+  if (voice.sustain){
+    stopVoice(playKey, voice, false);
+  }
+  // decaying voices ring out on their own; just unlight key (already done)
+}
+const pedalHeld = new Set();
+function releasePedal(){
+  state.heldPedal = false;
+  pedalHeld.forEach(key => {
+    const v = voices.get(key);
+    if (v && v.sustain) stopVoice(key, v, false);
+  });
+  pedalHeld.clear();
+}
+
+function stopVoice(playKey, voice, immediate){
+  if (!voice) return;
+  const now = actx.currentTime;
+  try {
+    voice.out.gain.cancelScheduledValues(now);
+    const cur = voice.out.gain.value;
+    voice.out.gain.setValueAtTime(Math.max(cur,0.0001), now);
+    voice.out.gain.exponentialRampToValueAtTime(0.0006, now + (immediate?0.06:0.18));
+  } catch(e){}
+  const killAt = (immediate?0.08:0.22);
+  setTimeout(() => {
+    voice.oscNodes.forEach(o => { try{o.stop();}catch(e){} try{o.disconnect();}catch(e){} });
+    try{ voice.out.disconnect(); }catch(e){}
+  }, killAt*1000 + 20);
+  if (voice.timeout) clearTimeout(voice.timeout);
+  voices.delete(playKey);
+  litDegrees();
+}
+
+let _noiseBuf = null;
+function noiseBuffer(){
+  if (_noiseBuf) return _noiseBuf;
+  const len = actx.sampleRate * 1.0;
+  const b = actx.createBuffer(1, len, actx.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i=0;i<len;i++) d[i] = Math.random()*2-1;
+  _noiseBuf = b; return b;
+}
+
+/* ---- drone (ison) ---- */
+function toggleDrone(force){
+  ensureAudio();
+  const on = force !== undefined ? force : !droneNodes;
+  if (on && !droneNodes){
+    const m = MAQAMS[state.maqam];
+    let base = (NOTE_FREQ[m.tonic]||261.63) * Math.pow(2, state.transpose/12) / 2;
+    const g = actx.createGain(); g.gain.value = 0; g.connect(comp);
+    const nodes = [];
+    [1, 1.5].forEach((mult, i) => { // tonic + fifth
+      const o = actx.createOscillator();
+      o.type = "sawtooth";
+      o.frequency.value = base*mult;
+      const og = actx.createGain(); og.gain.value = i? 0.4:0.6;
+      const lp = actx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=800;
+      o.connect(og); og.connect(lp); lp.connect(g);
+      o.start(); nodes.push(o);
+    });
+    g.gain.linearRampToValueAtTime(0.10, actx.currentTime+0.4);
+    droneNodes = { g, nodes };
+    droneBtn.setAttribute("aria-pressed","true");
+    announce("Drone on");
+  } else if (!on && droneNodes){
+    const { g, nodes } = droneNodes;
+    g.gain.linearRampToValueAtTime(0, actx.currentTime+0.3);
+    setTimeout(()=>{ nodes.forEach(o=>{try{o.stop();}catch(e){}}); try{g.disconnect();}catch(e){} }, 400);
+    droneNodes = null;
+    droneBtn.setAttribute("aria-pressed","false");
+    announce("Drone off");
+  }
+}
+
+/* ---- metronome ---- */
+function toggleMetro(force){
+  ensureAudio();
+  const on = force !== undefined ? force : !metroOn;
+  metroOn = on;
+  metroBtn.setAttribute("aria-pressed", on?"true":"false");
+  if (on){
+    let beat = 0;
+    const tick = () => {
+      const o = actx.createOscillator(); const g = actx.createGain();
+      o.frequency.value = beat%4===0 ? 1320 : 880;
+      g.gain.value = 0; o.connect(g); g.connect(master);
+      const t = actx.currentTime;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.linearRampToValueAtTime(0.25,t+0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.08);
+      o.start(t); o.stop(t+0.1);
+      beat++;
+    };
+    tick();
+    metroTimer = setInterval(tick, 60000 / (state.bpm || 100));
+    announce("Metronome on");
+  } else {
+    clearInterval(metroTimer); metroTimer=null;
+    announce("Metronome off");
+  }
+}
+
+/* ============================================================
+   RHYTHM ENGINE — iqa'at with synthesized dum/tak percussion.
+   D = dum (low, resonant), T = tak (high, sharp), t = light tak,
+   '-' = rest. Patterns are arrays of those tokens over a cycle.
+   ============================================================ */
+const IQAAT = [
+  { n:"Maqsum",     ar:"مقسوم",    beats:4, pat:["D","-","T","-","T","-","D","T"] },
+  { n:"Baladi",     ar:"بلدي",     beats:4, pat:["D","D","-","T","-","-","T","-"] },
+  { n:"Saidi",      ar:"صعيدي",    beats:4, pat:["D","-","T","D","D","-","T","-"] },
+  { n:"Ayyub",      ar:"أيوب",     beats:2, pat:["D","-","-","T","D","-","T","-"] },
+  { n:"Wahda",      ar:"وحدة",     beats:4, pat:["D","-","-","-","T","-","T","-"] },
+  { n:"Masmudi",    ar:"مصمودي",   beats:8, pat:["D","-","D","-","-","-","T","-","D","-","-","-","T","-","-","-"] },
+  { n:"Chiftetelli",ar:"شفتتلي",   beats:8, pat:["D","-","-","T","-","-","D","-","-","D","-","T","-","T","-","-"] },
+  { n:"Samai",      ar:"سماعي",    beats:10,pat:["D","-","-","T","-","D","D","-","T","-"] }, // samai thaqil 10/8
+  { n:"Karsilama",  ar:"كارشلاما", beats:9, pat:["D","-","T","-","D","-","T","T","-"] },     // 9/8
+  { n:"Dawr Hindi", ar:"دور هندي", beats:7, pat:["D","-","T","D","-","T","-"] },             // 7/8
+];
+let iqaIndex = 0, iqaTimer = null, iqaOn = false, iqaStep = 0;
+let iqaVolume = 0.5;
+
+// A short demo note using the current instrument's harmonic content, for the
+// scale and sayr playback (independent of the play-key voices).
+function playFreqShort(freq){
+  ensureAudio();
+  if (!actx || !master) return;
+  const inst = INSTRUMENTS[state.instrument];
+  const t = actx.currentTime;
+  const octShift = inst.octave ? Math.pow(2, inst.octave) : 1;
+  const f0 = freq * octShift;
+  const g = actx.createGain(); g.gain.value = 0; g.connect(master);
+  const partials = inst.partials || [1];
+  const oscs = [];
+  partials.forEach((amp, k) => {
+    if (amp <= 0) return;
+    const o = actx.createOscillator();
+    o.type = "sine";
+    o.frequency.value = f0 * (k+1);
+    const pg = actx.createGain(); pg.gain.value = amp;
+    o.connect(pg); pg.connect(g);
+    o.start(t); o.stop(t + 1.2);
+    oscs.push(o);
+  });
+  const peak = 0.18 * state.volume;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + (inst.sustain ? 0.04 : 0.008));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (inst.decay || 1.0));
+}
+function keyCodesInOrder(){ return [...KEY_POS.keys()]; }
+
+function playDum(t, accent){
+  // low resonant hit: pitched sine drop + a little noise body
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = "sine"; o.frequency.setValueAtTime(accent?170:150, t);
+  o.frequency.exponentialRampToValueAtTime(58, t+0.12);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime((accent?0.95:0.8)*iqaVolume, t+0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+0.32);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t+0.34);
+  // body thump
+  const nb = actx.createBufferSource(); nb.buffer = noiseBuffer();
+  const nf = actx.createBiquadFilter(); nf.type="lowpass"; nf.frequency.value=220;
+  const ng = actx.createGain(); ng.gain.setValueAtTime(0.5*iqaVolume, t);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t+0.09);
+  nb.connect(nf); nf.connect(ng); ng.connect(master); nb.start(t); nb.stop(t+0.1);
+}
+function playTak(t, accent, light){
+  // sharp high crack: bandpassed noise burst + click
+  const nb = actx.createBufferSource(); nb.buffer = noiseBuffer();
+  const bp = actx.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=accent?2600:2100; bp.Q.value=1.2;
+  const g = actx.createGain();
+  const amp = (light?0.4:(accent?0.7:0.55))*iqaVolume;
+  g.gain.setValueAtTime(amp, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+(light?0.04:0.07));
+  nb.connect(bp); bp.connect(g); g.connect(master); nb.start(t); nb.stop(t+0.09);
+  // a tonal tick on top for definition
+  const o = actx.createOscillator(), og = actx.createGain();
+  o.type="triangle"; o.frequency.value=accent?440:330;
+  og.gain.setValueAtTime(amp*0.4, t); og.gain.exponentialRampToValueAtTime(0.0001, t+0.03);
+  o.connect(og); og.connect(master); o.start(t); o.stop(t+0.04);
+}
+function iqaTick(){
+  const iq = IQAAT[iqaIndex];
+  const tok = iq.pat[iqaStep % iq.pat.length];
+  const t = actx.currentTime + 0.02;
+  const accent = (iqaStep % iq.pat.length) === 0;
+  if (tok === "D") playDum(t, accent);
+  else if (tok === "T") playTak(t, accent, false);
+  else if (tok === "t") playTak(t, false, true);
+  iqaStep++;
+}
+function iqaInterval(){
+  // each token is a sub-beat; derive ms from tempo. Tempo slider = quarter-note BPM.
+  // we treat each pattern token as an eighth-note pulse.
+  const bpm = state.bpm || 100;
+  return (60000 / bpm) / 2;
+}
+function toggleIqa(force){
+  ensureAudio();
+  const on = force !== undefined ? force : !iqaOn;
+  iqaOn = on;
+  if (iqaBtn) iqaBtn.setAttribute("aria-pressed", on?"true":"false");
+  if (on){
+    iqaStep = 0;
+    iqaTick();
+    iqaTimer = setInterval(iqaTick, iqaInterval());
+    announce(`Rhythm ${IQAAT[iqaIndex].n} on`);
+  } else {
+    clearInterval(iqaTimer); iqaTimer = null;
+    announce("Rhythm off");
+  }
+}
+function restartIqaIfOn(){
+  if (iqaOn){ clearInterval(iqaTimer); iqaTimer = setInterval(iqaTick, iqaInterval()); }
+}
+function selectIqa(i){
+  iqaIndex = ((i % IQAAT.length) + IQAAT.length) % IQAAT.length;
+  if (iqaCur) iqaCur.textContent = `${IQAAT[iqaIndex].n} · ${IQAAT[iqaIndex].beats}/8`;
+  updateIqaSelection();
+  if (iqaOn){ iqaStep = 0; clearInterval(iqaTimer); iqaTimer = setInterval(iqaTick, iqaInterval()); }
+  announce(`Rhythm ${IQAAT[iqaIndex].n}`);
+}
+function cycleIqa(dir){ selectIqa(iqaIndex + dir); }
+
+/* ============================================================
+   RECORDER & LOOPER — capture played notes with timing, play back,
+   loop as a bed. Multiple loops can layer (taqsim building).
+   ============================================================ */
+let recording = false, recStartTime = 0, recEvents = [];
+let loops = [];          // each: {events, length, timer, gain, muted}
+let recCountEl = null;
+
+function recordNoteEvent(code, accidental){
+  if (!recording) return;
+  recEvents.push({ code, acc: accidental||0, t: actx.currentTime - recStartTime,
+                   inst: state.instrument, maqam: state.maqam,
+                   lower: state.curLower, upper: state.curUpper });
+}
+function toggleRecord(force){
+  ensureAudio();
+  const on = force !== undefined ? force : !recording;
+  recording = on;
+  if (recBtn) recBtn.setAttribute("aria-pressed", on?"true":"false");
+  if (on){
+    recEvents = [];
+    recStartTime = actx.currentTime;
+    announce("Recording");
+  } else {
+    announce(recEvents.length ? `Recorded ${recEvents.length} notes` : "Nothing recorded");
+    updateRecInfo();
+  }
+}
+function playEventsOnce(events, startOffset){
+  // schedule playback of a captured event list, honoring its instrument/maqam snapshot
+  events.forEach(ev => {
+    const when = (startOffset||0) + ev.t * 1000;
+    setTimeout(() => {
+      const savedI = state.instrument, savedM = state.maqam, savedL = state.curLower, savedU = state.curUpper;
+      state.instrument = ev.inst; state.maqam = ev.maqam; state.curLower = ev.lower; state.curUpper = ev.upper;
+      noteOn(ev.code, ev.acc);
+      state.instrument = savedI; state.maqam = savedM; state.curLower = savedL; state.curUpper = savedU;
+    }, when);
+  });
+}
+function playRecording(){
+  if (!recEvents.length){ announce("Nothing to play"); return; }
+  announce("Playing recording");
+  playEventsOnce(recEvents, 0);
+}
+function addLoopFromRecording(){
+  if (!recEvents.length){ announce("Record something first"); return; }
+  const length = (recEvents[recEvents.length-1].t + 0.5) * 1000;
+  const events = recEvents.slice();
+  const loop = { events, length, timer: null, muted: false };
+  const run = () => { if (!loop.muted) playEventsOnce(loop.events, 0); };
+  run();
+  loop.timer = setInterval(run, length);
+  loops.push(loop);
+  announce(`Loop ${loops.length} added, ${events.length} notes`);
+  updateRecInfo();
+}
+function clearLoops(){
+  loops.forEach(l => { if (l.timer) clearInterval(l.timer); });
+  loops = [];
+  announce("Loops cleared");
+  updateRecInfo();
+}
+function updateRecInfo(){
+  if (!recCountEl) return;
+  const parts = [];
+  if (recEvents.length) parts.push(`${recEvents.length} notes recorded`);
+  if (loops.length) parts.push(`${loops.length} loop${loops.length>1?"s":""} playing`);
+  recCountEl.textContent = parts.length ? parts.join(" · ") : "no recording yet";
+}
+
+/* ============================================================
+   PRESETS — save/recall the whole setup (maqam, jins, instrument,
+   settings) by name, persisted in-memory for the session.
+   ============================================================ */
+let presets = [];
+function currentSetup(){
+  return {
+    maqam: state.maqam, curLower: state.curLower, curUpper: state.curUpper,
+    instrument: state.instrument, transpose: state.transpose,
+    reverb: state.reverb, bpm: state.bpm, iqa: iqaIndex, noSustain: state.noSustain
+  };
+}
+function savePreset(){
+  const m = MAQAMS[state.maqam];
+  const info = (typeof activeName === "function") ? activeName() : { name: m.n };
+  const name = `${info.name} · ${INSTRUMENTS[state.instrument].n}`;
+  presets.push({ name, setup: currentSetup() });
+  announce(`Saved preset ${name}`);
+  buildPresetList();
+}
+function recallPreset(i){
+  const p = presets[i]; if (!p) return;
+  const s = p.setup;
+  selectMaqam(s.maqam);
+  state.curLower = s.curLower; state.curUpper = s.curUpper;
+  selectInstrument(s.instrument);
+  state.transpose = s.transpose; updateConcert();
+  state.reverb = s.reverb; if (started) setReverb(state.reverb);
+  state.bpm = s.bpm;
+  state.noSustain = !!s.noSustain;
+  if (typeof s.iqa === "number") selectIqa(s.iqa);
+  applyJinsChange();
+  syncControlsToState();
+  announce(`Recalled ${p.name}`);
+}
+function selectMaqam(i, viaKey){
+  if (i<0 || i>=MAQAMS.length) return;
+  state.maqam = i;
+  // reset any live jins swaps back to this maqam's defaults
+  state.curLower = null; state.curUpper = null; state.curJoin = null;
+  const m = MAQAMS[i];
+  maqamName.textContent = m.n;
+  maqamAr.textContent = m.ar;
+  tonicNote.textContent = m.tonic;
+  maqamSub.innerHTML = `tonic <strong>${m.tonic}</strong> · ${m.q? "contains quarter tones":"semitone scale"}`;
+  updateMaqamList();
+  buildScaleStrip();
+  litDegrees();
+  updateConcert();
+  buildJinsPanel();
+  // retune drone if active
+  if (droneNodes){ toggleDrone(false); toggleDrone(true); }
+  announce(`Maqam ${m.n}${m.q? ", quarter tone":""}`);
+}
+
+/* ---- jins (murakkab) live swapping ---- */
+function applyJinsChange(){
+  buildScaleStrip();
+  updateKbNotes();
+  litDegrees();
+  updateJinsReadout();
+  updateJinsPanelSelection();
+  if (droneNodes){ toggleDrone(false); toggleDrone(true); }
+}
+function updateJinsReadout(){
+  const m = MAQAMS[state.maqam];
+  const info = activeName();
+  maqamName.textContent = info.name;
+  maqamAr.textContent = info.ar || "";
+  if (m.lower && m.upper){
+    const join = state.curJoin != null ? state.curJoin : m.join;
+    const lname = state.curLower || m.lower;
+    const uname = (state.curUpper || m.upper).replace("Tri","");
+    maqamSub.innerHTML = `<strong>${lname}</strong> + <strong>${uname}</strong> on the ${join===700?"5th":"4th"} · tonic ${m.tonic}`;
+  }
+}
+function cycleLower(dir){
+  const m = MAQAMS[state.maqam];
+  if (!m.lower) { announce("This maqam's lower jins is fixed"); return; }
+  const join = state.curJoin != null ? state.curJoin : m.join;
+  // Sikah family: the trichord is fixed; only the upper jins changes the maqam.
+  if (join === 350 || (state.curLower || m.lower) === "SikahTri"){
+    announce("In the Sikah family, change the upper jins to switch maqam"); return;
+  }
+  const choices = join>=700 ? LOWER_CHOICES_5 : LOWER_CHOICES_4;
+  const cur = state.curLower || m.lower;
+  let idx = choices.indexOf(cur); if (idx<0) idx = 0;
+  idx = (idx + dir + choices.length) % choices.length;
+  state.curLower = choices[idx];
+  applyJinsChange();
+  announce(`Lower jins ${choices[idx]}`);
+}
+function cycleUpper(dir){
+  const m = MAQAMS[state.maqam];
+  if (!m.upper) { announce("This maqam's upper jins is fixed"); return; }
+  const join = state.curJoin != null ? state.curJoin : m.join;
+  const choices = join===350 ? UPPER_CHOICES_SIKAH : (join>=700 ? UPPER_CHOICES_5 : UPPER_CHOICES_4);
+  const cur = state.curUpper || m.upper;
+  let idx = choices.indexOf(cur); if (idx<0) idx = 0;
+  idx = (idx + dir + choices.length) % choices.length;
+  state.curUpper = choices[idx];
+  applyJinsChange();
+  // name the resulting maqam if known, else the jins
+  const nm = activeName();
+  announce(nm && nm.name ? nm.name : `Upper jins ${choices[idx].replace(/\.5$/,"").replace("Tri","")}`);
+}
+function setLower(name){ state.curLower = name; applyJinsChange(); announce(`Lower jins ${name}`); }
+function setUpper(name){ state.curUpper = name; applyJinsChange(); announce(`Upper jins ${name.replace("Tri","")}`); }
+function resetJins(){
+  state.curLower = null; state.curUpper = null; state.curJoin = null;
+  applyJinsChange();
+  announce(`Reset to ${MAQAMS[state.maqam].n}`);
+}
+
+function selectInstrument(i){
+  if (i<0 || i>=INSTRUMENTS.length) return;
+  state.instrument = i;
+  const inst = INSTRUMENTS[i];
+  instName.textContent = inst.n;
+  instSub.textContent = inst.meta;
+  updateInstList();
+  updateKbNotes();
+  // Note: we deliberately DO NOT force speech here beyond the polite region,
+  // and we play a short preview tone so a non-sighted user hears the change.
+  previewInstrument();
+  announce(`Instrument ${inst.n}${inst.sustain? ", sustained":""}`);
+}
+
+function previewInstrument(){
+  // play tonic briefly so the timbre is audible on switch (no screen reader needed)
+  ensureAudio();
+  const key = "KeyA"; // tonic-ish
+  noteOn(key);
+  setTimeout(()=>{ noteOff(key); }, 260);
+}
+
+function setTranspose(delta){
+  state.transpose = Math.max(-12, Math.min(12, state.transpose + delta));
+  updateConcert();
+  if (droneNodes){ toggleDrone(false); toggleDrone(true); }
+  const dir = state.transpose>0? "+"+state.transpose : ""+state.transpose;
+  announce(`Transpose ${dir} semitone${Math.abs(state.transpose)===1?"":"s"}`);
+}
+function resetTranspose(){
+  state.transpose = 0; updateConcert();
+  if (droneNodes){ toggleDrone(false); toggleDrone(true); }
+  announce("Transpose zero");
+}
+function setOctave(delta){
+  state.octave = Math.max(-3, Math.min(3, state.octave + delta));
+  announce(`Octave ${state.octave>0?"+":""}${state.octave}`);
+}
+function setVolume(delta){
+  state.volume = Math.max(0, Math.min(1, state.volume + delta));
+  if (typeof master !== "undefined" && master) master.gain.value = state.volume;
+  if (vol) vol.value = Math.round(state.volume*100);
+  announce(`Volume ${Math.round(state.volume*100)}`);
+}
+// play the current scale up an octave and back down
+function playScaleDemo(){
+  ensureAudio();
+  const degs = activeDegrees(); const N = degs.length;
+  const seq = []; for(let i=0;i<=N;i++) seq.push(i); for(let i=N-1;i>=0;i--) seq.push(i);
+  const step = 60/Math.max(50,state.bpm)/2;
+  const codes = keyCodesInOrder();
+  seq.forEach((s,i)=>{ setTimeout(()=>playDegree(s), i*step*1000); });
+  announce("Scale");
+}
+// play a characteristic phrase (sayr) tracing the maqam's melodic path
+function playSayrDemo(){
+  ensureAudio();
+  const degs = activeDegrees(); const N = degs.length;
+  let contour = [0,1,0,1,2,1,2,3,2,3,4,3,4,5,4,6,N,6,5,4,2,1,0].filter(d=>d<=N);
+  const beat = 60/Math.max(50,state.bpm)/2;
+  const m = MAQAMS[state.maqam];
+  announce(`Phrase for ${m.n}`);
+  let t=0;
+  contour.forEach((d,i)=>{ setTimeout(()=>playDegree(d), t*1000); t += beat*((d===0||d===4)&&(i===0||i===contour.length-1)?1.8:1.0); });
+}
+// play a single scale-degree as a short note (used by scale/sayr demos)
+function playDegree(step){
+  const m = MAQAMS[state.maqam];
+  const degs = activeDegrees(); const N = degs.length;
+  const octave = Math.floor(step / N); const deg = step % N;
+  let base = NOTE_FREQ[m.tonic] || 261.63;
+  base *= Math.pow(2, state.transpose/12);
+  base *= Math.pow(2, (m.tonicCents||0)/1200);
+  base /= 2;
+  const cents = degs[deg] + octave*1200;
+  playFreqShort(base * Math.pow(2, cents/1200));
+}
+function maqamInfo(){
+  const m = MAQAMS[state.maqam];
+  const info = MAQAM_INFO[m.n];
+  if (info) announce(`${m.n}. Family: ${info[0]}. ${info[1]}.`);
+  else announce(m.n);
+}
+function randomMaqam(){
+  selectMaqam(Math.floor(Math.random()*MAQAMS.length), true);
+}
+
+/* ---- additional commands to match the NVDA add-on one-for-one ---- */
+function announceScale(){
+  const degs = activeDegrees();
+  const m = MAQAMS[state.maqam];
+  const names = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const flatToSharp = {"Db":"C#","Eb":"D#","Gb":"F#","Ab":"G#","Bb":"A#"};
+  let tIdx = names.indexOf(flatToSharp[m.tonic]||m.tonic); if (tIdx<0) tIdx=0;
+  const spoken = degs.map(d => noteNameForCents(tIdx*100 + (m.tonicCents||0) + state.transpose*100 + d));
+  announce(`Scale: ${spoken.join(", ")}`);
+}
+function announceJins(){
+  const a = activeName();
+  announce(`Jins: ${a.name}`);
+}
+function announceInstrument(){ announce(INSTRUMENTS[state.instrument].n); }
+function announceRhythm(){
+  const r = (typeof IQAAT !== "undefined" && IQAAT[iqaIndex]) ? IQAAT[iqaIndex].n : "rhythm";
+  announce(r);
+}
+function toggleNoSustain(){
+  state.noSustain = !state.noSustain;
+  if (noSusBtn) noSusBtn.setAttribute("aria-pressed", state.noSustain ? "true":"false");
+  announce(state.noSustain ? "Short notes on" : "Sustain restored");
+}
+function toggleHoldPedal(){
+  state.holdLatch = !state.holdLatch;
+  state.heldPedal = state.holdLatch;
+  if (!state.holdLatch) releasePedal();
+  announce(state.holdLatch ? "Hold pedal on" : "Hold pedal off");
+}
+function toggleSpeakNotes(){
+  state.speakNotes = !state.speakNotes;
+  if (speakNotesBtn) speakNotesBtn.setAttribute("aria-pressed", state.speakNotes ? "true":"false");
+  announce(state.speakNotes ? "Speak notes on" : "Speak notes off");
+}
+function playTonicRef(){
+  const m = MAQAMS[state.maqam];
+  let base = NOTE_FREQ[m.tonic] || 261.63;
+  base *= Math.pow(2, state.transpose/12);
+  base *= Math.pow(2, (m.tonicCents||0)/1200);
+  base /= 2;
+  playFreqShort(base);
+  announce("Tonic");
+}
+function toggleReverbCmd(){
+  state.reverbOn = !state.reverbOn;
+  const amt = state.reverbOn ? (state.reverb || 0.25) : 0;
+  setReverb(amt);
+  if (rev) rev.value = Math.round(amt*100);
+  announce(state.reverbOn ? "Reverb on" : "Reverb off");
+}
+function resetAll(){
+  state.transpose = 0; state.octave = 0; resetJins();
+  state.noSustain = false; state.curLower=null; state.curUpper=null; state.curJoin=null;
+  updateConcert();
+  announce("Everything reset");
+}
+/* preset browsing (mirrors the add-on's saved-recording browse/load/delete) */
+let _presetSel = 0;
+function browsePreset(dir){
+  if (!presets.length){ announce("No saved presets"); return; }
+  _presetSel = ((_presetSel + dir) % presets.length + presets.length) % presets.length;
+  const p = presets[_presetSel];
+  announce(`Preset ${_presetSel+1}: ${p.name || ("preset "+(_presetSel+1))}`);
+}
+function recallSelectedPreset(){
+  if (!presets.length){ announce("No saved presets"); return; }
+  if (_presetSel >= presets.length) _presetSel = 0;
+  recallPreset(_presetSel);
+}
+function deleteSelectedPreset(){
+  if (!presets.length){ announce("No saved presets"); return; }
+  if (_presetSel >= presets.length) _presetSel = 0;
+  presets.splice(_presetSel, 1);
+  _presetSel = 0;
+  if (typeof buildPresetList === "function") buildPresetList();
+  announce("Preset deleted");
+}
+/* in-page command reference dialog (F1) */
+let _helpOpen = false;
+function toggleHelpDialog(){
+  let dlg = document.getElementById("maqamHelpDialog");
+  if (dlg){ dlg.remove(); _helpOpen = false; return; }
+  dlg = document.createElement("div");
+  dlg.id = "maqamHelpDialog";
+  dlg.setAttribute("role","dialog");
+  dlg.setAttribute("aria-label","Maqam Keyboard command reference");
+  dlg.style.cssText = "position:fixed;inset:5% 10%;background:#1a1206;color:#f0e6d0;border:2px solid #c9a227;border-radius:10px;padding:20px;overflow:auto;z-index:9999;font-size:15px;line-height:1.6;";
+  dlg.innerHTML = "<h2 style='margin-top:0'>Command reference</h2>" +
+    "<button id='helpCloseBtn' style='float:right;padding:6px 14px'>Close (Esc)</button>" +
+    HELP_LINES.map(l => "<div>"+l.replace(/</g,"&lt;")+"</div>").join("");
+  document.body.appendChild(dlg);
+  const btn = document.getElementById("helpCloseBtn");
+  btn.addEventListener("click", ()=>{ dlg.remove(); _helpOpen=false; });
+  dlg.tabIndex = -1; dlg.focus();
+  dlg.addEventListener("keydown", (ev)=>{ if (ev.key==="Escape"){ dlg.remove(); _helpOpen=false; } });
+  _helpOpen = true;
+}
+const HELP_LINES = [
+  "Turn notes on: the three bottom letter rows play the scale; each row is an octave.",
+  "Shift+key = flat (bemol). Alt+key = half-flat.",
+  "Number keys 1–0 choose the maqam; Shift+number for the next ten.",
+  "Minus / Equals: transpose down / up. Ctrl+T: transpose to zero.",
+  "Backspace: reset jins. Space (held): hold pedal.",
+  "Shift+Right/Left: change maqam. Shift+Down/Up: change instrument. Alt+Down/Up: jump ten instruments.",
+  "Ctrl+Right/Left: cycle upper jins. Ctrl+Shift+Right/Left: cycle lower jins.",
+  "Ctrl+D: drone. Ctrl+M: metronome. Shift+R: rhythm on/off. Ctrl+R: next rhythm.",
+  "Ctrl+Up/Down: octave shift. Ctrl+PageUp/PageDown: louder / quieter.",
+  "Ctrl+S: short notes. Ctrl+H: hold pedal. Shift+N: speak notes.",
+  "Shift+S: announce scale. Ctrl+J: announce jins. Ctrl+I: announce instrument. Shift+W: where am I.",
+  "Shift+I: maqam info. Ctrl+P: play scale. Ctrl+Shift+P: play phrase (sayr). Ctrl+K: tonic. Ctrl+Shift+G: random maqam.",
+  "Ctrl+Shift+V: reverb. Ctrl+Shift+Backspace: reset everything.",
+  "F2: record. F3: play recording. F4: save preset. F5: load preset. F6: delete preset. F7: clear loops. F8/F9: previous/next preset.",
+  "F1: open or close this reference.",
+];
+
+function updateConcert(){
+  const t = state.transpose;
+  transReadout.textContent = (t>0?"+":"") + t + " st";
+  // compute resulting tonic pitch class
+  const m = MAQAMS[state.maqam];
+  const order = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  // normalize tonic to sharp spelling
+  const flatToSharp = {"Db":"C#","Eb":"D#","Gb":"F#","Ab":"G#","Bb":"A#"};
+  let base = flatToSharp[m.tonic] || m.tonic;
+  let idx = order.indexOf(base);
+  if (idx<0) idx = 0;
+  let res = order[((idx+t)%12+12)%12];
+  concertReadout.textContent = "concert " + res;
+}
+
+/* ============================================================
+   6. UI BUILDERS
+   ============================================================ */
+const maqamList = document.getElementById("maqamList");
+const instList  = document.getElementById("instList");
+const kbRows    = document.getElementById("kbRows");
+const scaleStrip= document.getElementById("scaleStrip");
+const announcer = document.getElementById("announcer");
+
+function keyLabelForMaqam(i){
+  if (i<10) return (i+1)%10===0? "0" : String(i+1);
+  return "⇧" + ((i-10+1)%10===0? "0" : String(i-10+1));
+}
+function keyLabelForInst(i){
+  if (i<10) return "⌥" + ((i+1)%10===0? "0":String(i+1));
+  return "⌥⇧" + ((i-10+1)%10===0? "0":String(i-10+1));
+}
+
+function buildMaqamList(){
+  maqamList.innerHTML = "";
+  MAQAMS.forEach((m,i)=>{
+    const b = document.createElement("button");
+    b.className = "row"; b.setAttribute("role","option");
+    b.setAttribute("aria-label", `${m.n}, ${m.q?"quarter tone, ":""}tonic ${m.tonic}. Shortcut ${i<10? "key "+keyLabelForMaqam(i): "Shift "+(i-9)}`);
+    b.innerHTML = `<span class="kbd">${keyLabelForMaqam(i)}</span>
+      <span class="name">${m.n}<span class="ar" aria-hidden="true">${m.ar}</span></span>
+      <span class="meta">${m.q?"¼-tone":"semitone"} · ${m.tonic}</span>`;
+    b.addEventListener("click", ()=>{ selectMaqam(i,true); b.focus(); });
+    maqamList.appendChild(b);
+  });
+  updateMaqamList();
+}
+function updateMaqamList(){
+  [...maqamList.children].forEach((b,i)=>{
+    b.setAttribute("aria-current", i===state.maqam ? "true":"false");
+  });
+}
+
+function buildInstList(){
+  instList.innerHTML = "";
+  INSTRUMENTS.forEach((inst,i)=>{
+    const b = document.createElement("button");
+    b.className = "row"; b.setAttribute("role","option");
+    b.setAttribute("aria-label", `${inst.n}, ${inst.sustain?"sustained":"plucked"}. ${inst.meta}. Shortcut Alt ${i<10? (i+1)%10||10 : "Shift "+((i-10+1)%10||10)}`);
+    b.innerHTML = `<span class="kbd">${keyLabelForInst(i)}</span>
+      <span class="name">${inst.n}</span>
+      <span class="meta">${inst.sustain?"sustain":"pluck"}</span>`;
+    b.addEventListener("click", ()=>{ selectInstrument(i); b.focus(); });
+    instList.appendChild(b);
+  });
+  updateInstList();
+}
+function updateInstList(){
+  [...instList.children].forEach((b,i)=>{
+    b.setAttribute("aria-current", i===state.instrument ? "true":"false");
+  });
+}
+
+function buildKeyboard(){
+  kbRows.innerHTML = "";
+  const rowTags = ["Q row · octave +2", "A row · octave +1", "Z row · base octave"];
+  KEY_ROWS.forEach((row, ri) => {
+    const line = document.createElement("div");
+    line.className = "kb-line"; // columns align so Z/A/Q stack into octaves
+    const tag = document.createElement("span");
+    tag.className = "rowtag"; tag.textContent = rowTags[ri];
+    tag.setAttribute("aria-hidden","true");
+    line.appendChild(tag);
+    row.forEach(code => {
+      const k = document.createElement("div");
+      k.className = "key"; k.dataset.code = code;
+      k.setAttribute("aria-hidden","true");
+      k.innerHTML = `<span class="lbl">${KEY_GLYPH[code]}</span><span class="note" data-note></span>`;
+      line.appendChild(k);
+    });
+    kbRows.appendChild(line);
+  });
+  updateKbNotes();
+}
+const keyEls = () => [...kbRows.querySelectorAll(".key")];
+function updateKbNotes(){
+  // show scale degree number per key (column-based in the vertical layout)
+  keyEls().forEach(k=>{
+    const code = k.dataset.code;
+    if (!KEY_POS.has(code)) return;
+    const noteEl = k.querySelector("[data-note]");
+    noteEl.textContent = (degreeForCode(code) + 1);
+  });
+}
+function litKey(code, on){
+  const k = keyEls().find(el=>el.dataset.code===code);
+  if (k) k.classList.toggle("down", on);
+}
+
+/* ---- jins panel ---- */
+const lowerChoicesEl = document.getElementById("lowerChoices");
+const upperChoicesEl = document.getElementById("upperChoices");
+const lowerCurEl = document.getElementById("lowerCur");
+const upperCurEl = document.getElementById("upperCur");
+const joinDegLabel = document.getElementById("joinDegLabel");
+function buildJinsPanel(){
+  const m = MAQAMS[state.maqam];
+  const panel = document.getElementById("jins-panel");
+  if (!m.lower || !m.upper){
+    // special maqam: hide the builder (its structure doesn't split into two ajnas)
+    panel.style.display = "none";
+    return;
+  }
+  panel.style.display = "";
+  const join = state.curJoin != null ? state.curJoin : m.join;
+  joinDegLabel.textContent = join===700 ? "5th" : "4th";
+  const lowerChoices = join>=700 ? LOWER_CHOICES_5 : LOWER_CHOICES_4;
+  const upperChoices = join>=700 ? UPPER_CHOICES_5 : UPPER_CHOICES_4;
+
+  lowerChoicesEl.innerHTML = "";
+  lowerChoices.forEach(name => {
+    const j = LOWER_AJNAS[name] || {};
+    const b = document.createElement("button");
+    b.className = "jins-choice"; b.setAttribute("role","option"); b.dataset.name = name;
+    b.setAttribute("aria-label", `Lower jins ${name}`);
+    b.innerHTML = `${name}<span class="ar" aria-hidden="true">${j.ar||""}</span>`;
+    b.addEventListener("click", () => { setLower(name); b.focus(); });
+    lowerChoicesEl.appendChild(b);
+  });
+  upperChoicesEl.innerHTML = "";
+  upperChoices.forEach(name => {
+    const j = UPPER_AJNAS[name] || {};
+    const label = name.replace("Tri","");
+    const b = document.createElement("button");
+    b.className = "jins-choice"; b.setAttribute("role","option"); b.dataset.name = name;
+    b.setAttribute("aria-label", `Upper jins ${label}`);
+    b.innerHTML = `${label}<span class="ar" aria-hidden="true">${j.ar||""}</span>`;
+    b.addEventListener("click", () => { setUpper(name); b.focus(); });
+    upperChoicesEl.appendChild(b);
+  });
+  updateJinsPanelSelection();
+}
+function updateJinsPanelSelection(){
+  const m = MAQAMS[state.maqam];
+  if (!m.lower || !m.upper) return;
+  const curL = state.curLower || m.lower;
+  const curU = state.curUpper || m.upper;
+  [...lowerChoicesEl.children].forEach(b => b.setAttribute("aria-selected", b.dataset.name===curL ? "true":"false"));
+  [...upperChoicesEl.children].forEach(b => b.setAttribute("aria-selected", b.dataset.name===curU ? "true":"false"));
+  if (lowerCurEl) lowerCurEl.textContent = curL;
+  if (upperCurEl) upperCurEl.textContent = curU.replace("Tri","");
+}
+
+/* ---- rhythm panel ---- */
+const iqaChoicesEl = document.getElementById("iqaChoices");
+const iqaCur = document.getElementById("iqaCur");
+const iqaBtn = document.getElementById("iqaBtn");
+function buildIqaPanel(){
+  if (!iqaChoicesEl) return;
+  iqaChoicesEl.innerHTML = "";
+  IQAAT.forEach((iq, i) => {
+    const b = document.createElement("button");
+    b.className = "iqa-choice"; b.setAttribute("role","option"); b.dataset.idx = i;
+    b.setAttribute("aria-label", `${iq.n}, ${iq.beats} eight`);
+    b.innerHTML = `${iq.n}<span class="ar" aria-hidden="true">${iq.ar}</span>`;
+    b.addEventListener("click", () => { selectIqa(i); b.focus(); });
+    iqaChoicesEl.appendChild(b);
+  });
+  updateIqaSelection();
+}
+function updateIqaSelection(){
+  if (!iqaChoicesEl) return;
+  [...iqaChoicesEl.children].forEach(b => b.setAttribute("aria-selected", Number(b.dataset.idx)===iqaIndex ? "true":"false"));
+}
+
+/* ---- preset list ---- */
+function buildPresetList(){
+  const el = document.getElementById("presetList");
+  if (!el) return;
+  if (!presets.length){ el.innerHTML = `<span class="preset-empty">no presets saved</span>`; return; }
+  el.innerHTML = "";
+  presets.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.className = "preset-item"; b.setAttribute("role","option");
+    b.textContent = p.name;
+    b.setAttribute("aria-label", `Recall preset ${p.name}`);
+    b.addEventListener("click", () => { recallPreset(i); b.focus(); });
+    el.appendChild(b);
+  });
+}
+
+/* keep on-screen sliders/toggles in sync after a preset recall */
+function syncControlsToState(){
+  const set = (id,val) => { const e=document.getElementById(id); if(e) e.value=val; };
+  const setT = (id,txt) => { const e=document.getElementById(id); if(e) e.textContent=txt; };
+  set("vol", Math.round(state.volume*100)); setT("volv", Math.round(state.volume*100)+"%");
+  set("rev", Math.round(state.reverb*100)); setT("revv", Math.round(state.reverb*100)+"%");
+  set("bpm", state.bpm); setT("bpmv", state.bpm);
+  const ns = document.getElementById("noSusBtn"); if (ns) ns.setAttribute("aria-pressed", state.noSustain?"true":"false");
+}
+
+function buildScaleStrip(){
+  scaleStrip.innerHTML = "";
+  const info = scaleDegreeInfo();
+  const names = ["1","2","3","4","5","6","7"];
+  info.forEach(d=>{
+    const el = document.createElement("div");
+    el.className = "deg" + (d.isQuarter? " q":"");
+    el.dataset.deg = d.i;
+    el.innerHTML = `${names[d.i]||d.i+1}<small>${Math.round(d.cents)}¢</small>`;
+    scaleStrip.appendChild(el);
+  });
+  // octave marker
+  const oct = document.createElement("div");
+  oct.className="deg"; oct.innerHTML = `8<small>1200¢</small>`;
+  scaleStrip.appendChild(oct);
+}
+function litDegrees(){
+  const activeSteps = new Set();
+  voices.forEach((_, code) => { activeSteps.add(degreeForCode(code)); });
+  ringing.forEach(v => { if (!v.choked) activeSteps.add(degreeForCode(v.code)); });
+  [...scaleStrip.querySelectorAll(".deg")].forEach((el)=>{
+    const d = el.dataset.deg;
+    if (d===undefined) { el.classList.remove("lit"); return; }
+    el.classList.toggle("lit", activeSteps.has(Number(d)));
+  });
+}
+
+/* ============================================================
+   7. ANNOUNCER + BADGE + VU
+   ============================================================ */
+let _lastAnnounce = 0;
+function announce(text){
+  if (!state.speak) return;
+  // throttle to avoid flooding
+  announcer.textContent = "";
+  // micro delay so SRs re-read identical-ish strings
+  requestAnimationFrame(()=>{ announcer.textContent = text; });
+}
+function setBadge(word){
+  const b = document.querySelector(".badge b");
+  if (b) b.textContent = word;
+}
+function startVU(){
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  const bar = document.getElementById("vuBar");
+  const loop = () => {
+    analyser.getByteTimeDomainData(data);
+    let peak = 0;
+    for (let i=0;i<data.length;i++){ const v = Math.abs(data[i]-128); if (v>peak) peak=v; }
+    const pct = Math.min(100, (peak/128)*180);
+    bar.style.height = pct + "%";
+    requestAnimationFrame(loop);
+  };
+  loop();
+}
+
+/* ============================================================
+   8. KEYBOARD HANDLING  (uses event.code = physical position)
+   ============================================================ */
+const held = new Set();
+
+/* ============================================================
+   KEYBOARD SHORTCUTS — kept in lock-step with the NVDA add-on. The same keys
+   and mnemonics are used in both. The only difference is the modifier prefix:
+   inside NVDA the feature commands use the NVDA key (e.g. NVDA+Ctrl+D) so they
+   don't clash with NVDA itself; here, where the page can never receive an
+   NVDA+ chord, the same commands use Ctrl (e.g. Ctrl+D). Letters, arrows,
+   numbers, Shift=flat and Alt=half-flat are identical in both.
+   ============================================================ */
+window.addEventListener("keydown", (e) => {
+  const code = e.code;
+  const C = e.ctrlKey || e.metaKey;
+  const S = e.shiftKey;
+  const A = e.altKey;
+
+  // ---- bare keys that work while playing (same as the add-on) ----
+  if (code === "Minus" || code === "NumpadSubtract"){ e.preventDefault(); ensureAudio(); setTranspose(-1); return; }
+  if (code === "Equal"  || code === "NumpadAdd"){ e.preventDefault(); ensureAudio(); setTranspose(1); return; }
+  if (code === "Backspace" && !C){ e.preventDefault(); resetJins(); return; }
+  if (code === "Space" && !C){ e.preventDefault(); ensureAudio(); state.heldPedal = true; return; }
+  // F1 opens the in-page command reference
+  if (code === "F1"){ e.preventDefault(); toggleHelpDialog(); return; }
+  // F2–F9 recording controls (bare function keys, same positions as the add-on)
+  if (code === "F2"){ e.preventDefault(); toggleRecord(); return; }
+  if (code === "F3"){ e.preventDefault(); playRecording(); return; }
+  if (code === "F4"){ e.preventDefault(); savePreset(); return; }
+  if (code === "F5"){ e.preventDefault(); recallSelectedPreset(); return; }
+  if (code === "F6"){ e.preventDefault(); deleteSelectedPreset(); return; }
+  if (code === "F7"){ e.preventDefault(); clearLoops(); return; }
+  if (code === "F8"){ e.preventDefault(); browsePreset(-1); return; }
+  if (code === "F9"){ e.preventDefault(); browsePreset(1); return; }
+
+  // ---- number row: maqam (Shift = +10), instrument with Alt ----
+  if (NUM_INDEX.has(code)){
+    const n = NUM_INDEX.get(code);
+    e.preventDefault(); ensureAudio();
+    const base = S ? 10 : 0;
+    if (A) selectInstrument(base + n); else selectMaqam(base + n, true);
+    return;
+  }
+
+  // ---- Ctrl-family feature commands (mirror the add-on's NVDA+Ctrl/Shift set) ----
+  if (C && (code === "ArrowRight" || code === "ArrowLeft")){
+    e.preventDefault(); ensureAudio();
+    const dir = code === "ArrowRight" ? 1 : -1;
+    if (S) cycleLower(dir); else cycleUpper(dir);
+    return;
+  }
+  if (C && code === "ArrowUp"   && !S){ e.preventDefault(); setOctave(1);  return; }
+  if (C && code === "ArrowDown" && !S){ e.preventDefault(); setOctave(-1); return; }
+  if (!C && S && code === "ArrowRight"){ e.preventDefault(); ensureAudio(); selectMaqam(state.maqam+1,true); return; }
+  if (!C && S && code === "ArrowLeft"){ e.preventDefault(); ensureAudio(); selectMaqam(state.maqam-1,true); return; }
+  if (!C && S && code === "ArrowDown"){ e.preventDefault(); selectInstrument(state.instrument+1); return; }
+  if (!C && S && code === "ArrowUp"){ e.preventDefault(); selectInstrument(state.instrument-1); return; }
+  if (A && code === "ArrowDown"){ e.preventDefault(); selectInstrument(state.instrument+10); return; }
+  if (A && code === "ArrowUp"){ e.preventDefault(); selectInstrument(state.instrument-10); return; }
+
+  if (C && code === "PageUp"){ e.preventDefault(); setVolume(0.05); return; }
+  if (C && code === "PageDown"){ e.preventDefault(); setVolume(-0.05); return; }
+  if (C && code === "Home"){ e.preventDefault(); selectMaqam(0,true); return; }
+
+  // letter/punctuation commands — Ctrl required so the letters stay playable
+  if (C && code === "Backspace" && S){ e.preventDefault(); resetAll(); return; }
+  if (C && code === "Backspace"){ e.preventDefault(); resetJins(); return; }
+  if (C && code === "KeyD"){ e.preventDefault(); toggleDrone(); return; }
+  if (C && code === "KeyM"){ e.preventDefault(); toggleMetro(); return; }
+  if (C && code === "KeyR" && S){ e.preventDefault(); announceRhythm(); return; }
+  if (C && code === "KeyR"){ e.preventDefault(); cycleIqa(1); return; }
+  if (S && code === "KeyR"){ e.preventDefault(); toggleIqa(); return; }
+  if (C && code === "KeyS"){ e.preventDefault(); toggleNoSustain(); return; }
+  if (C && code === "KeyH"){ e.preventDefault(); toggleHoldPedal(); return; }
+  if (S && code === "KeyH"){ e.preventDefault(); toggleHelpDialog(); return; }
+  if (C && code === "KeyJ"){ e.preventDefault(); announceJins(); return; }
+  if (C && code === "KeyI"){ e.preventDefault(); announceInstrument(); return; }
+  if (S && code === "KeyI"){ e.preventDefault(); maqamInfo(); return; }
+  if (S && code === "KeyN"){ e.preventDefault(); toggleSpeakNotes(); return; }
+  if (S && code === "KeyW"){ e.preventDefault(); announceState(); return; }
+  if (S && code === "KeyS"){ e.preventDefault(); announceScale(); return; }
+  if (C && code === "KeyT"){ e.preventDefault(); resetTranspose(); return; }
+  if (C && code === "KeyP" && S){ e.preventDefault(); playSayrDemo(); return; }
+  if (C && code === "KeyP"){ e.preventDefault(); playScaleDemo(); return; }
+  if (C && code === "KeyK"){ e.preventDefault(); playTonicRef(); return; }
+  if (C && code === "KeyG" && S){ e.preventDefault(); randomMaqam(); return; }
+  if (C && code === "KeyV" && S){ e.preventDefault(); toggleReverbCmd(); return; }
+  if (C && code === "KeyE" && S){ e.preventDefault(); clearLoops(); return; }
+  if (C && code === "KeyE"){ e.preventDefault(); toggleRecord(); return; }
+  if (C && code === "KeyY"){ e.preventDefault(); playRecording(); return; }
+  if (C && code === "KeyW"){ e.preventDefault(); savePreset(); return; }
+  if (C && code === "KeyL"){ e.preventDefault(); recallSelectedPreset(); return; }
+  if (C && code === "Comma"){ e.preventDefault(); browsePreset(-1); return; }
+  if (C && code === "Period"){ e.preventDefault(); browsePreset(1); return; }
+  if (C && code === "Delete"){ e.preventDefault(); deleteSelectedPreset(); return; }
+
+  // Rhythm quick toggle on backquote (not a play key) — convenience extra
+  if (code === "Backquote"){ e.preventDefault(); ensureAudio(); if (C) cycleIqa(S?-1:1); else toggleIqa(); return; }
+
+  // ---- play keys: Shift = flat (−100¢), Alt = half-flat (−50¢) ----
+  if (KEY_INDEX.has(code) && !C){
+    if (held.has(code)) return;
+    held.add(code);
+    e.preventDefault();
+    const accidental = S ? -100 : (A ? -50 : 0);
+    noteOn(code, accidental);
+    return;
+  }
+}, {passive:false});
+
+window.addEventListener("keyup", (e) => {
+  const code = e.code;
+  if (code === "Space"){ releasePedal(); return; }
+  if (KEY_INDEX.has(code)){
+    held.delete(code);
+    noteOff(code);
+  }
+});
+
+// release everything if focus lost
+window.addEventListener("blur", () => {
+  held.forEach(code => { noteOff(code); });
+  held.clear();
+});
+
+/* ============================================================
+   9. CONTROLS WIRING
+   ============================================================ */
+const vol = document.getElementById("vol"), volv = document.getElementById("volv");
+const rev = document.getElementById("rev"), revv = document.getElementById("revv");
+const atk = document.getElementById("atk"), atkv = document.getElementById("atkv");
+const droneBtn = document.getElementById("droneBtn");
+const metroBtn = document.getElementById("metroBtn");
+const speakBtn = document.getElementById("speakBtn");
+const noSusBtn = document.getElementById("noSusBtn");
+
+vol.addEventListener("input", () => {
+  state.volume = vol.value/100; volv.textContent = vol.value + "%";
+  if (master) master.gain.value = state.volume;
+});
+rev.addEventListener("input", () => {
+  state.reverb = rev.value/100; revv.textContent = rev.value + "%";
+  setReverb(state.reverb);
+});
+atk.addEventListener("input", () => {
+  state.forceSustain = atk.value/100;
+  atkv.textContent = atk.value==0 ? "auto" : (atk.value>50? "held":"soft");
+});
+droneBtn.addEventListener("click", () => toggleDrone());
+document.getElementById("jinsReset").addEventListener("click", resetJins);
+noSusBtn.addEventListener("click", () => {
+  state.noSustain = !state.noSustain;
+  noSusBtn.setAttribute("aria-pressed", state.noSustain ? "true" : "false");
+  // stop any notes currently being held so the change takes effect immediately
+  if (state.noSustain){
+    voices.forEach((voice, key) => { if (voice.sustain) stopVoice(key, voice, false); });
+  }
+  announce(state.noSustain ? "No sustain, short notes" : "Sustain restored");
+});
+metroBtn.addEventListener("click", () => toggleMetro());
+speakBtn.addEventListener("click", () => {
+  state.speak = !state.speak;
+  speakBtn.setAttribute("aria-pressed", state.speak?"true":"false");
+  if (state.speak) announce("Announcements on");
+});
+
+// label the Ctrl requirement in the buttons for clarity
+droneBtn.textContent = "Drone (ison) — Ctrl+D";
+metroBtn.textContent = "Metronome — Ctrl+M";
+
+// ---- new feature wiring ----
+const bpmEl = document.getElementById("bpm"), bpmvEl = document.getElementById("bpmv");
+if (bpmEl) bpmEl.addEventListener("input", () => {
+  state.bpm = +bpmEl.value; bpmvEl.textContent = bpmEl.value;
+  restartIqaIfOn(); restartMetroIfOn();
+});
+const iqavolEl = document.getElementById("iqavol"), iqavolvEl = document.getElementById("iqavolv");
+if (iqavolEl) iqavolEl.addEventListener("input", () => {
+  iqaVolume = iqavolEl.value/100; iqavolvEl.textContent = iqavolEl.value + "%";
+});
+const speakNotesBtn = document.getElementById("speakNotesBtn");
+if (speakNotesBtn) speakNotesBtn.addEventListener("click", () => {
+  state.speakNotes = !state.speakNotes;
+  speakNotesBtn.setAttribute("aria-pressed", state.speakNotes?"true":"false");
+  announce(state.speakNotes ? "Speak notes on" : "Speak notes off");
+});
+const whereBtn = document.getElementById("whereBtn");
+if (whereBtn) whereBtn.addEventListener("click", announceState);
+if (iqaBtn) iqaBtn.addEventListener("click", () => toggleIqa());
+const recBtn = document.getElementById("recBtn");
+if (recBtn) recBtn.addEventListener("click", () => toggleRecord());
+const playRecBtn = document.getElementById("playRecBtn");
+if (playRecBtn) playRecBtn.addEventListener("click", playRecording);
+const addLoopBtn = document.getElementById("addLoopBtn");
+if (addLoopBtn) addLoopBtn.addEventListener("click", addLoopFromRecording);
+const clearLoopBtn = document.getElementById("clearLoopBtn");
+if (clearLoopBtn) clearLoopBtn.addEventListener("click", clearLoops);
+const savePresetBtn = document.getElementById("savePresetBtn");
+if (savePresetBtn) savePresetBtn.addEventListener("click", savePreset);
+recCountEl = document.getElementById("recCount");
+
+// add a metronome restart helper that mirrors the rhythm one (tempo-aware)
+function restartMetroIfOn(){
+  if (metroOn){ toggleMetro(false); toggleMetro(true); }
+}
+
+/* ============================================================
+   10. BOOTSTRAP
+   ============================================================ */
+function init(){
+  buildMaqamList();
+  buildInstList();
+  buildKeyboard();
+  buildScaleStrip();
+  buildIqaPanel();
+  buildPresetList();
+  selectMaqam(0,false);
+  // don't auto-preview instrument on load (no audio gesture yet)
+  state.instrument = 0;
+  instName.textContent = INSTRUMENTS[0].n;
+  instSub.textContent = INSTRUMENTS[0].meta;
+  updateInstList();
+  updateConcert();
+}
+init();
+
+// First gesture starts audio (click or key already handled). Also click anywhere:
+document.addEventListener("pointerdown", ensureAudio, {once:true});
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2626 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: maqamKeyboard 3.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "whole note"
+msgstr "نوتة كاملة"
+
+msgid "half note"
+msgstr "نصف نوتة"
+
+msgid "quarter note"
+msgstr "ربع نوتة"
+
+msgid "eighth note"
+msgstr "ثُمن نوتة"
+
+msgid "sixteenth note"
+msgstr "نصف ثُمن نوتة"
+
+msgid "Maqamusic"
+msgstr "مقاميوزك"
+
+msgid "Maqam keyboard off."
+msgstr "لوحة المقامات متوقفة."
+
+msgid "Bend range {n} semitones"
+msgstr "مدى الثني {n} نصف نغمة"
+
+msgid "drum"
+msgstr "طبل"
+
+msgid " flat"
+msgstr " بيمول"
+
+msgid " half-flat"
+msgstr " نصف بيمول"
+
+msgid "Toggle the maqam musical keyboard on or off"
+msgstr "تشغيل أو إيقاف لوحة مفاتيح المقامات الموسيقية"
+
+msgid "Maqam keyboard needs NVDA 2025.1 or newer to play notes. Commands still work."
+msgstr "تحتاج لوحة المقامات إلى NVDA 2025.1 أو أحدث لعزف النغمات. الأوامر تعمل رغم ذلك."
+
+msgid "Maqam keyboard on. {maqam}, {inst}. Play the letter keys. Press F1 for help."
+msgstr "لوحة المقامات تعمل. {maqam}، {inst}. اعزف على مفاتيح الحروف. اضغط F1 للمساعدة."
+
+msgid "Maqam keyboard on."
+msgstr "لوحة المقامات تعمل."
+
+msgid "Next maqam"
+msgstr "المقام التالي"
+
+msgid "Previous maqam"
+msgstr "المقام السابق"
+
+msgid "Next instrument"
+msgstr "الآلة التالية"
+
+msgid "Previous instrument"
+msgstr "الآلة السابقة"
+
+msgid "Cycle the upper jins to build a compound maqam"
+msgstr "تغيير الجنس العلوي لبناء مقام مركّب"
+
+msgid "Cycle the upper jins backward"
+msgstr "تغيير الجنس العلوي للخلف"
+
+msgid "Cycle the lower jins"
+msgstr "تغيير الجنس السفلي"
+
+msgid "Cycle the lower jins backward"
+msgstr "تغيير الجنس السفلي للخلف"
+
+msgid "Reset the maqam to its own ajnas"
+msgstr "إعادة المقام إلى أجناسه الأصلية"
+
+msgid "Reset to {name}"
+msgstr "العودة إلى {name}"
+
+msgid "Transpose up a semitone"
+msgstr "النقل لأعلى نصف درجة (transpose)"
+
+msgid "Transpose down a semitone"
+msgstr "النقل لأسفل نصف درجة (transpose)"
+
+msgid "Transpose {n}"
+msgstr "النقل (transpose) {n}"
+
+msgid "Toggle the rhythm pattern on or off"
+msgstr "تشغيل أو إيقاف الإيقاع"
+
+msgid "Next rhythm pattern"
+msgstr "الإيقاع التالي"
+
+msgid "Toggle rhythm ornamentation (soft fill strokes between the main beats)"
+msgstr "تبديل تزيين الإيقاع (ضربات تعبئة خفيفة بين الضربات الأساسية)"
+
+msgid "Rhythm ornaments on"
+msgstr "تزيين الإيقاع مُفعّل"
+
+msgid "Rhythm ornaments off"
+msgstr "تزيين الإيقاع مُعطّل"
+
+msgid "Toggle speaking the note names as you play"
+msgstr "تشغيل أو إيقاف نطق أسماء النغمات أثناء العزف"
+
+msgid "Speak notes on"
+msgstr "نطق النغمات مفعّل"
+
+msgid "Speak notes off"
+msgstr "نطق النغمات متوقف"
+
+msgid "Speak the current maqam, jins, instrument and transpose"
+msgstr "نطق المقام والجنس والآلة والنقل (transpose) الحالي"
+
+msgid "Faster tempo"
+msgstr "تسريع الإيقاع"
+
+msgid "Tempo {n}"
+msgstr "السرعة {n}"
+
+msgid "Slower tempo"
+msgstr "إبطاء الإيقاع"
+
+msgid "Tempo is locked while you have layers. Clear them to change it."
+msgstr "الإيقاع مثبَّت ما دامت لديك طبقات. امسحها لتغييره."
+
+msgid "Tap tempo: tap this several times in rhythm to set the tempo"
+msgstr "نقر الإيقاع: انقر هذا عدّة مرّات على الإيقاع لضبط السرعة"
+
+msgid "Tap again to set the tempo."
+msgstr "انقر ثانيةً لضبط السرعة."
+
+msgid "Stop all sound now"
+msgstr "إيقاف كل الأصوات الآن"
+
+msgid "Stopped"
+msgstr "تم الإيقاف"
+
+msgid "Stop all sound and exit the keyboard"
+msgstr "إيقاف كل الأصوات والخروج من اللوحة"
+
+msgid "Maqam keyboard stopped and off."
+msgstr "تم إيقاف لوحة المقامات وإغلاقها."
+
+msgid "Maqamusic — command reference"
+msgstr "مقاميوزك — مرجع الأوامر"
+
+msgid "Turn the keyboard on or off: NVDA+Shift+M"
+msgstr "تشغيل أو إيقاف اللوحة: NVDA+Shift+M"
+
+msgid "Playing notes:"
+msgstr "عزف النغمات:"
+
+msgid "  The three bottom letter rows play the scale. Each row is one octave: the Z row is low, the A row is one octave up, the Q row one octave higher. The same column across rows is the same note in different octaves."
+msgstr "  صفوف الحروف الثلاثة السفلية تعزف السلّم. كل صف أوكتاف واحد: صف Z منخفض، صف A أعلى بأوكتاف، صف Q أعلى بأوكتاف آخر. العمود نفسه عبر الصفوف هو النغمة نفسها في أوكتافات مختلفة."
+
+msgid "  Hold Shift with a key for a flat (bemol) note."
+msgstr "  اضغط Shift مع مفتاح لنغمة بيمول (منخفضة نصف درجة)."
+
+msgid "  Hold Alt with a key for a half-flat (half bemol) note."
+msgstr "  اضغط Alt مع مفتاح لنغمة نصف بيمول (منخفضة ربع درجة)."
+
+msgid "  Number keys 1 to 0 choose the maqam."
+msgstr "  مفاتيح الأرقام من 1 إلى 0 تختار المقام. مع Shift تختار المقامات العشرة الأخرى."
+
+msgid "Keys that work while playing (no modifier):"
+msgstr "مفاتيح تعمل أثناء العزف (دون مفتاح تعديل):"
+
+msgid "  Minus ( - ): transpose down a semitone"
+msgstr "  ناقص ( - ): النقل لأسفل نصف درجة"
+
+msgid "  Equals ( = ): transpose up a semitone"
+msgstr "  يساوي ( = ): النقل لأعلى نصف درجة"
+
+msgid "  Backspace: reset the jins to the maqam default"
+msgstr "  Backspace: إعادة الأجناس إلى وضع المقام الافتراضي"
+
+msgid "Pitch wheel (while playing):"
+msgstr "عجلة الثني (أثناء العزف):"
+
+msgid "  Hold Right or Left arrow: bend the sounding notes up or down; release to spring back"
+msgstr "  أمسِك السهم الأيمن أو الأيسر: اثنِ النغمات المعزوفة صعوداً أو هبوطاً؛ اترك ليرتدّ إلى الوسط"
+
+msgid "  A quick tap of Right or Left: a short vibrato"
+msgstr "  نقرة سريعة على الأيمن أو الأيسر: فيبراتو قصير"
+
+msgid "  Up / Down arrow: widen or narrow how far a full bend reaches"
+msgstr "  السهم الأعلى/الأسفل: توسيع أو تضييق مدى الثني الكامل"
+
+msgid "  Space: stop all sound"
+msgstr "  المسافة: إيقاف كل الأصوات"
+
+msgid "  Escape: stop all sound and turn the keyboard off"
+msgstr "  Escape: إيقاف كل الأصوات وإغلاق اللوحة"
+
+msgid "  F1: open this command reference"
+msgstr "  F1: فتح مرجع الأوامر هذا"
+
+msgid "  F2: start or stop recording      F3: play the recording"
+msgstr "  F2: بدء أو إيقاف التسجيل      F3: تشغيل التسجيل"
+
+msgid "  F4: save recording      F5: load the selected recording"
+msgstr "  F4: حفظ التسجيل      F5: تحميل التسجيل المحدّد"
+
+msgid "  F6: delete the selected recording      F7: clear recording"
+msgstr "  F6: حذف التسجيل المحدّد      F7: مسح التسجيل"
+
+msgid "  F8 / F9: previous / next saved recording"
+msgstr "  F8 / F9: التسجيل المحفوظ السابق / التالي"
+
+msgid "Choosing sounds and lists:"
+msgstr "اختيار الأصوات والقوائم:"
+
+msgid "  NVDA+Shift+L: open the instrument list (type a number or letter to jump)"
+msgstr "  NVDA+Shift+L: فتح قائمة الآلات (اكتب رقماً أو حرفاً للقفز)"
+
+msgid "  NVDA+Shift+O: open the maqam list (type a number or letter to jump)"
+msgstr "  NVDA+Shift+O: فتح قائمة المقامات (اكتب رقماً أو حرفاً للقفز)"
+
+msgid "  NVDA+Ctrl+Shift+O: turn the echo on or off"
+msgstr "  NVDA+Ctrl+Shift+O: تشغيل الصدى الترددي أو إيقافه"
+
+msgid "  NVDA+Ctrl+Shift+X: panic — stop all sound at once"
+msgstr "  NVDA+Ctrl+Shift+X: إيقاف الطوارئ — إسكات كل الأصوات دفعة واحدة"
+
+msgid "  NVDA+Shift+E: switch sound engine (built-in, SoundFont, WebAudio)"
+msgstr "  NVDA+Shift+E: تبديل محرّك الصوت (المدمج، الساوندفونت، WebAudio)"
+
+msgid "  NVDA+Shift+K: connect or disconnect a hardware MIDI keyboard"
+msgstr "  NVDA+Shift+K: وصل لوحة مفاتيح MIDI أو فصلها"
+
+msgid "Studio (3.0 beta) — all work on your recording (F2 / NVDA+Ctrl+E to record):"
+msgstr "الاستوديو (تجريبي 3.0) — تعمل كلّها على تسجيلك (F2 أو NVDA+Control+E للتسجيل):"
+
+msgid "  NVDA+Alt+L: record or finish a layer (each layer keeps the instrument you chose for it)"
+msgstr "  NVDA+Alt+L: سجّل أو أنهِ طبقةً (تحتفظ كلّ طبقة بالآلة التي اخترتها لها)"
+
+msgid "  NVDA+Alt+P: play all layers together"
+msgstr "  NVDA+Alt+P: اعزف كلّ الطبقات معاً"
+
+msgid "  NVDA+Alt+Z: undo the last layer      NVDA+Alt+C: clear all layers"
+msgstr "  NVDA+Alt+Z: تراجع عن آخر طبقة      NVDA+Alt+C: امسح كلّ الطبقات"
+
+msgid "  NVDA+Alt+Shift+L: export all layers as a multi-track MIDI file"
+msgstr "  NVDA+Alt+Shift+L: صدّر كلّ الطبقات كملفّ MIDI متعدّد المسارات"
+
+msgid "  NVDA+Alt+E: export recording as MIDI"
+msgstr "  NVDA+Alt+E: صدّر التسجيل كـ MIDI"
+
+msgid "  NVDA+Alt+X: export recording as MusicXML      NVDA+Alt+A: export as ABC notation"
+msgstr "  NVDA+Alt+X: صدّر التسجيل كـMusicXML      NVDA+Alt+A: صدّر كتدوين ABC"
+
+msgid "  NVDA+Alt+D: analyse the recording and name its maqam"
+msgstr "  NVDA+Alt+D: حلّل التسجيل وسمِّ مقامه"
+
+msgid "  NVDA+Alt+T: transpose the recording      NVDA+Alt+R: retune it to this maqam"
+msgstr "  NVDA+Alt+T: انقل التسجيل      NVDA+Alt+R: أعد ضبطه على هذا المقام"
+
+msgid "  NVDA+Ctrl+Alt+Q: quantize (snap to the beat)      NVDA+Ctrl+Alt+W: add swing"
+msgstr "  NVDA+Ctrl+Alt+Q: محاذاة (للنبضة)      NVDA+Ctrl+Alt+W: أضف أرجحة"
+
+msgid "  NVDA+Ctrl+Alt+H: humanize      NVDA+Ctrl+Alt+D: add a drone on the tonic"
+msgstr "  NVDA+Ctrl+Alt+H: أنسِنة      NVDA+Ctrl+Alt+D: أضف طنيناً على القرار"
+
+msgid "Opening and playing files (MIDI, MusicXML, ABC):"
+msgstr "فتح الملفّات وعزفها (MIDI، MusicXML، ABC):"
+
+msgid "  NVDA+Alt+O: open and play any supported file (MIDI, MusicXML, ABC)"
+msgstr "  NVDA+Alt+O: افتح واعزف أيّ ملفّ مدعوم (MIDI، MusicXML، ABC)"
+
+msgid "  NVDA+Alt+G: open the right window for the file — note editor or MIDI tools"
+msgstr "  NVDA+Alt+G: افتح النافذة المناسبة للملفّ — محرّر النغمات أو أدوات MIDI"
+
+msgid "  NVDA+Alt+Space: play / stop it      NVDA+Alt+, / .: previous / next file in the folder"
+msgstr "  NVDA+Alt+Space: اعزفه / أوقفه      NVDA+Alt+, / .: الملفّ السابق / التالي في المجلّد"
+
+msgid "  NVDA+Alt+J: turn looping on or off      NVDA+Shift+T: tap tempo (tap in rhythm)"
+msgstr "  NVDA+Alt+J: تشغيل/إيقاف التكرار      NVDA+Shift+T: نقر الإيقاع (انقر على الإيقاع)"
+
+msgid "  NVDA+Alt+I: describe the loaded file      NVDA+Alt+S: stop playback"
+msgstr "  NVDA+Alt+I: صف الملفّ المحمّل      NVDA+Alt+S: أوقف العزف"
+
+msgid "  NVDA+Alt+U: switch the studio commands back to your own recording"
+msgstr "  NVDA+Alt+U: أعد أوامر الاستوديو إلى تسجيلك أنت"
+
+msgid "Mixer (after recording layers):"
+msgstr "المازج (بعد تسجيل طبقات):"
+
+msgid "  NVDA+Ctrl+Alt+Down / Up: select the next / previous layer"
+msgstr "  NVDA+Ctrl+Alt+Down / Up: اختر الطبقة التالية / السابقة"
+
+msgid "  NVDA+Ctrl+Alt+PageUp / PageDown: selected layer louder / quieter"
+msgstr "  NVDA+Ctrl+Alt+PageUp / PageDown: رفع / خفض مستوى الطبقة المختارة"
+
+msgid "  NVDA+Ctrl+Alt+Left / Right: pan the selected layer left / right"
+msgstr "  NVDA+Ctrl+Alt+Left / Right: تحريك الطبقة المختارة يساراً / يميناً"
+
+msgid "  NVDA+Ctrl+Alt+M: mute      NVDA+Ctrl+Alt+S: solo      NVDA+Ctrl+Alt+Backspace: reset"
+msgstr "  NVDA+Ctrl+Alt+M: كتم      NVDA+Ctrl+Alt+S: إفراد      NVDA+Ctrl+Alt+Backspace: إعادة ضبط"
+
+msgid "  NVDA+Ctrl+Alt+F: fade in      NVDA+Ctrl+Alt+G: fade out      NVDA+Ctrl+Alt+Delete: clear fade"
+msgstr "  NVDA+Ctrl+Alt+F: تلاشٍ تصاعدي      NVDA+Ctrl+Alt+G: تلاشٍ تنازلي      NVDA+Ctrl+Alt+Delete: مسح التلاشي"
+
+msgid "  NVDA+Ctrl+Alt+P: play the mix (volumes, mutes and solos applied)"
+msgstr "  NVDA+Ctrl+Alt+P: اعزف المزيج (بتطبيق المستويات والكتم والإفراد)"
+
+msgid "Arrangement (repeat your layers into a longer piece):"
+msgstr "التوزيع (تكرار طبقاتك في مقطوعة أطول):"
+
+msgid "  NVDA+Ctrl+Alt+A: play the piece repeated      NVDA+Ctrl+Alt+E: export it as MIDI"
+msgstr "  NVDA+Ctrl+Alt+A: اعزف المقطوعة مكرّرة      NVDA+Ctrl+Alt+E: صدّرها كـMIDI"
+
+msgid "  NVDA+Ctrl+Alt+= / -: more / fewer repeats"
+msgstr "  NVDA+Ctrl+Alt+= / -: تكرارات أكثر / أقلّ"
+
+msgid "Note editor (edits the recording, or a loaded file, note by note):"
+msgstr "محرّر النغمات (يحرّر التسجيل أو ملفّاً محمّلاً، نغمةً نغمة):"
+
+msgid "  NVDA+Ctrl+Alt+N / B: next / previous note (it plays and is described)"
+msgstr "  NVDA+Ctrl+Alt+N / B: النغمة التالية / السابقة (تُعزَف وتُوصَف)"
+
+msgid "  NVDA+Ctrl+Alt+Home / End: first / last note      NVDA+Shift+Q: where am I"
+msgstr "  NVDA+Ctrl+Alt+Home / End: أوّل / آخر نغمة      NVDA+Shift+Q: أين أنا"
+
+msgid "  NVDA+Ctrl+Alt+I / K: raise / lower a semitone"
+msgstr "  NVDA+Ctrl+Alt+I / K: رفع / خفض نصف درجة"
+
+msgid "  NVDA+Ctrl+Alt+V / Y: quarter-flat / quarter-sharp      NVDA+Ctrl+Alt+C: natural"
+msgstr "  NVDA+Ctrl+Alt+V / Y: ربع بيمول / ربع دييز      NVDA+Ctrl+Alt+C: طبيعي"
+
+msgid "  NVDA+Ctrl+Alt+L / O: longer / shorter      NVDA+Ctrl+Alt+U / J: louder / quieter"
+msgstr "  NVDA+Ctrl+Alt+L / O: أطول / أقصر      NVDA+Ctrl+Alt+U / J: أعلى / أخفت"
+
+msgid "  NVDA+Ctrl+Alt+R / T: nudge earlier / later      NVDA+Shift+G: change the grid"
+msgstr "  NVDA+Ctrl+Alt+R / T: تقديم / تأخير      NVDA+Shift+G: تغيير الشبكة"
+
+msgid "  NVDA+Ctrl+Alt+X: delete      NVDA+Ctrl+Alt+Insert: insert a note"
+msgstr "  NVDA+Ctrl+Alt+X: حذف      NVDA+Ctrl+Alt+Insert: إدراج نغمة"
+
+msgid "  NVDA+Ctrl+Alt+Z: undo      NVDA+Shift+Z: redo"
+msgstr "  NVDA+Ctrl+Alt+Z: تراجع      NVDA+Shift+Z: إعادة"
+
+msgid "Tools in their own windows (single keys inside, Escape closes):"
+msgstr "أدوات في نوافذها (مفاتيح مفردة بداخلها، Escape يغلق):"
+
+msgid "  NVDA+Alt+N: open the note editor window"
+msgstr "  NVDA+Alt+N: افتح نافذة محرّر النغمات"
+
+msgid "  NVDA+Alt+G: open the right window for the loaded file"
+msgstr "  NVDA+Alt+G: افتح النافذة المناسبة للملفّ المحمّل"
+
+msgid "Maqam theory (about the maqam currently selected):"
+msgstr "نظرية المقام (عن المقام المختار حالياً):"
+
+msgid "  NVDA+Alt+K: describe the maqam      NVDA+Alt+V: name its intervals"
+msgstr "  NVDA+Alt+K: صف المقام      NVDA+Alt+V: سمِّ أبعاده"
+
+msgid "  NVDA+Alt+H: its character and mood      NVDA+Alt+F: maqams in its family"
+msgstr "  NVDA+Alt+H: طابعه ومزاجه      NVDA+Alt+F: مقامات عائلته"
+
+msgid "  NVDA+Alt+W: suggest modulations      NVDA+Alt+Y: play a characteristic phrase"
+msgstr "  NVDA+Alt+W: اقترح انتقالات      NVDA+Alt+Y: اعزف عبارة مميّزة"
+
+msgid "More ways to shape the recording:"
+msgstr "طرق أكثر لتشكيل التسجيل:"
+
+msgid "  NVDA+Shift+J: legato      NVDA+Shift+C: staccato      NVDA+Shift+V: reverse"
+msgstr "  NVDA+Shift+J: ليغاتو      NVDA+Shift+C: ستاكاتو      NVDA+Shift+V: عكس"
+
+msgid "  NVDA+Alt+Q: describe the piece (range, length, polyphony)"
+msgstr "  NVDA+Alt+Q: صف المقطوعة (المدى، الطول، التعدّد)"
+
+msgid "Every command above can be reassigned in NVDA's Input Gestures dialog, under the Maqamusic category. A few extra commands (such as switching MIDI playback to the SoundFont engine) have no default shortcut and can be assigned there too."
+msgstr "يمكن إعادة تعيين كلّ أمر أعلاه في مربّع إيماءات الإدخال في NVDA، ضمن فئة Maqamusic. وبعض الأوامر الإضافية (مثل تحويل عزف MIDI إلى محرّك SoundFont) بلا اختصار افتراضي ويمكن تعيينها هناك أيضاً."
+
+msgid "Tip: most settings (default maqam, instrument, volumes, and more) are in NVDA Settings, Maqamusic category."
+msgstr "تلميح: معظم الإعدادات (المقام والآلة ومستويات الصوت الافتراضية وغيرها) في إعدادات NVDA، فئة لوحة مفاتيح المقامات."
+
+msgid "Maqam keyboard reference. Press NVDA+Shift+M to toggle. Letter rows play; Shift is flat, Alt is half-flat. Minus and equals transpose, Backspace resets. All commands are in NVDA Input Gestures, Maqamusic category."
+msgstr "مرجع لوحة المقامات. اضغط NVDA+Shift+M للتشغيل أو الإيقاف. صفوف الحروف تعزف؛ Shift للبيمول، وAlt لنصف البيمول. ناقص ويساوي للنقل، وBackspace للإعادة. كل الأوامر في إيماءات الإدخال في NVDA، فئة لوحة مفاتيح المقامات."
+
+msgid "The enhanced engine needs the graphical interface and isn't available here."
+msgstr "يحتاج المحرّك المحسّن إلى الواجهة الرسومية وهو غير متاح هنا."
+
+msgid "The enhanced engine files are missing from the add-on."
+msgstr "ملفات المحرّك المحسّن مفقودة من الإضافة."
+
+msgid "The enhanced WebAudio engine could not start because this copy of NVDA has no web view component. Please use the built-in engine."
+msgstr "تعذّر بدء محرّك WebAudio المحسّن لأن نسخة NVDA هذه لا تحتوي مكوّن عرض الويب. الرجاء استخدام المحرّك المدمج."
+
+msgid "Enhanced WebAudio engine open. Press Escape in its window to close it."
+msgstr "محرّك WebAudio المحسّن مفتوح. اضغط Escape في نافذته لإغلاقه."
+
+msgid "The enhanced (WebAudio) engine runs inside this add-on's own window, but to do that Windows needs Microsoft's free WebView2 runtime, which isn't installed on this computer. The built-in and SoundFont engines work without it.\n\nWould you like to download the WebView2 installer now? Choosing Yes downloads a small Microsoft installer (MicrosoftEdgeWebview2Setup.exe); run it once, then reopen the enhanced engine."
+msgstr "يعمل محرّك WebAudio المحسّن داخل نافذة هذه الإضافة نفسها، لكنّ ويندوز يحتاج لذلك إلى بيئة تشغيل WebView2 المجانية من مايكروسوفت، وهي غير مثبّتة على هذا الحاسوب. والمحرّكان المدمج وSoundFont يعملان دونها.\n\nأتريد تنزيل مثبّت WebView2 الآن؟ اختيار «نعم» ينزّل مثبّتاً صغيراً من مايكروسوفت (MicrosoftEdgeWebview2Setup.exe)؛ شغّله مرّةً، ثمّ أعد فتح المحرّك المحسّن."
+
+msgid "Enhanced engine needs WebView2"
+msgstr "المحرّك المحسّن يحتاج WebView2"
+
+msgid "Could not open the page automatically. Please search the web for 'Microsoft Edge WebView2 Runtime' and install it."
+msgstr "تعذّر فتح الصفحة تلقائياً. ابحث في الويب عن «Microsoft Edge WebView2 Runtime» وثبّته."
+
+msgid "The instrument list needs the graphical interface."
+msgstr "تحتاج قائمة الآلات إلى الواجهة الرسومية."
+
+msgid "Choose a SoundFont instrument"
+msgstr "اختيار آلة من الساوندفونت"
+
+msgid "Choose an instrument"
+msgstr "اختيار آلة"
+
+msgid "Could not open the instrument list."
+msgstr "تعذّر فتح قائمة الآلات."
+
+msgid "Could not open the reference window. All commands are in NVDA Input Gestures, Maqamusic category."
+msgstr "تعذّر فتح نافذة المرجع. كل الأوامر في إيماءات الإدخال في NVDA، فئة لوحة مفاتيح المقامات."
+
+msgid "Toggle the drone (ison) on the tonic"
+msgstr "تشغيل أو إيقاف الطنين (الإيزون) على القرار"
+
+msgid "Toggle the metronome"
+msgstr "تشغيل أو إيقاف الميترونوم"
+
+msgid "Toggle no-sustain (short notes) mode"
+msgstr "تشغيل أو إيقاف وضع النغمات القصيرة"
+
+msgid "Short notes on"
+msgstr "النغمات القصيرة مفعّلة"
+
+msgid "Sustain restored"
+msgstr "عاد الامتداد (sustain)"
+
+msgid "Toggle the hold pedal (keep notes ringing after release)"
+msgstr "تشغيل أو إيقاف دواسة الاستمرار (sustain، إبقاء النغمات ممتدة بعد رفع المفتاح)"
+
+msgid "Hold pedal on"
+msgstr "دواسة الاستمرار (sustain) مفعّلة"
+
+msgid "Hold pedal off"
+msgstr "دواسة الاستمرار (sustain) متوقفة"
+
+msgid "Next instrument in the second bank (jump forward by ten)"
+msgstr "الآلة التالية بقفزة عشر آلات إلى الأمام"
+
+msgid "Previous instrument bank (jump back by ten)"
+msgstr "الآلة السابقة بقفزة عشر آلات إلى الخلف"
+
+msgid "Open a list to choose the instrument (type a number or letter to jump)"
+msgstr "فتح قائمة لاختيار الآلة (اكتب رقماً أو حرفاً للقفز إليها)"
+
+msgid "Open a list of all maqams to choose from (type to jump)"
+msgstr "فتح قائمة بكل المقامات للاختيار منها (اكتب للقفز)"
+
+msgid "The maqam list needs the graphical interface."
+msgstr "تحتاج قائمة المقامات إلى الواجهة الرسومية."
+
+msgid "Choose a maqam"
+msgstr "اختر مقاماً"
+
+msgid "Could not open the maqam list."
+msgstr "تعذّر فتح قائمة المقامات."
+
+msgid "Announce the notes of the current scale"
+msgstr "نطق نغمات السلّم الحالي"
+
+msgid "Open a list of all rhythms (iqa'at) to choose from (type to jump)"
+msgstr "افتح قائمة بكلّ الإيقاعات للاختيار منها (اكتب للقفز)"
+
+msgid "Read out the beats of the current rhythm (dum, tak and rests)"
+msgstr "اقرأ نقرات الإيقاع الحالي (دم وتك وسكتات)"
+
+msgid "{name}, {beats} beats: {pattern}"
+msgstr "{name}، {beats} نقرات: {pattern}"
+
+msgid "The rhythm list needs the graphical interface."
+msgstr "تحتاج قائمة الإيقاعات إلى الواجهة الرسومية."
+
+msgid "Choose a rhythm"
+msgstr "اختر إيقاعاً"
+
+msgid "Could not open the rhythm list."
+msgstr "تعذّر فتح قائمة الإيقاعات."
+
+msgid "Describe the current maqam: its family and character"
+msgstr "وصف المقام الحالي: عائلته وطابعه"
+
+msgid "{name}. Family: {family}. {mood}."
+msgstr "{name}. العائلة: {family}. {mood}."
+
+msgid "Play a characteristic phrase (sayr) of the current maqam"
+msgstr "عزف جملة مميّزة (سير) للمقام الحالي"
+
+msgid "Jump to a random maqam (for practice and discovery)"
+msgstr "الانتقال إلى مقام عشوائي (للتمرين والاكتشاف)"
+
+msgid "Toggle reverb (adds a sense of space)"
+msgstr "تشغيل أو إيقاف الصدى (يضيف إحساساً بالمكان)"
+
+msgid "Reverb on"
+msgstr "الصدى مفعّل"
+
+msgid "Reverb off"
+msgstr "الصدى متوقف"
+
+msgid "Toggle echo: rhythmic stereo repeats for a studio feel"
+msgstr "تشغيل الصدى أو إيقافه: تكرارات مجسَّمة إيقاعية تمنح إحساس الاستوديو"
+
+msgid "Echo on"
+msgstr "الصدى يعمل"
+
+msgid "Echo off"
+msgstr "الصدى متوقّف"
+
+msgid "Pitch wheel: bend the sounding notes up (hold), or tap for vibrato"
+msgstr "عجلة الثني: اثنِ النغمات المعزوفة صعوداً (أمسِك)، أو انقر للفيبراتو"
+
+msgid "Pitch wheel: bend the sounding notes down (hold), or tap for vibrato"
+msgstr "عجلة الثني: اثنِ النغمات المعزوفة هبوطاً (أمسِك)، أو انقر للفيبراتو"
+
+msgid "Pitch wheel: return to centre (no bend)"
+msgstr "عجلة الثني: العودة إلى الوسط (بلا ثني)"
+
+msgid "Pitch centre"
+msgstr "وسط النغمة"
+
+msgid "Panic: stop all sound immediately (clears any stuck notes)"
+msgstr "إيقاف الطوارئ: إسكات كل الأصوات فوراً (يلغي أي نغمات عالقة)"
+
+msgid "All sound stopped"
+msgstr "تَوقّف كل الصوت"
+
+msgid "Open the menu bar (File, Play, Instrument, Effects, and more)"
+msgstr "فتح شريط القوائم (ملف، عزف، آلة، مؤثّرات، وغيرها)"
+
+msgid "The menu needs the graphical interface."
+msgstr "يحتاج شريط القوائم إلى الواجهة الرسومية."
+
+msgid "Maqamusic menu"
+msgstr "قائمة Maqamusic"
+
+msgid "Could not open the menu."
+msgstr "تعذّر فتح القائمة."
+
+msgid "Connect or disconnect a hardware MIDI keyboard (experimental)"
+msgstr "وصل لوحة مفاتيح MIDI أو فصلها (تجريبي)"
+
+msgid "MIDI keyboard support isn't available in this copy of the add-on."
+msgstr "دعم لوحة مفاتيح MIDI غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "MIDI keyboard disconnected"
+msgstr "فُصِلت لوحة مفاتيح MIDI"
+
+msgid "No MIDI keyboard was found. Connect one and try again."
+msgstr "لم يُعثَر على لوحة مفاتيح MIDI. وصّل واحدة ثم أعد المحاولة."
+
+msgid "MIDI keyboard connected: {name}"
+msgstr "وُصِلت لوحة مفاتيح MIDI: {name}"
+
+msgid "Could not open the MIDI keyboard."
+msgstr "تعذّر فتح لوحة مفاتيح MIDI."
+
+msgid "Open the enhanced WebAudio engine (experimental; needs a browser engine on the system)"
+msgstr "فتح محرّك WebAudio المحسّن (تجريبي؛ يحتاج محرّك متصفّح على النظام)"
+
+msgid "Switch between the built-in, SoundFont, and enhanced WebAudio sound engines"
+msgstr "التنقّل بين محرّكات الصوت: المدمج، والساوندفونت، وWebAudio المحسَّن"
+
+msgid "Built-in engine"
+msgstr "المحرّك المدمج"
+
+msgid "SoundFont engine. Instrument: {prog}"
+msgstr "محرّك الساوندفونت. الآلة: {prog}"
+
+msgid "The SoundFont engine isn't available in this copy of the add-on."
+msgstr "محرّك الساوندفونت غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "No SoundFont file was found. Choose one in the add-on settings, or reinstall to restore the bundled SoundFont."
+msgstr "لم يُعثَر على ملف ساوندفونت. اختر ملفاً من إعدادات الإضافة، أو أعد تثبيتها لاستعادة الملف المرفق."
+
+msgid "The SoundFont engine could not start ({why}). Using the built-in engine."
+msgstr "تعذّر تشغيل محرّك الساوندفونت ({why})، وسيُستعمَل المحرّك المدمج بدلاً منه."
+
+msgid "Play the current scale ascending and descending"
+msgstr "عزف السلّم الحالي صعوداً وهبوطاً"
+
+msgid "Play the tonic as a pitch reference"
+msgstr "عزف القرار كمرجع للنغمة"
+
+msgid "Tonic {t}"
+msgstr "القرار {t}"
+
+msgid "Shift the whole keyboard up an octave"
+msgstr "رفع اللوحة كلها أوكتافاً (جواباً)"
+
+msgid "Octave {n}"
+msgstr "الأوكتاف (octave) {n}"
+
+msgid "Shift the whole keyboard down an octave"
+msgstr "خفض اللوحة كلها أوكتافاً (قراراً)"
+
+msgid "Louder"
+msgstr "أعلى صوتاً"
+
+msgid "Volume {n}"
+msgstr "مستوى الصوت {n}"
+
+msgid "Quieter"
+msgstr "أخفض صوتاً"
+
+msgid "Start or stop recording your playing"
+msgstr "بدء أو إيقاف تسجيل عزفك"
+
+msgid "Recording stopped, {n} notes"
+msgstr "توقّف التسجيل، {n} نغمة"
+
+msgid "Recording started"
+msgstr "بدأ التسجيل"
+
+msgid "Play back your recording"
+msgstr "تشغيل تسجيلك"
+
+msgid "Nothing recorded yet"
+msgstr "لا يوجد تسجيل بعد"
+
+msgid "Playing recording, {n} notes"
+msgstr "تشغيل التسجيل، {n} نغمة"
+
+msgid "Clear your recording"
+msgstr "مسح تسجيلك"
+
+msgid "Recording cleared"
+msgstr "تم مسح التسجيل"
+
+msgid "Save the current recording to a file"
+msgstr "حفظ التسجيل الحالي في ملف"
+
+msgid "Nothing to save"
+msgstr "لا يوجد ما يُحفظ"
+
+msgid "Saved as {name}"
+msgstr "حُفظ باسم {name}"
+
+msgid "Could not save the recording"
+msgstr "تعذّر حفظ التسجيل"
+
+msgid "Select the next saved recording"
+msgstr "اختيار التسجيل المحفوظ التالي"
+
+msgid "Export the current recording as a MIDI file"
+msgstr "تصدير التسجيل الحالي كملف MIDI"
+
+msgid "Convert an audio file (WAV, or MP3 with FFmpeg) to MIDI"
+msgstr "تحويل ملفّ صوتي (WAV، أو MP3 مع FFmpeg) إلى MIDI"
+
+msgid "The audio-to-MIDI feature isn't available in this copy of the add-on."
+msgstr "ميزة تحويل الصوت إلى MIDI غير متوفّرة في هذه النسخة من الإضافة."
+
+msgid "Convert a MIDI file to audio (WAV, or MP3 with FFmpeg) using the current engine's sound"
+msgstr "تحويل ملفّ MIDI إلى صوت (WAV، أو MP3 مع FFmpeg) باستعمال صوت المحرّك الحالي"
+
+msgid "The MIDI-to-audio feature isn't available in this copy of the add-on."
+msgstr "ميزة تحويل MIDI إلى صوت غير متوفّرة في هذه النسخة من الإضافة."
+
+msgid "Audio files|*.wav;*.mp3;*.m4a;*.ogg;*.flac;*.aac|WAV files (*.wav)|*.wav|All files (*.*)|*.*"
+msgstr "ملفّات صوتية|*.wav;*.mp3;*.m4a;*.ogg;*.flac;*.aac|ملفّات WAV (*.wav)|*.wav|كلّ الملفّات (*.*)|*.*"
+
+msgid "WAV files (*.wav)|*.wav|All files (*.*)|*.*"
+msgstr "ملفّات WAV (*.wav)|*.wav|كلّ الملفّات (*.*)|*.*"
+
+msgid "Choose an audio file to convert to MIDI"
+msgstr "اختر ملفّاً صوتيّاً لتحويله إلى MIDI"
+
+msgid "Save the MIDI file as"
+msgstr "احفظ ملفّ MIDI باسم"
+
+msgid "MIDI files (*.mid)|*.mid|All files (*.*)|*.*"
+msgstr "ملفّات MIDI (*.mid)|*.mid|كلّ الملفّات (*.*)|*.*"
+
+msgid "Reading the audio..."
+msgstr "يجري قراءة الصوت..."
+
+msgid "Finding notes... {p}%"
+msgstr "يجري إيجاد النغمات... {p}%"
+
+msgid "Writing the MIDI file..."
+msgstr "يجري كتابة ملفّ MIDI..."
+
+msgid "Conversion cancelled."
+msgstr "أُلغِي التحويل."
+
+msgid "Done. {n} notes written to the MIDI file."
+msgstr "تمّ. كُتِبت {n} نغمة في ملفّ MIDI."
+
+msgid "Converting audio to MIDI"
+msgstr "تحويل الصوت إلى MIDI"
+
+msgid "Starting..."
+msgstr "يبدأ..."
+
+msgid "Choose a MIDI file to convert to audio"
+msgstr "اختر ملفّ MIDI لتحويله إلى صوت"
+
+msgid "MIDI files (*.mid)|*.mid;*.midi|All files (*.*)|*.*"
+msgstr "ملفّات MIDI (*.mid)|*.mid;*.midi|كلّ الملفّات (*.*)|*.*"
+
+msgid "WAV audio (*.wav)|*.wav|MP3 audio (*.mp3)|*.mp3|M4A audio (*.m4a)|*.m4a|OGG audio (*.ogg)|*.ogg"
+msgstr "صوت WAV (*.wav)|*.wav|صوت MP3 (*.mp3)|*.mp3|صوت M4A (*.m4a)|*.m4a|صوت OGG (*.ogg)|*.ogg"
+
+msgid "WAV audio (*.wav)|*.wav"
+msgstr "صوت WAV (*.wav)|*.wav"
+
+msgid "Save the audio as"
+msgstr "احفظ الصوت باسم"
+
+msgid "SoundFont"
+msgstr "ساوندفونت"
+
+msgid "built-in"
+msgstr "المحرّك المدمج"
+
+msgid "Reading the MIDI file..."
+msgstr "يجري قراءة ملفّ MIDI..."
+
+msgid "Rendering with the {which} sound..."
+msgstr "يجري التحويل بصوت {which}..."
+
+msgid "Rendering... {p}%"
+msgstr "يجري التحويل... {p}%"
+
+msgid "Done. Audio saved ({n} notes, {s:.0f} seconds)."
+msgstr "تمّ. حُفِظ الصوت ({n} نغمة، {s:.0f} ثانية)."
+
+msgid "Converting MIDI to audio"
+msgstr "تحويل MIDI إلى صوت"
+
+msgid "Transcription sensitivity"
+msgstr "حساسية التفريغ"
+
+msgid "Sensitivity: higher catches more (quieter, subtler) notes but may add spurious ones; lower keeps only the clear, strong notes."
+msgstr "الحساسية: الأعلى يلتقط نغماتٍ أكثر (أهدأ وأدقّ) لكن قد يضيف زائفة؛ والأدنى يُبقي النغمات الواضحة القويّة فقط."
+
+msgid "Sensitivity"
+msgstr "الحساسية"
+
+msgid "This is taking a while. It looks like FFmpeg isn't installed, which is needed for MP3 and other compressed formats. Try using a WAV file instead, or install FFmpeg."
+msgstr "يستغرق هذا وقتاً. يبدو أنّ FFmpeg غير مثبّت، وهو لازمٌ لـ MP3 والصيغ المضغوطة الأخرى. جرّب ملفّ WAV بدلاً منه، أو ثبّت FFmpeg."
+
+msgid "This is taking a while. A long or high-quality file can take some time; you can keep waiting or press Cancel."
+msgstr "يستغرق هذا وقتاً. الملفّ الطويل أو عالي الجودة قد يأخذ وقتاً؛ يمكنك الانتظار أو الضغط على إلغاء."
+
+msgid "Couldn't handle that format because FFmpeg wasn't found. Use a WAV file, or install FFmpeg to enable MP3 and other formats."
+msgstr "تعذّر التعامل مع تلك الصيغة لأنّ FFmpeg غير موجود. استعمل ملفّ WAV، أو ثبّت FFmpeg لتمكين MP3 وصيغٍ أخرى."
+
+msgid "The conversion failed: {err}"
+msgstr "فشل التحويل: {err}"
+
+msgid "Layering: start or finish recording a layer (overdub over existing layers)"
+msgstr "التطبيق الطبقي: بدء تسجيل طبقة أو إنهاؤه (تركيب فوق الطبقات الموجودة)"
+
+msgid "Layering isn't available in this copy of the add-on."
+msgstr "التطبيق الطبقي غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "Layer {num} saved. {total} layers in all."
+msgstr "حُفِظت الطبقة {num}. المجموع {total} طبقة."
+
+msgid "Layer discarded (nothing was played)."
+msgstr "أُهمِلت الطبقة (لم يُعزَف شيء)."
+
+msgid "Counting in."
+msgstr "العدّ التمهيدي."
+
+msgid "Layer 1"
+msgstr "الطبقة 1"
+
+msgid "Recording the first layer with {inst}. Play, then press again to keep it."
+msgstr "تسجيل الطبقة الأولى بـ{inst}. اعزف، ثمّ اضغط ثانيةً لحفظها."
+
+msgid "Overdubbing layer {num} with {inst}. The earlier layers are playing. Play along."
+msgstr "تركيب الطبقة {num} بـ{inst}. الطبقات السابقة تُعزَف. اعزف معها."
+
+msgid "instrument {n}"
+msgstr "الآلة {n}"
+
+msgid "Layering: play back all recorded layers together"
+msgstr "التطبيق الطبقي: عزف كل الطبقات المسجَّلة معاً"
+
+msgid "No layers recorded yet."
+msgstr "لا توجد طبقات مسجَّلة بعد."
+
+msgid "Finish the current layer first."
+msgstr "أنهِ الطبقة الحالية أولاً."
+
+msgid "Playing {n} layers."
+msgstr "عزف {n} طبقة."
+
+msgid "Layering: remove the last recorded layer"
+msgstr "التطبيق الطبقي: إزالة آخر طبقة مسجَّلة"
+
+msgid "No layers to remove."
+msgstr "لا توجد طبقات لإزالتها."
+
+msgid "Last layer removed. {n} remaining."
+msgstr "أُزيلت آخر طبقة. بقيت {n} طبقة."
+
+msgid "Layering: export all layers as a multi-track MIDI file"
+msgstr "التطبيق الطبقي: تصدير كل الطبقات كملف MIDI متعدّد المسارات"
+
+msgid "No layers to export."
+msgstr "لا توجد طبقات لتصديرها."
+
+msgid "Layering: clear all recorded layers and start over"
+msgstr "التطبيق الطبقي: مسح كل الطبقات المسجَّلة والبدء من جديد"
+
+msgid "There are no layers to clear."
+msgstr "لا توجد طبقات لمسحها."
+
+msgid "All layers cleared."
+msgstr "مُسِحت كل الطبقات."
+
+msgid "Record some layers first (NVDA+Alt+L), then you can mix them."
+msgstr "سجّل بعض الطبقات أوّلاً (NVDA+Alt+L)، ثمّ يمكنك مزجها."
+
+msgid "The mixer isn't available in this copy of the add-on."
+msgstr "المازج غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "Mixer: select the next layer to mix"
+msgstr "المازج: اختر الطبقة التالية للمزج"
+
+msgid "Mixer: select the previous layer to mix"
+msgstr "المازج: اختر الطبقة السابقة للمزج"
+
+msgid "centre"
+msgstr "الوسط"
+
+msgid "left {pct}%"
+msgstr "يسار {pct}٪"
+
+msgid "right {pct}%"
+msgstr "يمين {pct}٪"
+
+msgid "muted"
+msgstr "مكتومة"
+
+msgid "solo"
+msgstr "منفردة"
+
+msgid "Layer {num}: volume {db} dB, pan {pan}{extra}"
+msgstr "الطبقة {num}: المستوى {db} ديسيبل، البانوراما {pan}{extra}"
+
+msgid "Mixer: turn the selected layer up"
+msgstr "المازج: ارفع مستوى الطبقة المختارة"
+
+msgid "Layer {num} volume {db} dB"
+msgstr "الطبقة {num} المستوى {db} ديسيبل"
+
+msgid "Mixer: turn the selected layer down"
+msgstr "المازج: اخفض مستوى الطبقة المختارة"
+
+msgid "Mixer: pan the selected layer left"
+msgstr "المازج: حرّك الطبقة المختارة يساراً"
+
+msgid "Mixer: pan the selected layer right"
+msgstr "المازج: حرّك الطبقة المختارة يميناً"
+
+msgid "Layer {num} pan centre"
+msgstr "الطبقة {num} البانوراما في الوسط"
+
+msgid "Layer {num} pan left {pct}%"
+msgstr "الطبقة {num} البانوراما يسار {pct}٪"
+
+msgid "Layer {num} pan right {pct}%"
+msgstr "الطبقة {num} البانوراما يمين {pct}٪"
+
+msgid "Mixer: mute or unmute the selected layer"
+msgstr "المازج: اكتم الطبقة المختارة أو ألغِ كتمها"
+
+msgid "Layer {num} {state}"
+msgstr "الطبقة {num} {state}"
+
+msgid "unmuted"
+msgstr "غير مكتومة"
+
+msgid "Mixer: solo or unsolo the selected layer"
+msgstr "المازج: أفرِد الطبقة المختارة أو ألغِ إفرادها"
+
+msgid "solo on"
+msgstr "إفراد مفعّل"
+
+msgid "solo off"
+msgstr "إفراد ملغًى"
+
+msgid "Mixer: play all layers through the mix (volumes, mutes and solos applied)"
+msgstr "المازج: اعزف كلّ الطبقات عبر المزيج (بتطبيق المستويات والكتم والإفراد)"
+
+msgid "Could not build the mix."
+msgstr "تعذّر بناء المزيج."
+
+msgid "The mix is silent — check your mutes and solos."
+msgstr "المزيج صامت — تحقّق من الكتم والإفراد."
+
+msgid "Playing the mix: {n} layers."
+msgstr "عزف المزيج: {n} طبقات."
+
+msgid "Mixer: reset the selected layer to default volume and pan"
+msgstr "المازج: أعد الطبقة المختارة إلى المستوى والبانوراما الافتراضيين"
+
+msgid "Layer {num} reset to 0 dB, centre."
+msgstr "أُعيدت الطبقة {num} إلى 0 ديسيبل، الوسط."
+
+msgid "Automation: fade the selected layer in (silent to full over its length)"
+msgstr "الأتمتة: تلاشٍ تصاعدي للطبقة المختارة (من الصمت إلى الكمال عبر طولها)"
+
+msgid "Automation isn't available in this copy of the add-on."
+msgstr "الأتمتة غير متوفّرة في هذه النسخة من الإضافة."
+
+msgid "Layer {num}: fade in over {secs} seconds."
+msgstr "الطبقة {num}: تلاشٍ تصاعدي عبر {secs} ثانية."
+
+msgid "Automation: fade the selected layer out (full to silent over its length)"
+msgstr "الأتمتة: تلاشٍ تنازلي للطبقة المختارة (من الكمال إلى الصمت عبر طولها)"
+
+msgid "Layer {num}: fade out over {secs} seconds."
+msgstr "الطبقة {num}: تلاشٍ تنازلي عبر {secs} ثانية."
+
+msgid "Automation: clear the volume automation on the selected layer"
+msgstr "الأتمتة: امسح أتمتة المستوى على الطبقة المختارة"
+
+msgid "Layer {num} has no automation."
+msgstr "لا أتمتة على الطبقة {num}."
+
+msgid "Layer {num} automation cleared."
+msgstr "مُسِحت أتمتة الطبقة {num}."
+
+msgid "Arrangement: play your layers repeated several times as a longer piece"
+msgstr "التوزيع: اعزف طبقاتك مكرّرةً عدّة مرّات كمقطوعة أطول"
+
+msgid "Arrangement isn't available in this copy of the add-on."
+msgstr "التوزيع غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "Could not build the arrangement."
+msgstr "تعذّر بناء التوزيع."
+
+msgid "There is nothing to arrange yet."
+msgstr "لا شيء للتوزيع بعد."
+
+msgid "Playing your piece {reps} times through."
+msgstr "عزف مقطوعتك {reps} مرّات كاملة."
+
+msgid "Arrangement: more repeats"
+msgstr "التوزيع: تكرارات أكثر"
+
+msgid "Arrangement: {reps} repeats."
+msgstr "التوزيع: {reps} تكرارات."
+
+msgid "Arrangement: fewer repeats"
+msgstr "التوزيع: تكرارات أقلّ"
+
+msgid "Arrangement: export your repeated piece as a MIDI file"
+msgstr "التوزيع: صدّر مقطوعتك المكرّرة كملفّ MIDI"
+
+msgid "Arrangement export isn't available in this copy of the add-on."
+msgstr "تصدير التوزيع غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "Open and play a music file (MIDI, MusicXML or ABC)"
+msgstr "افتح واعزف ملفّاً موسيقيّاً (MIDI أو MusicXML أو ABC)"
+
+msgid "Playback isn't available in this copy of the add-on."
+msgstr "العزف غير متاح في هذه النسخة من الإضافة."
+
+msgid "Open a music file (MIDI, MusicXML or ABC)"
+msgstr "افتح ملفّاً موسيقيّاً (MIDI أو MusicXML أو ABC)"
+
+msgid "All supported files|*.mid;*.midi;*.kar;*.xml;*.musicxml;*.mxl;*.abc|MIDI files (*.mid)|*.mid;*.midi;*.kar|MusicXML (*.xml; *.musicxml; *.mxl)|*.xml;*.musicxml;*.mxl|ABC notation (*.abc)|*.abc|All files (*.*)|*.*"
+msgstr "كلّ الملفّات المدعومة|*.mid;*.midi;*.kar;*.xml;*.musicxml;*.mxl;*.abc|ملفّات MIDI (*.mid)|*.mid;*.midi;*.kar|MusicXML (*.xml; *.musicxml; *.mxl)|*.xml;*.musicxml;*.mxl|تدوين ABC (*.abc)|*.abc|كلّ الملفّات (*.*)|*.*"
+
+msgid "Could not open or play that file."
+msgstr "تعذّر فتح ذلك الملفّ أو عزفه."
+
+msgid "That file type isn't supported, or the file could not be read. Supported types are MIDI, MusicXML and ABC."
+msgstr "نوع الملفّ غير مدعوم، أو تعذّرت قراءته. الأنواع المدعومة هي MIDI وMusicXML وABC."
+
+msgid "That file has no notes to play."
+msgstr "لا نغمات في ذلك الملفّ لعزفها."
+
+msgid "Playing {name}: {summary}. NVDA+Alt+S stops; studio commands work on this file (NVDA+Alt+U for your recording)."
+msgstr "عزف {name}: {summary}. NVDA+Alt+S يوقف؛ أوامر الاستوديو تعمل على هذا الملفّ (NVDA+Alt+U لتسجيلك)."
+
+msgid "Loaded {name}: {summary}. NVDA+Alt+Space plays; studio commands work on this file."
+msgstr "حُمِّل {name}: {summary}. NVDA+Alt+Space يعزف؛ أوامر الاستوديو تعمل على هذا الملفّ."
+
+msgid "MIDI player: turn looping on or off (repeat the file or piece when it ends)"
+msgstr "مشغّل MIDI: شغّل أو أوقف التكرار (إعادة الملفّ أو المقطوعة عند انتهائها)"
+
+msgid "Looping on."
+msgstr "التكرار مشغَّل."
+
+msgid "Looping off."
+msgstr "التكرار موقَف."
+
+msgid "MIDI player: toggle playing MIDI files through the SoundFont engine (like a normal media player)"
+msgstr "مشغّل MIDI: بدّل عزف ملفّات MIDI عبر محرّك SoundFont (كمشغّل وسائط عادي)"
+
+msgid "MIDI files will play through the SoundFont engine, like a media player."
+msgstr "ستُعزَف ملفّات MIDI عبر محرّك SoundFont، كمشغّل وسائط."
+
+msgid "MIDI files will play through your selected engine."
+msgstr "ستُعزَف ملفّات MIDI عبر المحرّك الذي اخترته."
+
+msgid "{n} notes, {tracks} tracks, about {secs} seconds"
+msgstr "{n} نغمة، {tracks} مسارات، نحو {secs} ثانية"
+
+msgid "{n} notes, about {secs} seconds"
+msgstr "{n} نغمة، نحو {secs} ثانية"
+
+msgid "{n} notes"
+msgstr "{n} نغمة"
+
+msgid "MIDI export isn't available in this copy of the add-on."
+msgstr "تصدير MIDI غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "Nothing to export"
+msgstr "لا شيء لتصديره"
+
+msgid "Could not prepare the MIDI data"
+msgstr "تعذّر تجهيز بيانات MIDI"
+
+msgid "Save MIDI file"
+msgstr "حفظ ملف MIDI"
+
+msgid "MIDI files (*.mid)|*.mid"
+msgstr "ملفات MIDI (*.mid)|*.mid"
+
+msgid "Exported to {name}"
+msgstr "صُدِّر إلى {name}"
+
+msgid "Could not save the MIDI file"
+msgstr "تعذّر حفظ ملف MIDI"
+
+msgid "This studio feature isn't available in this copy of the add-on."
+msgstr "ميزة الاستوديو هذه غير متوفّرة في هذه النسخة من الإضافة."
+
+msgid "Record something first (NVDA+Control+E) or open a MIDI file (NVDA+Alt+O), then try again."
+msgstr "سجّل شيئاً أوّلاً (NVDA+Control+E) أو افتح ملفّ MIDI (NVDA+Alt+O)، ثمّ أعد المحاولة."
+
+msgid "Could not prepare the recording."
+msgstr "تعذّر تحضير التسجيل."
+
+msgid "Save file"
+msgstr "حفظ الملفّ"
+
+msgid "Studio: switch the studio commands back to your live recording (forget the loaded MIDI file)"
+msgstr "الاستوديو: أعد أوامر الاستوديو إلى تسجيلك الحيّ (تجاهل ملفّ MIDI المحمّل)"
+
+msgid "Already using your recording."
+msgstr "يُستعمَل تسجيلك أصلاً."
+
+msgid "the file"
+msgstr "الملفّ"
+
+msgid "Studio commands now use your recording again (was using {name})."
+msgstr "تستعمل أوامر الاستوديو تسجيلك مجدّداً (كانت تستعمل {name})."
+
+msgid "Studio: describe the loaded MIDI file (its tracks, instruments, tempo and length)"
+msgstr "الاستوديو: صف ملفّ MIDI المحمّل (مساراته وآلاته وسرعته وطوله)"
+
+msgid "No MIDI file is loaded. Open one with NVDA+Alt+O."
+msgstr "لا ملفّ MIDI محمّل. افتح واحداً بـNVDA+Alt+O."
+
+msgid "Studio: describe the musical statistics of the recording or loaded file (range, length, polyphony, microtones)"
+msgstr "الاستوديو: صف إحصاءات التسجيل أو الملفّ المحمّل (المدى، الطول، التعدّد، أرباع النغمات)"
+
+msgid "Could not analyse the piece."
+msgstr "تعذّر تحليل المقطوعة."
+
+msgid "There are no notes."
+msgstr "لا نغمات."
+
+msgid "{n} notes across {tracks} tracks, about {secs} seconds."
+msgstr "{n} نغمة في {tracks} مسارات، نحو {secs} ثانية."
+
+msgid "Range: {lo} to {hi}."
+msgstr "المدى: من {lo} إلى {hi}."
+
+msgid "Average note about {b} beats."
+msgstr "متوسّط النغمة نحو {b} نبضة."
+
+msgid "Up to {p} notes at once."
+msgstr "حتّى {p} نغمات معاً."
+
+msgid "{m} notes use quarter tones."
+msgstr "{m} نغمة تستعمل أرباع النغمات."
+
+msgid "Studio: describe each track of the loaded MIDI file (instrument, range, note count)"
+msgstr "الاستوديو: صف كلّ مسار في ملفّ MIDI المحمّل (الآلة، المدى، عدد النغمات)"
+
+msgid "The MIDI tools aren't available in this copy of the add-on."
+msgstr "أدوات MIDI غير متوفّرة في هذه النسخة من الإضافة."
+
+msgid "Could not describe the tracks."
+msgstr "تعذّر وصف المسارات."
+
+msgid "Studio: stop studio playback (layers, mix, MIDI file)"
+msgstr "الاستوديو: أوقف عزف الاستوديو (الطبقات، المزيج، ملفّ MIDI)"
+
+msgid "Stopped."
+msgstr "تَوقّف."
+
+msgid "Nothing is playing."
+msgstr "لا شيء قيد العزف."
+
+msgid "MIDI player: play or stop the loaded MIDI file"
+msgstr "مشغّل MIDI: اعزف أو أوقف ملفّ MIDI المحمّل"
+
+msgid "Playing {name}."
+msgstr "عزف {name}."
+
+msgid "MIDI player: open the next MIDI file in the same folder"
+msgstr "مشغّل MIDI: افتح ملفّ MIDI التالي في المجلّد نفسه"
+
+msgid "MIDI player: open the previous MIDI file in the same folder"
+msgstr "مشغّل MIDI: افتح ملفّ MIDI السابق في المجلّد نفسه"
+
+msgid "Open a MIDI file first with NVDA+Alt+O."
+msgstr "افتح ملفّ MIDI أوّلاً بـNVDA+Alt+O."
+
+msgid "No MIDI files in this folder."
+msgstr "لا ملفّات MIDI في هذا المجلّد."
+
+msgid "Studio: export the current recording as a MusicXML score (for notation software)"
+msgstr "الاستوديو: صدّر التسجيل الحالي كنوتة MusicXML (لبرامج التدوين الموسيقي)"
+
+msgid "MusicXML export isn't available in this copy of the add-on."
+msgstr "تصدير MusicXML غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "MusicXML files (*.musicxml)|*.musicxml"
+msgstr "ملفّات MusicXML (*.musicxml)|*.musicxml"
+
+msgid "Could not save the MusicXML file."
+msgstr "تعذّر حفظ ملفّ MusicXML."
+
+msgid "Studio: export the current recording as an ABC notation file"
+msgstr "الاستوديو: صدّر التسجيل الحالي كملفّ تدوين ABC"
+
+msgid "ABC export isn't available in this copy of the add-on."
+msgstr "تصدير ABC غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "ABC files (*.abc)|*.abc"
+msgstr "ملفّات ABC (*.abc)|*.abc"
+
+msgid "Could not save the ABC file."
+msgstr "تعذّر حفظ ملفّ ABC."
+
+msgid "Studio: analyse the current recording and name the maqam it most resembles"
+msgstr "الاستوديو: حلّل التسجيل الحالي وسمِّ المقام الأقرب إليه"
+
+msgid "Maqam analysis isn't available in this copy of the add-on."
+msgstr "تحليل المقام غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "Could not analyse the recording."
+msgstr "تعذّر تحليل التسجيل."
+
+msgid "Theory: describe the current maqam — its family and its lower and upper ajnas"
+msgstr "النظرية: صف المقام الحالي — عائلته وجنسيه السفلي والعلوي"
+
+msgid "The theory guide isn't available in this copy of the add-on."
+msgstr "دليل النظرية غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "Could not describe this maqam."
+msgstr "تعذّر وصف هذا المقام."
+
+msgid "Theory: name each interval of the current maqam's scale, step by step"
+msgstr "النظرية: سمِّ كلّ بُعد في سلّم المقام الحالي، خطوةً خطوة"
+
+msgid "Could not name the intervals."
+msgstr "تعذّرت تسمية الأبعاد."
+
+msgid "Theory: suggest maqams you can modulate to from the current one"
+msgstr "النظرية: اقترح مقامات يمكن الانتقال إليها من الحالي"
+
+msgid "No modulation suggestions for this maqam."
+msgstr "لا اقتراحات انتقال لهذا المقام."
+
+msgid "From {maqam} you might modulate to:"
+msgstr "من {maqam} قد تنتقل إلى:"
+
+msgid "{maqam} — {reason}."
+msgstr "{maqam} — {reason}."
+
+msgid "Theory: compare the current maqam with another, tone by tone"
+msgstr "النظرية: قارن المقام الحالي بآخر، نغمةً نغمة"
+
+msgid "Could not compare those maqamat."
+msgstr "تعذّرت مقارنة هذين المقامين."
+
+msgid "Compare {maqam} with…"
+msgstr "قارن {maqam} بـ…"
+
+msgid "Theory: play a characteristic phrase (sayr) of the current maqam"
+msgstr "النظرية: اعزف عبارة مميّزة (سير) للمقام الحالي"
+
+msgid "Could not build a phrase for this maqam."
+msgstr "تعذّر بناء عبارة لهذا المقام."
+
+msgid "Playing a characteristic phrase of {maqam}."
+msgstr "عزف عبارة مميّزة لـ{maqam}."
+
+msgid "Theory: the traditional mood and character of the current maqam"
+msgstr "النظرية: المزاج والطابع التقليدي للمقام الحالي"
+
+msgid "{maqam} is in the {family} family."
+msgstr "{maqam} من عائلة {family}."
+
+msgid "It is traditionally associated with {mood}."
+msgstr "يرتبط تقليدياً بـ{mood}."
+
+msgid "No traditional mood is recorded for {maqam}."
+msgstr "لا مزاج تقليدي مسجّل لـ{maqam}."
+
+msgid "These associations are conventions and are felt differently by different listeners."
+msgstr "هذه الارتباطات أعراف، ويشعر بها المستمعون على نحوٍ مختلف."
+
+msgid "Theory: list the maqams in the same family as the current one"
+msgstr "النظرية: اسرد المقامات من عائلة المقام الحالي"
+
+msgid "The family of {maqam} isn't recorded."
+msgstr "عائلة {maqam} غير مسجّلة."
+
+msgid "The {family} family includes: {members}."
+msgstr "تضمّ عائلة {family}: {members}."
+
+msgid "{maqam} is the {family} family."
+msgstr "{maqam} هو عائلة {family}."
+
+msgid "Open the interactive practice and ear-training window (maqam, interval, scale-degree, jins and tuning games)"
+msgstr "افتح نافذة التمرين وتدريب الأذن التفاعلية (ألعاب المقام والبُعد ودرجة السلّم والجنس والتنغيم)"
+
+msgid "The practice window isn't available in this copy of the add-on."
+msgstr "نافذة التمرين غير متاحة في هذه النسخة من الإضافة."
+
+msgid "The practice trainer could not start."
+msgstr "تعذّر بدء مدرّب التمرين."
+
+msgid "Could not open the practice window."
+msgstr "تعذّر فتح نافذة التمرين."
+
+msgid "Open the layer editor: view a MIDI or Maqamusic (.mqm) file as editable layers, hear each on its own, and edit notes as text"
+msgstr "افتح محرّر الطبقات: اعرض ملفّ MIDI أو Maqamusic (.mqm) كطبقات قابلة للتحرير، واسمع كلاًّ وحدها، وحرّر النغمات كنصّ"
+
+msgid "The layer editor isn't available in this copy of the add-on."
+msgstr "محرّر الطبقات غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "Could not open the layer editor."
+msgstr "تعذّر فتح محرّر الطبقات."
+
+msgid "Jam along: loop the current rhythm and a drone in this maqam so you can improvise over it (press again to stop)"
+msgstr "اعزف معه: كرّر الإيقاع الحالي وطنيناً في هذا المقام لتُرتجل فوقه (اضغط ثانيةً للإيقاف)"
+
+msgid "Jam stopped."
+msgstr "تَوقّف العزف المشترك."
+
+msgid "Could not build a backing track."
+msgstr "تعذّر بناء مسار مصاحب."
+
+msgid "the maqam"
+msgstr "المقام"
+
+msgid "Jamming in {maqam}. Play over the rhythm and drone. Press the same command again to stop."
+msgstr "عزف مشترك في {maqam}. اعزف فوق الإيقاع والطنين. اضغط الأمر نفسه ثانيةً للإيقاف."
+
+msgid "Studio: transpose the current recording by a number of semitones and play it"
+msgstr "الاستوديو: انقل التسجيل الحالي بعدد من أنصاف الدرجات واعزفه"
+
+msgid "Transforms aren't available in this copy of the add-on."
+msgstr "التحويلات غير متوفّرة في هذه النسخة من الإضافة."
+
+msgid "Transpose by how many semitones? (negative for down)"
+msgstr "النقل بكم نصف درجة؟ (بالسالب للأسفل)"
+
+msgid "Transpose recording"
+msgstr "نقل التسجيل"
+
+msgid "Please type a whole number of semitones."
+msgstr "اكتب عدداً صحيحاً من أنصاف الدرجات."
+
+msgid "Could not transpose."
+msgstr "تعذّر النقل."
+
+msgid "Transposed {name} by {n} semitones."
+msgstr "نُقِل {name} بمقدار {n} نصف درجة."
+
+msgid "Transposed by {n} semitones."
+msgstr "نُقِل بمقدار {n} نصف درجة."
+
+msgid "Studio: retune the current recording to the current maqam (snap to quarter tones) and play it"
+msgstr "الاستوديو: أعد ضبط التسجيل الحالي على المقام الحالي (محاذاة لأرباع النغمات) واعزفه"
+
+msgid "Could not retune."
+msgstr "تعذّرت إعادة الضبط."
+
+msgid "Retuned to {name}."
+msgstr "أُعيد الضبط على {name}."
+
+msgid "Studio: quantize the recording (snap notes to the beat) and play it"
+msgstr "الاستوديو: حاذِ التسجيل (محاذاة النغمات للنبضة) واعزفه"
+
+msgid "Could not quantize."
+msgstr "تعذّرت المحاذاة."
+
+msgid "Quantized to the beat."
+msgstr "حوذِيَت على النبضة."
+
+msgid "Studio: add a swing feel to the recording and play it"
+msgstr "الاستوديو: أضف إحساس أرجحة إلى التسجيل واعزفه"
+
+msgid "Could not add swing."
+msgstr "تعذّرت إضافة الأرجحة."
+
+msgid "Added a swing feel."
+msgstr "أُضيف إحساس أرجحة."
+
+msgid "Studio: humanize the recording (subtle timing and loudness variation) and play it"
+msgstr "الاستوديو: أنسِن التسجيل (تنويع خفيف في التوقيت والعلوّ) واعزفه"
+
+msgid "Could not humanize."
+msgstr "تعذّرت الأنسنة."
+
+msgid "Humanized the timing and loudness."
+msgstr "أُنسِنَ التوقيت والعلوّ."
+
+msgid "Studio: add a held drone (ison) on the tonic under the recording and play it"
+msgstr "الاستوديو: أضف طنيناً ممدوداً (إيزون) على القرار تحت التسجيل واعزفه"
+
+msgid "Could not add a drone."
+msgstr "تعذّرت إضافة الطنين."
+
+msgid "Added a drone on the tonic."
+msgstr "أُضيف طنين على القرار."
+
+msgid "Studio: make the recording smooth and connected (legato) and play it"
+msgstr "الاستوديو: اجعل التسجيل سلساً موصولاً (ليغاتو) واعزفه"
+
+msgid "Smoothed to legato."
+msgstr "صار ليغاتو."
+
+msgid "Could not apply legato."
+msgstr "تعذّر تطبيق الليغاتو."
+
+msgid "Studio: make the recording short and detached (staccato) and play it"
+msgstr "الاستوديو: اجعل التسجيل قصيراً منفصلاً (ستاكاتو) واعزفه"
+
+msgid "Shortened to staccato."
+msgstr "صار ستاكاتو."
+
+msgid "Could not apply staccato."
+msgstr "تعذّر تطبيق الستاكاتو."
+
+msgid "Studio: reverse the recording in time (retrograde) and play it"
+msgstr "الاستوديو: اعكس التسجيل زمنياً (تراجعي) واعزفه"
+
+msgid "Reversed."
+msgstr "عُكِس."
+
+msgid "Could not reverse."
+msgstr "تعذّر العكس."
+
+msgid "Studio: apply a crescendo (grow louder) across the recording and play it"
+msgstr "الاستوديو: طبّق كريشندو (علوّ متزايد) على التسجيل واعزفه"
+
+msgid "Added a crescendo."
+msgstr "أُضيف كريشندو."
+
+msgid "Could not apply a crescendo."
+msgstr "تعذّر تطبيق الكريشندو."
+
+msgid "Studio: apply a diminuendo (grow softer) across the recording and play it"
+msgstr "الاستوديو: طبّق ديمينويندو (علوّ متناقص) على التسجيل واعزفه"
+
+msgid "Added a diminuendo."
+msgstr "أُضيف ديمينويندو."
+
+msgid "Could not apply a diminuendo."
+msgstr "تعذّر تطبيق الديمينويندو."
+
+msgid "Studio: even out the loud and soft notes (compress dynamics) and play it"
+msgstr "الاستوديو: سوِّ بين النغمات العالية والخافتة (ضغط الديناميكا) واعزفه"
+
+msgid "Evened out the dynamics."
+msgstr "سُوِّيت الديناميكا."
+
+msgid "Could not compress the dynamics."
+msgstr "تعذّر ضغط الديناميكا."
+
+msgid "Studio: mirror the melody upside-down around its centre (melodic inversion) and play it"
+msgstr "الاستوديو: اقلب اللحن رأساً على عقب حول مركزه (قلب لحني) واعزفه"
+
+msgid "Inverted the melody."
+msgstr "قُلِب اللحن."
+
+msgid "Could not invert the melody."
+msgstr "تعذّر قلب اللحن."
+
+msgid "Studio: add a parallel harmony a third above the recording and play it"
+msgstr "الاستوديو: أضف هارموني موازياً بثالثة فوق التسجيل واعزفه"
+
+msgid "Added a harmony a third above."
+msgstr "أُضيف هارموني بثالثة فوقه."
+
+msgid "Could not add a harmony."
+msgstr "تعذّرت إضافة هارموني."
+
+msgid "Studio: add a fading echo to the recording and play it"
+msgstr "الاستوديو: أضف صدى متلاشياً إلى التسجيل واعزفه"
+
+msgid "Added an echo."
+msgstr "أُضيف صدى."
+
+msgid "Could not add an echo."
+msgstr "تعذّرت إضافة صدى."
+
+msgid "Studio: change the recording's tempo (asks for a new beats-per-minute) and play it"
+msgstr "الاستوديو: غيّر إيقاع التسجيل (يسأل عن عدد ضربات جديد في الدقيقة) واعزفه"
+
+msgid "Tempo changed to {bpm} beats per minute."
+msgstr "تغيّر الإيقاع إلى {bpm} ضربة في الدقيقة."
+
+msgid "Could not change the tempo."
+msgstr "تعذّر تغيير الإيقاع."
+
+msgid "New tempo in beats per minute (20 to 300):"
+msgstr "الإيقاع الجديد بالضربات في الدقيقة (20 إلى 300):"
+
+msgid "Change tempo"
+msgstr "تغيير الإيقاع"
+
+msgid "Please type a whole number for the tempo."
+msgstr "رجاءً اكتب عدداً صحيحاً للإيقاع."
+
+msgid "The note editor isn't available in this copy of the add-on."
+msgstr "محرّر النغمات غير متوفّر في هذه النسخة من الإضافة."
+
+msgid "There are no notes to edit yet. Record something or open a MIDI file."
+msgstr "لا نغمات للتحرير بعد. سجّل شيئاً أو افتح ملفّ MIDI."
+
+msgid "Could not open the note editor."
+msgstr "تعذّر فتح محرّر النغمات."
+
+msgid "your recording"
+msgstr "تسجيلك"
+
+msgid "note"
+msgstr "نغمة"
+
+msgid "Note editor: move to the next note and read it"
+msgstr "محرّر النغمات: انتقل إلى النغمة التالية واقرأها"
+
+msgid "No notes."
+msgstr "لا نغمات."
+
+msgid "Note editor: move to the previous note and read it"
+msgstr "محرّر النغمات: انتقل إلى النغمة السابقة واقرأها"
+
+msgid "Note editor: go to the first note"
+msgstr "محرّر النغمات: اذهب إلى النغمة الأولى"
+
+msgid "Note editor: go to the last note"
+msgstr "محرّر النغمات: اذهب إلى النغمة الأخيرة"
+
+msgid "Note editor: raise the current note by a semitone"
+msgstr "محرّر النغمات: ارفع النغمة الحالية نصف درجة"
+
+msgid "Note editor: lower the current note by a semitone"
+msgstr "محرّر النغمات: اخفض النغمة الحالية نصف درجة"
+
+msgid "Note editor: make the current note a quarter-tone flat (maqam half-flat)"
+msgstr "محرّر النغمات: اجعل النغمة الحالية ربع بيمول (نصف بيمول مقامي)"
+
+msgid "Quarter flat."
+msgstr "ربع بيمول."
+
+msgid "Note editor: make the current note a quarter-tone sharp"
+msgstr "محرّر النغمات: اجعل النغمة الحالية ربع دييز"
+
+msgid "Quarter sharp."
+msgstr "ربع دييز."
+
+msgid "Note editor: clear the current note's microtonal tuning (natural)"
+msgstr "محرّر النغمات: امسح الضبط الميكروتوني للنغمة الحالية (طبيعي)"
+
+msgid "Natural."
+msgstr "طبيعي."
+
+msgid "Note editor: make the current note longer (double its length)"
+msgstr "محرّر النغمات: اجعل النغمة الحالية أطول (ضاعِف طولها)"
+
+msgid "Longer."
+msgstr "أطول."
+
+msgid "Note editor: make the current note shorter (halve its length)"
+msgstr "محرّر النغمات: اجعل النغمة الحالية أقصر (انصُف طولها)"
+
+msgid "Shorter."
+msgstr "أقصر."
+
+msgid "Note editor: louder current note"
+msgstr "محرّر النغمات: ارفع علوّ النغمة الحالية"
+
+msgid "Velocity {v}."
+msgstr "الشدّة {v}."
+
+msgid "Note editor: quieter current note"
+msgstr "محرّر النغمات: اخفض علوّ النغمة الحالية"
+
+msgid "Note editor: nudge the current note slightly earlier"
+msgstr "محرّر النغمات: قدّم النغمة الحالية قليلاً"
+
+msgid "Earlier."
+msgstr "أبكر."
+
+msgid "Note editor: nudge the current note slightly later"
+msgstr "محرّر النغمات: أخّر النغمة الحالية قليلاً"
+
+msgid "Later."
+msgstr "أأخر."
+
+msgid "Note editor: cycle the editing grid (whole, half, quarter, eighth, sixteenth)"
+msgstr "محرّر النغمات: بدّل شبكة التحرير (كاملة، نصف، ربع، ثُمن، نصف ثُمن)"
+
+msgid "Grid: {name}."
+msgstr "الشبكة: {name}."
+
+msgid "Note editor: delete the current note"
+msgstr "محرّر النغمات: احذف النغمة الحالية"
+
+msgid "Deleted."
+msgstr "حُذِفت."
+
+msgid "Note editor: insert a note at the current note's position using the current maqam tonic"
+msgstr "محرّر النغمات: أدرِج نغمةً عند موضع النغمة الحالية باستعمال قرار المقام الحالي"
+
+msgid "Could not insert a note."
+msgstr "تعذّر إدراج نغمة."
+
+msgid "Inserted."
+msgstr "أُدرِجت."
+
+msgid "Note editor: undo the last edit"
+msgstr "محرّر النغمات: تراجع عن آخر تعديل"
+
+msgid "Undone."
+msgstr "تَراجَع."
+
+msgid "Nothing to undo."
+msgstr "لا شيء للتراجع."
+
+msgid "Note editor: redo the last undone edit"
+msgstr "محرّر النغمات: أعِد آخر تعديل متراجَع عنه"
+
+msgid "Redone."
+msgstr "أُعيد."
+
+msgid "Nothing to redo."
+msgstr "لا شيء للإعادة."
+
+msgid "Note editor: say where you are (note number out of how many) and the note"
+msgstr "محرّر النغمات: قل أين أنت (رقم النغمة من كم) والنغمة"
+
+msgid "Note {pos} of {total}: {desc}"
+msgstr "النغمة {pos} من {total}: {desc}"
+
+msgid "Open the note editor in its own window (single-key editing, Escape to close)"
+msgstr "افتح محرّر النغمات في نافذته (تحرير بمفتاح واحد، Escape للإغلاق)"
+
+msgid "The note editor window isn't available in this copy of the add-on."
+msgstr "نافذة محرّر النغمات غير متوفّرة في هذه النسخة من الإضافة."
+
+msgid "Could not open the note editor window."
+msgstr "تعذّر فتح نافذة محرّر النغمات."
+
+msgid "Open the right window for the loaded file: MIDI tools for a MIDI file, the note editor for MusicXML or ABC (single-key controls, Escape to close)"
+msgstr "افتح النافذة المناسبة للملفّ المحمّل: أدوات MIDI لملفّ MIDI، ومحرّر النغمات لـ MusicXML أو ABC (تحكّم بمفتاح واحد، Escape للإغلاق)"
+
+msgid "The tool windows aren't available in this copy of the add-on."
+msgstr "نوافذ الأدوات غير متاحة في هذه النسخة من الإضافة."
+
+msgid "Open a file first with NVDA+Alt+O."
+msgstr "افتح ملفّاً أولاً بـ NVDA+Alt+O."
+
+msgid "Could not open the MIDI tools window."
+msgstr "تعذّر فتح نافذة أدوات MIDI."
+
+msgid "Select the previous saved recording"
+msgstr "اختيار التسجيل المحفوظ السابق"
+
+msgid "Load the selected saved recording"
+msgstr "تحميل التسجيل المحفوظ المحدّد"
+
+msgid "Delete the selected saved recording"
+msgstr "حذف التسجيل المحفوظ المحدّد"
+
+msgid "Reset transpose to zero"
+msgstr "إعادة النقل (transpose) إلى الصفر"
+
+msgid "Transpose zero"
+msgstr "النقل (transpose) صفر"
+
+msgid "Announce the current jins (lower and upper)"
+msgstr "نطق الجنس الحالي (السفلي والعلوي)"
+
+msgid "{name} has fixed jins"
+msgstr "{name} له أجناس ثابتة"
+
+msgid "Announce the current instrument"
+msgstr "نطق الآلة الحالية"
+
+msgid "Announce the current rhythm"
+msgstr "نطق الإيقاع الحالي"
+
+msgid "on"
+msgstr "مفعّل"
+
+msgid "off"
+msgstr "متوقف"
+
+msgid "Rhythm {n}, {state}"
+msgstr "الإيقاع {n}، {state}"
+
+msgid "Jump to the first maqam (Rast)"
+msgstr "الانتقال إلى المقام الأول (راست)"
+
+msgid "Reset everything to defaults"
+msgstr "إعادة كل شيء إلى الإعدادات الافتراضية"
+
+msgid "Reset to Rast, Qanun, defaults"
+msgstr "العودة إلى راست، قانون، الإعدادات الافتراضية"
+
+msgid "Save the current setup (maqam, jins, instrument, tempo) as preset 1"
+msgstr "حفظ الإعداد الحالي (المقام، الجنس، الآلة، الإيقاع) كإعداد محفوظ 1"
+
+msgid "Save the current setup as preset 2"
+msgstr "حفظ الإعداد الحالي كإعداد محفوظ 2"
+
+msgid "Save the current setup as preset 3"
+msgstr "حفظ الإعداد الحالي كإعداد محفوظ 3"
+
+msgid "Recall preset 1"
+msgstr "استدعاء الإعداد المحفوظ 1"
+
+msgid "Recall preset 2"
+msgstr "استدعاء الإعداد المحفوظ 2"
+
+msgid "Recall preset 3"
+msgstr "استدعاء الإعداد المحفوظ 3"
+
+msgid "Saved preset {n}: {maqam}"
+msgstr "حُفِظ الإعداد {n}: {maqam}"
+
+msgid "Could not save the preset"
+msgstr "تعذّر حفظ الإعداد"
+
+msgid "Preset {n} is empty"
+msgstr "الإعداد {n} فارغ"
+
+msgid "Preset {n}: {maqam}"
+msgstr "الإعداد {n}: {maqam}"
+
+msgid "Speak the keyboard help summary"
+msgstr "نطق ملخّص مساعدة اللوحة"
+
+msgid "Maqam keyboard. NVDA shift M toggles play. Letter rows play; shift is flat, alt is half-flat. Number keys pick maqam. NVDA shift arrows change maqam and instrument. NVDA control arrows build jins. Space stops sound, escape exits. Find all commands in NVDA Input Gestures, Maqamusic category."
+msgstr "لوحة المقامات. NVDA مع شِفت وحرف M يشغّل العزف. صفوف الحروف تعزف؛ شِفت للبيمول، وزر alt لنصف البيمول. مفاتيح الأرقام تختار المقام. NVDA مع شِفت والأسهم يغيّر المقام والآلة. NVDA مع control والأسهم يبني الأجناس. المسافة توقف الصوت، والهروب يخرج. تجد كل الأوامر في إيماءات الإدخال في NVDA، فئة لوحة مفاتيح المقامات."
+
+msgid "Test the sound and report which audio engine is active"
+msgstr "اختبار الصوت وبيان محرّك الصوت المُستخدَم"
+
+msgid "real-time mixer"
+msgstr "الخالط الصوتي الفوري"
+
+msgid "simple player"
+msgstr "المشغّل البسيط"
+
+msgid "No audio output is available on this system."
+msgstr "لا يوجد خرج صوتي على هذا النظام."
+
+msgid "Playing a test note using the {engine}."
+msgstr "عزف نغمة اختبار باستخدام {engine}."
+
+msgid "The test note could not be played."
+msgstr "تعذّر عزف نغمة الاختبار."
+
+msgid ", quarter tone"
+msgstr "، ربع نغمة"
+
+msgid "{name}, tonic {tonic}{q}"
+msgstr "{name}، القرار {tonic}{q}"
+
+msgid "This maqam's jins are fixed"
+msgstr "أجناس هذا المقام ثابتة"
+
+msgid "In the Sikah family, change the upper jins to switch maqam"
+msgstr "في عائلة السيكاه، غيّر الجنس العلوي لتبديل المقام"
+
+msgid "{name}: {lower} plus {upper}"
+msgstr "{name}: {lower} مع {upper}"
+
+msgid "tonic {t}"
+msgstr "القرار {t}"
+
+msgid "transpose {n}"
+msgstr "النقل (transpose) {n}"
+
+msgid "rhythm {r}"
+msgstr "الإيقاع {r}"
+
+msgid "Rhythm {n}"
+msgstr "الإيقاع {n}"
+
+msgid "Rhythm {n} on"
+msgstr "الإيقاع {n} مفعّل"
+
+msgid "Rhythm off"
+msgstr "الإيقاع متوقف"
+
+msgid "Drone on"
+msgstr "الطنين مفعّل"
+
+msgid "Drone off"
+msgstr "الطنين متوقف"
+
+msgid "Metronome on"
+msgstr "الميترونوم مفعّل"
+
+msgid "Metronome off"
+msgstr "الميترونوم متوقف"
+
+msgid "Scale"
+msgstr "السلّم"
+
+msgid "Phrase for {name}"
+msgstr "جملة لمقام {name}"
+
+msgid "No saved recordings"
+msgstr "لا توجد تسجيلات محفوظة"
+
+msgid ", {n} notes, {maqam}"
+msgstr "، {n} نغمة، {maqam}"
+
+msgid "Recording {num}{info}"
+msgstr "التسجيل {num}{info}"
+
+msgid "Could not load the recording"
+msgstr "تعذّر تحميل التسجيل"
+
+msgid "Loaded recording {num}, {n} notes. Press play to hear it."
+msgstr "حُمّل التسجيل {num}، {n} نغمة. اضغط تشغيل لسماعه."
+
+msgid "Could not delete the recording"
+msgstr "تعذّر حذف التسجيل"
+
+msgid "Deleted recording {num}"
+msgstr "حُذف التسجيل {num}"
+
+msgid "{n} notes, {tracks} tracks, range {lo} to {hi}, about {secs} seconds."
+msgstr "{n} نغمة، {tracks} مسارات، المدى من {lo} إلى {hi}، نحو {secs} ثانية."
+
+msgid "left {p}%"
+msgstr "يسار {p}%"
+
+msgid "right {p}%"
+msgstr "يمين {p}%"
+
+msgid "percussion"
+msgstr "إيقاع"
+
+msgid "melodic"
+msgstr "لحنية"
+
+msgid "soloed"
+msgstr "مُفردة"
+
+msgid "Layer {i}: {name}, {kind}, {n} notes, volume {v}%, {pan}{state}."
+msgstr "الطبقة {i}: {name}، {kind}، {n} نغمة، المستوى {v}%، {pan}{state}."
+
+msgid "unnamed"
+msgstr "بلا اسم"
+
+msgid "No layer selected."
+msgstr "لم تُحدَّد طبقة."
+
+msgid "Could not apply: {err}"
+msgstr "تعذّر التطبيق: {err}"
+
+msgid "Applied {n} notes to layer {i}."
+msgstr "طُبِّقت {n} نغمة على الطبقة {i}."
+
+msgid "Renamed to {name}."
+msgstr "أُعيدت التسمية إلى {name}."
+
+msgid "Layer deleted."
+msgstr "حُذفت الطبقة."
+
+msgid "New layer"
+msgstr "طبقة جديدة"
+
+msgid "Added a new empty layer."
+msgstr "أُضيفت طبقة فارغة جديدة."
+
+msgid "Could not add a layer."
+msgstr "تعذّرت إضافة طبقة."
+
+msgid "Layer {i} muted."
+msgstr "كُتِمت الطبقة {i}."
+
+msgid "Layer {i} unmuted."
+msgstr "أُلغي كتم الطبقة {i}."
+
+msgid "Layer {i} soloed."
+msgstr "أُفرِدت الطبقة {i}."
+
+msgid "Layer {i} unsoloed."
+msgstr "أُلغي إفراد الطبقة {i}."
+
+msgid "Layer {i} volume set to {v}%."
+msgstr "ضُبط مستوى الطبقة {i} على {v}%."
+
+msgid "Layer {i} placed {pan}."
+msgstr "وُضِعت الطبقة {i} {pan}."
+
+msgid "Nothing to play."
+msgstr "لا شيء لعزفه."
+
+msgid "No note here to play."
+msgstr "لا نغمة هنا لتُعزَف."
+
+msgid "Could not play that note."
+msgstr "تعذّر عزف تلك النغمة."
+
+msgid "Playing 1 note."
+msgstr "عزف نغمةٍ واحدة."
+
+msgid "Playing {n} notes."
+msgstr "عزف {n} نغمة."
+
+msgid "No note on this line."
+msgstr "لا نغمة في هذا السطر."
+
+msgid "This line is a heading, not a note."
+msgstr "هذا السطر ترويسة، لا نغمة."
+
+msgid "This line is not a note."
+msgstr "هذا السطر ليس نغمة."
+
+msgid "half-flat"
+msgstr "نصف خفض"
+
+msgid "half-sharp"
+msgstr "نصف رفع"
+
+msgid "microtonal"
+msgstr "ميكروتوني"
+
+msgid "tied"
+msgstr "موصولة"
+
+msgid "Note {pitch}, starts at {start}, lasts {dur}, velocity {vel}{extra}."
+msgstr "النغمة {pitch}، تبدأ عند {start}، تدوم {dur}، الشدّة {vel}{extra}."
+
+msgid "This layer has no notes to play."
+msgstr "لا نغمات في هذه الطبقة لتُعزَف."
+
+msgid "Playing layer {i}."
+msgstr "عزف الطبقة {i}."
+
+msgid "Playing the whole piece."
+msgstr "عزف القطعة كاملةً."
+
+msgid "Could not open that MIDI file: {err}"
+msgstr "تعذّر فتح ملفّ MIDI: {err}"
+
+msgid "Opened {name}: {n} layers."
+msgstr "فُتِح {name}: {n} طبقة."
+
+msgid "Could not open that Maqamusic file: {err}"
+msgstr "تعذّر فتح ملفّ Maqamusic: {err}"
+
+msgid "Could not save: {err}"
+msgstr "تعذّر الحفظ: {err}"
+
+msgid "Saved {name}."
+msgstr "حُفِظ {name}."
+
+msgid "Could not export: {err}"
+msgstr "تعذّر التصدير: {err}"
+
+msgid "Exported {name}."
+msgstr "صُدِّر {name}."
+
+msgid "Maqamusic — Enhanced (WebAudio) engine"
+msgstr "مقاميوزك — المحرّك المحسّن (WebAudio)"
+
+msgid "&Choose"
+msgstr "ا&ختيار"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Maqamusic — Command Reference"
+msgstr "مقاميوزك — مرجع الأوامر"
+
+msgid "&Copy to clipboard"
+msgstr "&نسخ إلى الحافظة"
+
+msgid "C&lose"
+msgstr "إ&غلاق"
+
+msgid "Reference copied to clipboard"
+msgstr "نُسخ المرجع إلى الحافظة"
+
+msgid "Built-in (recommended)"
+msgstr "المدمج (موصى به)"
+
+msgid "SoundFont — sample playback, 128 instruments"
+msgstr "ساوندفونت — أصوات آلات حقيقية، ١٢٨ آلة"
+
+msgid "Enhanced WebAudio (experimental, use at your own risk)"
+msgstr "WebAudio المحسَّن (تجريبي، واستعماله على مسؤوليتك)"
+
+msgid "Sound &engine:"
+msgstr "محرّك ال&صوت:"
+
+msgid "SoundFont &instrument (General MIDI):"
+msgstr "آلة ال&ساوندفونت (جنرال ميدي):"
+
+msgid "SoundFont library:"
+msgstr "مكتبة الساوندفونت:"
+
+msgid "&Use selected"
+msgstr "ا&ستعمال المحدَّد"
+
+msgid "&Add .sf2 file..."
+msgstr "إ&ضافة ملفّ sf2..."
+
+msgid "&Remove from list"
+msgstr "إ&زالة من القائمة"
+
+msgid "bundled General MIDI SoundFont"
+msgstr "ملف جنرال ميدي المرفق"
+
+msgid "In use: {p}"
+msgstr "المستعمَل: {p}"
+
+msgid "Download more SoundFonts (opens/copies a link for your browser):"
+msgstr "تنزيل مزيد من الساوندفونت (يفتح/ينسخ رابطاً لمتصفّحك):"
+
+msgid "&Copy download link"
+msgstr "&نسخ رابط التنزيل"
+
+msgid "&Open link in browser (experimental)"
+msgstr "&فتح الرابط في المتصفّح (تجريبي)"
+
+msgid "Open the enhanced WebAudio engine now"
+msgstr "فتح محرّك WebAudio المحسَّن الآن"
+
+msgid "Connect or disconnect a MIDI keyboard"
+msgstr "وصل لوحة مفاتيح MIDI أو فصلها"
+
+msgid "Snap MIDI keyboard notes to the current maqam"
+msgstr "ضبط نغمات لوحة مفاتيح MIDI على المقام الحالي"
+
+msgid "Default &maqam:"
+msgstr "ال&مقام الافتراضي:"
+
+msgid "Default &instrument:"
+msgstr "ال&آلة الافتراضية:"
+
+msgid "Default &rhythm:"
+msgstr "ال&إيقاع الافتراضي:"
+
+msgid "Default &tempo (BPM):"
+msgstr "ال&سرعة الافتراضية (نبضة/دقيقة):"
+
+msgid "Master &volume (percent):"
+msgstr "مستوى الصوت ال&رئيسي (نسبة مئوية):"
+
+msgid "Default trans&pose (semitones):"
+msgstr "ال&نقل الافتراضي (transpose، أنصاف درجات):"
+
+msgid "Default &octave shift:"
+msgstr "إزاحة الأ&وكتاف الافتراضية (octave):"
+
+msgid "Pitch &wheel range (semitones each way):"
+msgstr "مدى عجلة ال&ثني (أنصاف النغمات في كل اتجاه):"
+
+msgid "Pitch wheel &step per press (cents, 50 is a quarter tone):"
+msgstr "&خطوة عجلة الثني لكل ضغطة (سنت، 50 تساوي ربع نغمة):"
+
+msgid "&Drone (ison) volume (percent):"
+msgstr "مستوى صوت ال&طنين (الإيزون) (نسبة مئوية):"
+
+msgid "&Rhythm volume (percent):"
+msgstr "مستوى صوت الإي&قاع (نسبة مئوية):"
+
+msgid "&Ornament the rhythm (add soft fill strokes between the main beats)"
+msgstr "&زيّن الإيقاع (أضف ضربات تعبئة خفيفة بين الضربات الأساسية)"
+
+msgid "Concert &pitch, A4 in Hertz (440 is standard):"
+msgstr "&طبقة الصوت المرجعية، لا4 بالهرتز (440 هي المعيار):"
+
+msgid "Reverb amount (per&cent, 0 disables):"
+msgstr "مقدار ال&صدى (نسبة مئوية، 0 يعطّله):"
+
+msgid "Speak note &names as you play (by default)"
+msgstr "نطق أ&سماء النغمات أثناء العزف (افتراضياً)"
+
+msgid "Speak the full note name (off = scale &degree only)"
+msgstr "نطق اسم النغمة كاملاً (إيقاف = ال&درجة فقط)"
+
+msgid "&Interrupt speech on each note (snappier, can be chatty)"
+msgstr "&مقاطعة النطق عند كل نغمة (أسرع، قد يكون كثير الكلام)"
+
+msgid "Interrupt speech when switching &instruments"
+msgstr "مقاطعة النطق عند تبديل ال&آلات"
+
+msgid "Interrupt speech for add-on &messages (recommended)"
+msgstr "مقاطعة النطق ل&رسائل الإضافة (مستحسَن)"
+
+msgid "Speak degree names while &playing the scale"
+msgstr "نطق أسماء الدرجات أثناء &عزف السلّم"
+
+msgid "Start in &short-note (no-sustain) mode"
+msgstr "البدء في وضع النغمات ال&قصيرة"
+
+msgid "Start the &drone automatically when the keyboard turns on"
+msgstr "تشغيل ال&طنين تلقائياً عند تشغيل اللوحة"
+
+msgid "&Wrap around at the ends of the maqam and instrument lists"
+msgstr "ال&التفاف عند نهايات قوائم المقامات والآلات"
+
+msgid "&Announce maqam and instrument when the keyboard turns on"
+msgstr "إ&علان المقام والآلة عند تشغيل اللوحة"
+
+msgid "Enable re&verb (sense of space)"
+msgstr "تفعيل ال&صدى (إحساس بالمكان)"
+
+msgid "Enable &echo (rhythmic stereo repeats)"
+msgstr "تفعيل ال&صدى (تكرارات مجسَّمة إيقاعية)"
+
+msgid "Echo &amount (percent):"
+msgstr "&مقدار الصدى (نسبة مئوية):"
+
+msgid "Echo &time (milliseconds):"
+msgstr "&زمن الصدى (بالملّي ثانية):"
+
+msgid "Play a MIDI &file straight away when it is opened"
+msgstr "اعزف ملفّ MIDI فوراً عند فتحه"
+
+msgid "Play MIDI files through the &SoundFont engine, like a normal media player (keeps your selected engine for the keyboard)"
+msgstr "اعزف ملفّات MIDI عبر محرّك &SoundFont، كمشغّل وسائط عادي (يُبقي محرّكك المختار للوحة المفاتيح)"
+
+msgid "Use &WASAPI for the SoundFont engine (newer NVDA; can lower latency — takes effect when the SoundFont engine next starts)"
+msgstr "استعمل &WASAPI لمحرّك SoundFont (لإصدارات NVDA الأحدث؛ قد يخفّض زمن الاستجابة — يسري عند تشغيل محرّك SoundFont التالي)"
+
+msgid "True &stereo for the built-in engine (widen the sound across both channels instead of the same signal in each)"
+msgstr "&ستيريو حقيقي للمحرّك المدمج (وسّع الصوت عبر القناتين بدل الإشارة نفسها في كلّ منهما)"
+
+msgid "Note &loudness (velocity, 1-127):"
+msgstr "&قوّة النغمة (السرعة، 1-127):"
+
+msgid "Louder on the &upper rows, softer on the lower (velocity follows the row)"
+msgstr "أعلى في الصفوف ال&عليا، وأخفض في السفلى (السرعة تتبع الصفّ)"
+
+msgid "How long a released note &rings (milliseconds):"
+msgstr "مدّة &رنين النغمة بعد الإفلات (بالملّي ثانية):"
+
+msgid "Tonic only"
+msgstr "القرار فقط"
+
+msgid "Fifth only"
+msgstr "الخامسة فقط"
+
+msgid "Tonic and fifth"
+msgstr "القرار والخامسة"
+
+msgid "What the &drone plays:"
+msgstr "ما يعزفه ال&طنين:"
+
+msgid "Metronome/rhythm &click loudness (percent):"
+msgstr "قوّة &نقرة الميترونوم/الإيقاع (بالمئة):"
+
+msgid "Enable the &octave shift shortcut keys"
+msgstr "تمكين مفاتيح اختصار إزاحة ال&أوكتاف"
+
+msgid "Short confirming &beep when the maqam changes"
+msgstr "&صفير تأكيدٍ قصير عند تغيّر المقام"
+
+msgid "Show brief on-screen and braille &confirmations"
+msgstr "إظهار &تأكيداتٍ موجزة على الشاشة وعلى البرايل"
+
+msgid "Shorter, &terser spoken read-outs"
+msgstr "قراءاتٌ منطوقة أ&قصر وأوجز"
+
+msgid "Default audio-to-MIDI &sensitivity (0-100):"
+msgstr "&حساسية تحويل الصوت إلى MIDI الافتراضية (0-100):"
+
+msgid "Keep &quarter tones when transcribing audio to MIDI"
+msgstr "الحفاظ على أ&رباع النغمات عند تفريغ الصوت إلى MIDI"
+
+msgid "Estimate the &tempo of a transcription"
+msgstr "تقدير &سرعة التفريغ"
+
+msgid "Ignore transcribed notes shorter than (&milliseconds):"
+msgstr "تجاهل النغمات المفرَّغة الأقصر من (بالملّي &ثانية):"
+
+msgid "Audio &bitrate for MP3 and other compressed files (kbps):"
+msgstr "&معدّل بِتّ الصوت لـ MP3 والملفّات المضغوطة الأخرى (kbps):"
+
+msgid "Extra &tail added when rendering MIDI to audio (milliseconds):"
+msgstr "&ذيلٌ إضافي يُضاف عند تحويل MIDI إلى صوت (بالملّي ثانية):"
+
+msgid "Choose a SoundFont file"
+msgstr "اختيار ملف ساوندفونت"
+
+msgid "SoundFont files (*.sf2)|*.sf2|All files (*.*)|*.*"
+msgstr "ملفات ساوندفونت (*.sf2)|*.sf2|كل الملفات (*.*)|*.*"
+
+msgid "The bundled SoundFont can't be removed."
+msgstr "لا يمكن إزالة الساوندفونت المرفق."
+
+msgid "SoundFont library"
+msgstr "مكتبة الساوندفونت"
+
+msgid "Link copied to the clipboard:\n{u}\n\nPaste it into your browser to download."
+msgstr "نُسخ الرابط إلى الحافظة:\n{u}\n\nألصقه في متصفّحك لتنزيله."
+
+msgid "SoundFont link copied"
+msgstr "نُسخ رابط الساوندفونت"
+
+msgid "SoundFont link"
+msgstr "رابط الساوندفونت"
+
+msgid "Maqamusic — Note editor"
+msgstr "مقاميوزك — محرّر النغمات"
+
+msgid "Note editor. Up and Down move between notes. Press H for help, Escape to close."
+msgstr "محرّر النغمات. السهمان أعلى وأسفل للتنقّل بين النغمات. اضغط H للمساعدة، Escape للإغلاق."
+
+msgid "{pos} of {total}: {desc}"
+msgstr "{pos} من {total}: {desc}"
+
+msgid "Duplicated."
+msgstr "كُرِّر."
+
+msgid "Could not duplicate."
+msgstr "تعذّر التكرار."
+
+msgid "Playing."
+msgstr "يُعزَف."
+
+msgid "Note editor keys:"
+msgstr "مفاتيح محرّر النغمات:"
+
+msgid "Up and Down: move between notes. Home and End: first and last."
+msgstr "أعلى وأسفل: التنقّل بين النغمات. Home وEnd: الأولى والأخيرة."
+
+msgid "Right and Left: raise or lower a semitone. Bracket keys: quarter tones. N: natural."
+msgstr "يمين ويسار: رفع أو خفض نصف درجة. القوسان: أرباع النغمات. N: طبيعي."
+
+msgid "Plus and minus: louder and quieter. Full stop and comma: longer and shorter."
+msgstr "زائد وناقص: أعلى وأخفت. النقطة والفاصلة: أطول وأقصر."
+
+msgid "Less-than and greater-than: nudge earlier or later. G: change the grid."
+msgstr "أصغر من وأكبر من: تقديم أو تأخير. G: تغيير الشبكة."
+
+msgid "Delete: delete. I: insert. D: duplicate. Z: undo. Y: redo."
+msgstr "Delete: حذف. I: إدراج. D: تكرار. Z: تراجع. Y: إعادة."
+
+msgid "P: play the piece. W: where am I. Escape: close."
+msgstr "P: اعزف المقطوعة. W: أين أنا. Escape: إغلاق."
+
+msgid "Maqamusic — MIDI tools"
+msgstr "مقاميوزك — أدوات MIDI"
+
+msgid "no file"
+msgstr "لا ملفّ"
+
+msgid "MIDI tools for {name}. Space plays or stops. Press H for help, Escape to close."
+msgstr "أدوات MIDI لـ{name}. المسافة تعزف أو توقف. اضغط H للمساعدة، Escape للإغلاق."
+
+msgid "Retuned."
+msgstr "أُعيد ضبطه."
+
+msgid "Quantized."
+msgstr "حوذِيَ."
+
+msgid "Added swing."
+msgstr "أُضيفت أرجحة."
+
+msgid "Humanized."
+msgstr "أُنسِن."
+
+msgid "Toggled the drone."
+msgstr "تبديل الطنين."
+
+msgid "Merged all tracks into one."
+msgstr "دُمِجت كلّ المسارات في واحد."
+
+msgid "Split into one track per channel."
+msgstr "قُسِّم إلى مسار لكلّ قناة."
+
+msgid "Playing track {n} alone (press {n} again for all)."
+msgstr "عزف المسار {n} وحده (اضغط {n} ثانيةً للجميع)."
+
+msgid "Playing all tracks together."
+msgstr "عزف كلّ المسارات معاً."
+
+msgid "MIDI tools keys:"
+msgstr "مفاتيح أدوات MIDI:"
+
+msgid "Space: play or stop. Right and Left: next and previous file."
+msgstr "المسافة: عزف أو إيقاف. يمين ويسار: الملفّ التالي والسابق."
+
+msgid "L: loop. T: transpose. R: retune. Q: quantize. S: swing. U: humanize."
+msgstr "L: تكرار. T: نقل. R: إعادة ضبط. Q: محاذاة. S: أرجحة. U: أنسنة."
+
+msgid "O: drone. V: reverse. E: export. D: describe."
+msgstr "O: طنين. V: عكس. E: تصدير. D: وصف."
+
+msgid "M: merge tracks. C: split by channel."
+msgstr "M: دمج المسارات. C: تقسيم حسب القناة."
+
+msgid "Number keys 1 to 9: play that track alone; press it again, or 0, to play all tracks together. Escape: close."
+msgstr "مفاتيح الأرقام 1 إلى 9: اعزف ذلك المسار وحده؛ اضغطه ثانيةً، أو 0، لعزف كلّ المسارات معاً. Escape: إغلاق."
+
+msgid "Maqamusic — practice and ear training"
+msgstr "Maqamusic — التمرين وتدريب الأذن"
+
+msgid "Practice. Choose a mode with M, answer with the number keys, R repeats, S for your score, Escape to stop."
+msgstr "التمرين. اختر وضعاً بـ M، وأجب بمفاتيح الأرقام، وR يعيد، وS لنتيجتك، وEscape للإيقاف."
+
+msgid "recognise the maqam"
+msgstr "تمييز المقام"
+
+msgid "name the interval"
+msgstr "تسمية البُعد"
+
+msgid "name the scale degree"
+msgstr "تسمية درجة السلّم"
+
+msgid "recognise the jins"
+msgstr "تمييز الجنس"
+
+msgid "hear the quarter tone"
+msgstr "سماع ربع النغمة"
+
+msgid "call and response"
+msgstr "نداء وجواب"
+
+msgid "Mode: {m}."
+msgstr "الوضع: {m}."
+
+msgid "In call-and-response, the number keys 1 to 8 play the scale from the tonic up; play the phrase back, then press Enter."
+msgstr "في النداء والجواب، مفاتيح الأرقام 1 إلى 8 تعزف السُّلّم من القرار صعوداً؛ اعزف العبارة ثم اضغط Enter."
+
+msgid "In the other games, number keys 1 to 4 answer. R hears it again, N is the next question."
+msgstr "في الألعاب الأخرى، مفاتيح الأرقام 1 إلى 4 تُجيب. R يعيد السماع، وN السؤال التالي."
+
+msgid "M switches game. S reads your score. Escape stops practising."
+msgstr "M يبدّل اللعبة. S يقرأ نتيجتك. Escape يوقف التمرين."
+
+msgid "Press Alt to enter the menu bar, then use the arrow keys. Left and Right move between menus, Up and Down through items, Right opens a submenu and Left closes it, Enter chooses, Escape closes."
+msgstr "اضغط Alt للدخول إلى شريط القوائم، ثم استعمل مفاتيح الأسهم. اليسار واليمين ينقلان بين القوائم، والأعلى والأسفل بين العناصر، واليمين يفتح قائمةً فرعية واليسار يغلقها، وEnter يختار، وEscape يغلق."
+
+msgid "Whole note"
+msgstr "نغمة كاملة"
+
+msgid "Half note"
+msgstr "نغمة نصفية"
+
+msgid "Dotted quarter"
+msgstr "رُبعية منقوطة"
+
+msgid "Quarter note"
+msgstr "نغمة رُبعية"
+
+msgid "Dotted eighth"
+msgstr "ثُمنية منقوطة"
+
+msgid "Eighth note"
+msgstr "نغمة ثُمنية"
+
+msgid "Sixteenth note"
+msgstr "نغمة من ستّ عشرة"
+
+msgid "Thirty-second"
+msgstr "نغمة من اثنتين وثلاثين"
+
+msgid "None (equal-tempered)"
+msgstr "بلا (مُساوى الحرارة)"
+
+msgid "Half-flat (quarter tone down)"
+msgstr "نصف خفض (رُبع نغمة نزولاً)"
+
+msgid "Half-sharp (quarter tone up)"
+msgstr "نصف رفع (رُبع نغمة صعوداً)"
+
+msgid "Comma flat (about an eighth down)"
+msgstr "كومّا خفض (نحو ثُمن نزولاً)"
+
+msgid "Comma sharp (about an eighth up)"
+msgstr "كومّا رفع (نحو ثُمن صعوداً)"
+
+msgid "Kick / bass drum"
+msgstr "كيك / طبل باص"
+
+msgid "Snare"
+msgstr "سنير"
+
+msgid "Side stick / rim"
+msgstr "حافّة / ريم"
+
+msgid "Hand clap"
+msgstr "تصفيقة"
+
+msgid "Closed hi-hat"
+msgstr "هاي‑هات مغلق"
+
+msgid "Open hi-hat"
+msgstr "هاي‑هات مفتوح"
+
+msgid "Pedal hi-hat"
+msgstr "هاي‑هات بالدوّاسة"
+
+msgid "Low tom"
+msgstr "توم منخفض"
+
+msgid "Mid tom"
+msgstr "توم متوسّط"
+
+msgid "High tom"
+msgstr "توم عالٍ"
+
+msgid "Floor tom"
+msgstr "توم أرضي"
+
+msgid "Crash cymbal"
+msgstr "صنج كراش"
+
+msgid "Ride cymbal"
+msgstr "صنج رايد"
+
+msgid "Ride bell"
+msgstr "جرس الرايد"
+
+msgid "Splash"
+msgstr "سبلاش"
+
+msgid "China"
+msgstr "تشاينا"
+
+msgid "Cowbell"
+msgstr "جرس البقرة"
+
+msgid "Tambourine (riqq)"
+msgstr "رقّ (دفّ)"
+
+msgid "Shaker"
+msgstr "شيكر"
+
+msgid "Maracas"
+msgstr "ماراكاس"
+
+msgid "Cabasa"
+msgstr "كاباسا"
+
+msgid "Claves"
+msgstr "كلافيس"
+
+msgid "Woodblock"
+msgstr "وودبلوك"
+
+msgid "Bongo"
+msgstr "بونغو"
+
+msgid "Conga"
+msgstr "كونجا"
+
+msgid "Triangle"
+msgstr "مثلّث"
+
+msgid "Add a note"
+msgstr "أضف نغمة"
+
+msgid "Start (ticks):"
+msgstr "البداية (نبضات):"
+
+msgid "Note:"
+msgstr "النغمة:"
+
+msgid "Natural"
+msgstr "طبيعية"
+
+msgid "Sharp (#)"
+msgstr "رفع (#)"
+
+msgid "Flat (b)"
+msgstr "خفض (b)"
+
+msgid "Accidental:"
+msgstr "العارض:"
+
+msgid "Octave:"
+msgstr "الأوكتاف:"
+
+msgid "Microtone:"
+msgstr "رُبع النغمة:"
+
+msgid "Drum:"
+msgstr "الطبل:"
+
+msgid "Duration:"
+msgstr "المدّة:"
+
+msgid "Very soft (30)"
+msgstr "خفيفة جدّاً (30)"
+
+msgid "Soft (55)"
+msgstr "خفيفة (55)"
+
+msgid "Medium (80)"
+msgstr "متوسّطة (80)"
+
+msgid "Loud (100)"
+msgstr "قويّة (100)"
+
+msgid "Very loud (120)"
+msgstr "قويّة جدّاً (120)"
+
+msgid "Velocity:"
+msgstr "الشدّة:"
+
+msgid "Tie into the next note"
+msgstr "صِلها بالنغمة التالية"
+
+msgid "Tied:"
+msgstr "موصولة:"
+
+msgid "Maqamusic — layer editor"
+msgstr "Maqamusic — محرّر الطبقات"
+
+msgid "Layers:"
+msgstr "الطبقات:"
+
+msgid "Layer text (edit the notes here, then Apply):"
+msgstr "نصّ الطبقة (حرّر النغمات هنا، ثم طبّق):"
+
+msgid "Open MIDI file...\tCtrl+O"
+msgstr "افتح ملفّ MIDI...\tCtrl+O"
+
+msgid "Open Maqamusic (.mqm) file..."
+msgstr "افتح ملفّ Maqamusic (.mqm)..."
+
+msgid "Save as Maqamusic (.mqm)...\tCtrl+S"
+msgstr "احفظ كملفّ Maqamusic (.mqm)...\tCtrl+S"
+
+msgid "Export to MIDI..."
+msgstr "صدّر إلى MIDI..."
+
+msgid "Close\tEscape"
+msgstr "إغلاق\tEscape"
+
+msgid "&File"
+msgstr "&ملفّ"
+
+msgid "Apply the edited text to this layer\tCtrl+Enter"
+msgstr "طبّق النصّ المحرَّر على هذه الطبقة\tCtrl+Enter"
+
+msgid "Revert this layer's text"
+msgstr "استرجع نصّ هذه الطبقة"
+
+msgid "Next layer\tCtrl+Down"
+msgstr "الطبقة التالية\tCtrl+Down"
+
+msgid "Previous layer\tCtrl+Up"
+msgstr "الطبقة السابقة\tCtrl+Up"
+
+msgid "Play this layer\tF5"
+msgstr "اعزف هذه الطبقة\tF5"
+
+msgid "Play the whole piece\tF6"
+msgstr "اعزف القطعة كاملةً\tF6"
+
+msgid "Stop playing\tF7"
+msgstr "أوقف العزف\tF7"
+
+msgid "Mute or unmute this layer\tCtrl+M"
+msgstr "اكتم هذه الطبقة أو ألغِ كتمها\tCtrl+M"
+
+msgid "Solo or unsolo this layer\tCtrl+L"
+msgstr "أفرِد هذه الطبقة أو ألغِ إفرادها\tCtrl+L"
+
+msgid "Set this layer's volume..."
+msgstr "اضبط مستوى هذه الطبقة..."
+
+msgid "Set this layer's stereo position..."
+msgstr "اضبط الموضع الاستريو لهذه الطبقة..."
+
+msgid "Rename this layer..."
+msgstr "أعد تسمية هذه الطبقة..."
+
+msgid "Delete this layer"
+msgstr "احذف هذه الطبقة"
+
+msgid "Add a new empty layer"
+msgstr "أضف طبقة فارغة جديدة"
+
+msgid "&Layer"
+msgstr "&طبقة"
+
+msgid "Add a note here (choose from lists)...\tCtrl+I"
+msgstr "أضف نغمةً هنا (اختر من قوائم)...\tCtrl+I"
+
+msgid "Play the note(s) at the cursor or selection\tF8"
+msgstr "اعزف النغمة/النغمات عند المؤشّر أو التحديد\tF8"
+
+msgid "Read the note at the cursor\tCtrl+R"
+msgstr "اقرأ النغمة عند المؤشّر\tCtrl+R"
+
+msgid "&Notes"
+msgstr "&نغمات"
+
+msgid "How the layer editor works"
+msgstr "كيف يعمل محرّر الطبقات"
+
+msgid "The Maqamusic (.mqm) text format"
+msgstr "صيغة Maqamusic (.mqm) النصّية"
+
+msgid "&Help"
+msgstr "&مساعدة"
+
+msgid "(no layers)"
+msgstr "(لا طبقات)"
+
+msgid "Reverted this layer's text."
+msgstr "استُرجع نصّ هذه الطبقة."
+
+msgid "Added: {line}"
+msgstr "أُضيف: {line}"
+
+msgid "Layer volume"
+msgstr "مستوى الطبقة"
+
+msgid "Volume 0 to 100 percent:"
+msgstr "المستوى من 0 إلى 100 بالمئة:"
+
+msgid "Stereo position"
+msgstr "الموضع الاستريو"
+
+msgid "Position -100 (left) to 100 (right), 0 is centre:"
+msgstr "الموضع من -100 (يسار) إلى 100 (يمين)، و0 هو الوسط:"
+
+msgid "New layer name:"
+msgstr "اسم الطبقة الجديد:"
+
+msgid "Rename layer"
+msgstr "أعد تسمية الطبقة"
+
+msgid "Delete this layer? This cannot be undone."
+msgstr "أتحذف هذه الطبقة؟ لا يمكن التراجع عن ذلك."
+
+msgid "Open a MIDI file"
+msgstr "افتح ملفّ MIDI"
+
+msgid "MIDI files"
+msgstr "ملفّات MIDI"
+
+msgid "All files"
+msgstr "كلّ الملفّات"
+
+msgid "Open a Maqamusic file"
+msgstr "افتح ملفّ Maqamusic"
+
+msgid "Maqamusic files"
+msgstr "ملفّات Maqamusic"
+
+msgid "Save as Maqamusic file"
+msgstr "احفظ كملفّ Maqamusic"
+
+msgid "Export to MIDI"
+msgstr "صدّر إلى MIDI"
+
+msgid "This window shows a piece as layers. Pick a layer from the list on the left; its notes appear as text on the right."
+msgstr "تعرض هذه النافذة القطعة كطبقات. اختر طبقةً من القائمة على اليسار؛ تظهر نغماتها كنصّ على اليمين."
+
+msgid "Edit the notes as text, then choose Apply on the Layer menu (or Control Enter) to put your changes back into the layer."
+msgstr "حرّر النغمات كنصّ، ثم اختر «طبّق» من قائمة الطبقة (أو Control Enter) لإعادة تغييراتك إلى الطبقة."
+
+msgid "The Layer menu also lets you mute, solo, delete, rename, or set the volume or stereo position of a layer, and play one layer or the whole piece."
+msgstr "تتيح قائمة الطبقة أيضاً كتم طبقة أو إفرادها أو حذفها أو إعادة تسميتها أو ضبط مستواها أو موضعها الاستريو، وعزف طبقةٍ واحدة أو القطعة كاملةً."
+
+msgid "The File menu opens a MIDI or .mqm file, saves the piece as .mqm, or exports it back to MIDI with no loss."
+msgstr "تفتح قائمة الملفّ ملفّ MIDI أو .mqm، وتحفظ القطعة كـ.mqm، أو تصدّرها إلى MIDI دون فقد."
+
+msgid "Each note is one line: start, duration, pitch, then velocity. Start and duration are in ticks; pitch is a name like C4 or a number."
+msgstr "كلّ نغمة سطرٌ واحد: البداية، المدّة، الطبقة، ثم الشدّة. البداية والمدّة بالنبضات؛ والطبقة اسمٌ مثل C4 أو رقم."
+
+msgid "After the velocity you can add options: cents for a microtone, for example cents=-50 for a half-flat; tied to tie into the next note."
+msgstr "بعد الشدّة يمكنك إضافة خيارات: cents لميكروتون، مثلاً cents=-50 لنصف خفض؛ وtied لربط النغمة بالتالية."
+
+msgid "Lines starting with a hash are comments. A line in square brackets starts a layer and sets its instrument, channel and stereo position."
+msgstr "الأسطر التي تبدأ بمربّع (#) تعليقات. وسطرٌ بين قوسين معقوفين يبدأ طبقةً ويضبط آلتها وقناتها وموضعها الاستريو."
+
+msgid "Please type a number."
+msgstr "رجاءً اكتب رقماً."
+
+msgid "Please confirm"
+msgstr "رجاءً أكّد"
+
+msgid "Cancelling..."
+msgstr "يجري الإلغاء..."
+
+msgid "Working..."
+msgstr "يعمل..."
