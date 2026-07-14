@@ -161,14 +161,22 @@ _JINS_LIB = {
     "Hijaz":     ("Hijaz",     u"حجاز",    [0, 100, 400, 500], 500),
     "Bayati":    ("Bayati",    u"بياتي",   [0, 150, 300, 500], 500),
     "Saba":      ("Saba",      u"صبا",     [0, 150, 300, 400], 400),
+    # Jins Sikah, as the user's theory has it. NOTE: unlike the other entries,
+    # this one is NOT measured from the Sikah note itself but spans up to it —
+    # hence span=350. Do not "correct" it to [0,150,350] without also revisiting
+    # identify_jins()/scale_to_steps(), which measure from the root.
     "Sikah":     ("Sikah",     u"سيكاه",   [0, 200, 400], 350),
     "Jiharkah":  ("Jiharkah",  u"جهاركاه", [0, 200, 400, 500, 700], 700),
     "Athar Kurd":("Athar Kurd",u"أثر كرد", [0, 100, 400, 600, 700], 700),
     "Saba Zamzam":("Saba Zamzam", u"صبا زمزم", [0, 100, 300, 400], 400),
     "Mustaar":   ("Musta'ar",  u"مستعار",  [0, 250, 350], 350),
     "Lami":      ("Lami",      u"لامي",    [0, 100, 300, 500], 500),
-    "Upper Rast":("Upper Rast", u"راست علوي", [0, 150, 350, 500], 500),
-    "Upper Ajam":("Upper Ajam", u"عجم علوي", [0, 200, 300, 500], 500),
+    # The upper ajnas of Rast and Ajam are jins Rast and jins Ajam themselves,
+    # rooted on the fifth. The old values ([0,150,350,500] and [0,200,300,500])
+    # did not reproduce the canonical Rast and Ajam scales (they gave a 6th of
+    # 850 instead of 900, and a 7th of 1000 instead of 1100).
+    "Upper Rast":("Upper Rast", u"راست علوي", [0, 200, 350, 500], 500),
+    "Upper Ajam":("Upper Ajam", u"عجم علوي", [0, 200, 400, 500], 500),
 }
 
 # The eight most common ajnas, in the order of the classic mnemonic
@@ -455,7 +463,7 @@ _MAQAM_MOOD = {
 
 # maqam family by lower jins (each maqam belongs to the family of its lower jins).
 _MAQAM_FAMILY = {
-    "Rast": "Rast", "Suznak": "Rast", "Mahur": "Rast", "Nairuz": "Rast",
+    "Rast": "Rast", "Suznak": "Rast", "Mahur": "Rast", "Nayruz": "Rast",
     "Bayati": "Bayati", "Bayati Shuri": "Bayati", "Husseini": "Bayati",
     "Sikah": "Sikah", "Huzam": "Sikah", "Iraq": "Sikah", "Bastanikar": "Sikah",
     "Hijaz": "Hijaz", "Hijazkar": "Hijaz", "Zanjaran": "Hijaz",

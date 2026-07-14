@@ -72,10 +72,10 @@ IQAAT = [
     {"n": "Samai Darij", "ar": u"\u0633\u0645\u0627\u0639\u064a \u062f\u0627\u0631\u062c", "beats": 3, "res": 8,
      "pat": ["D", "-", "T", "-", "T", "-"]},
     # Samai Saraband: a slow 3/8 cradle. 8th-note (3 pulses each half).
-    {"n": "Samai Saraband", "ar": u"\u0633\u0645\u0627\u0639\u064a \u0633\u0631\u0627\u0628\u0627\u0646\u062f", "beats": 3, "res": 16,
+    {"n": "Samai Saraband", "ar": u"\u0633\u0645\u0627\u0639\u064a \u0633\u0631\u0627\u0628\u0627\u0646\u062f", "beats": 3, "res": 8,
      "pat": ["D", "-", "-", "T", "-", "-"]},
     # Thurayya: a 5/8 cycle (3+2). 8th-note.
-    {"n": "Thurayya", "ar": u"\u062b\u0631\u064a\u0627", "beats": 5, "res": 16,
+    {"n": "Thurayya", "ar": u"\u062b\u0631\u064a\u0627", "beats": 5, "res": 8,
      "pat": ["D", "-", "-", "T", "-", "D", "-", "T", "-", "-"]},
 
     # ---- 6-beat ---------------------------------------------------------
@@ -83,12 +83,12 @@ IQAAT = [
     {"n": "Sudasi", "ar": u"\u0633\u062f\u0627\u0633\u064a", "beats": 6, "res": 8,
      "pat": ["D", "-", "T", "-", "D", "-", "T", "-", "T", "-", "-", "-"]},
     # Yuruk Semai: a flowing 6/8. 8th-note.
-    {"n": "Yuruk Semai", "ar": u"\u064a\u0648\u0631\u0643 \u0633\u0645\u0627\u0639\u064a", "beats": 6, "res": 8,
+    {"n": "Yuruk Semai", "ar": u"\u064a\u0648\u0631\u0643 \u0633\u0645\u0627\u0639\u064a", "beats": 6, "res": 4,
      "pat": ["D", "-", "T", "D", "-", "T"]},
 
     # ---- 7-beat ---------------------------------------------------------
     # Dawr Hindi: 7/8 (3+2+2), mysterious. 8th-note.
-    {"n": "Dawr Hindi", "ar": u"\u062f\u0648\u0631 \u0647\u0646\u062f\u064a", "beats": 7, "res": 8,
+    {"n": "Dawr Hindi", "ar": u"\u062f\u0648\u0631 \u0647\u0646\u062f\u064a", "beats": 7, "res": 4,
      "pat": ["D", "-", "T", "D", "-", "T", "-"]},
     # Nawakht: a 7/4 cycle. 8th-note.
     {"n": "Nawakht", "ar": u"\u0646\u0648\u0627\u062e\u062a", "beats": 7, "res": 8,
@@ -109,7 +109,7 @@ IQAAT = [
      "pat": ["D", "-", "-", "-", "T", "-", "-", "-",
              "D", "-", "-", "-", "T", "-", "T", "-"]},
     # Katakufti: an 8/8 with a busy, interlocking feel. 8th-note.
-    {"n": "Katakufti", "ar": u"\u0643\u062a\u0627\u0643\u0641\u062a\u064a", "beats": 8, "res": 8,
+    {"n": "Katakufti", "ar": u"\u0643\u062a\u0627\u0643\u0641\u062a\u064a", "beats": 8, "res": 4,
      "pat": ["D", "T", "-", "T", "D", "-", "T", "-"]},
     # Bambi: an 8/4 used under taqasim. 8th-note.
     {"n": "Bambi", "ar": u"\u0628\u0645\u0628\u064a", "beats": 8, "res": 8,
@@ -117,19 +117,19 @@ IQAAT = [
 
     # ---- 9-beat ---------------------------------------------------------
     # Aqsaq ("limping") 9/8 (2+2+2+3). 8th-note.
-    {"n": "Aqsaq", "ar": u"\u0623\u0642\u0635\u0627\u0642", "beats": 9, "res": 8,
+    {"n": "Aqsaq", "ar": u"\u0623\u0642\u0635\u0627\u0642", "beats": 9, "res": 4,
      "pat": ["D", "-", "T", "-", "D", "-", "T", "T", "-"]},
     # Karsilama: a 9/8 (2+2+2+3) Turkish/Levantine line-dance rhythm. 8th-note.
-    {"n": "Karsilama", "ar": u"\u0643\u0627\u0631\u0634\u0644\u0627\u0645\u0627", "beats": 9, "res": 8,
+    {"n": "Karsilama", "ar": u"\u0643\u0627\u0631\u0634\u0644\u0627\u0645\u0627", "beats": 9, "res": 4,
      "pat": ["D", "-", "T", "-", "D", "-", "T", "T", "-"]},
 
     # ---- 10-beat --------------------------------------------------------
     # Samai Thaqil: the classic 10/8 (3+2+2+3). AMAR Foundation skeleton:
     # "dum iss iss tak iss dum iss tak iss iss" -> D..T.D.T..
-    {"n": "Samai Thaqil", "ar": u"\u0633\u0645\u0627\u0639\u064a \u062b\u0642\u064a\u0644", "beats": 10, "res": 8,
+    {"n": "Samai Thaqil", "ar": u"\u0633\u0645\u0627\u0639\u064a \u062b\u0642\u064a\u0644", "beats": 10, "res": 4,
      "pat": ["D", "-", "-", "T", "-", "D", "-", "T", "-", "-"]},
     # Jurjina: a 10/8 (3+2+2+3) folk rhythm of Iraq/Iran, faster than Samai.
-    {"n": "Jurjina", "ar": u"\u062c\u0648\u0631\u062c\u064a\u0646\u0627", "beats": 10, "res": 8,
+    {"n": "Jurjina", "ar": u"\u062c\u0648\u0631\u062c\u064a\u0646\u0627", "beats": 10, "res": 4,
      "pat": ["D", "-", "T", "D", "-", "T", "-", "D", "T", "-"]},
     # Mudawwar Shami: a 10/4 Levantine cycle. 8th-note.
     {"n": "Mudawwar Shami", "ar": u"\u0645\u062f\u0648\u0631 \u0634\u0627\u0645\u064a", "beats": 10, "res": 8,
@@ -138,7 +138,7 @@ IQAAT = [
 
     # ---- longer Muwashah cycles ----------------------------------------
     # Awis: an 11/8. 8th-note.
-    {"n": "Awis", "ar": u"\u0639\u0648\u064a\u0635", "beats": 11, "res": 8,
+    {"n": "Awis", "ar": u"\u0639\u0648\u064a\u0635", "beats": 11, "res": 4,
      "pat": ["D", "-", "T", "-", "D", "-", "-", "T", "-", "T", "-"]},
     # Murabba: a 13/4 muwashah cycle (skeleton). 8th-note.
     {"n": "Murabba", "ar": u"\u0645\u0631\u0628\u0639", "beats": 13, "res": 8,

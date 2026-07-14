@@ -8,7 +8,7 @@ Press **NVDA+Shift+M** to start playing, and **F1** for the list of commands.
 
 ## Features
 
-- **A full maqam keyboard.** Play any of 20 maqamat with correct quarter-tone tuning, across three rows of keys, with flat and half-flat accidentals on Shift and Alt.
+- **A full maqam keyboard.** Play any of 21 maqamat with correct quarter-tone tuning, across three rows of keys, with flat and half-flat accidentals on Shift and Alt.
 - **Three sound engines**, switchable on the fly (NVDA+Shift+E):
   - a **built-in** pure-Python synth (no dependencies, instant),
   - a **SoundFont** engine that plays any `.sf2` file you point it at (a General-MIDI font is bundled), and

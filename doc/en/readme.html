@@ -19,7 +19,7 @@ th{background:#f3efe6}
 <h1>Maqamusic</h1>
 
 <p>Maqamusic turns your computer keyboard into an accessible Arabic / oriental
-musical instrument that speaks through NVDA. It plays all twenty maqamat with
+musical instrument that speaks through NVDA. It plays all twenty-one maqamat with
 exact quarter tones, lets you build compound maqamat (مقامات فرعية) live by
 swapping the lower and upper jins, and includes thirty-two instruments, flat and
 half-flat accidentals, transpose, and over thirty classic dum-tak rhythm cycles.</p>
@@ -302,9 +302,9 @@ maqam, otherwise as "lower / upper".</p>
 <h2>Maqamat included</h2>
 <p>Rast, Bayati, Hijaz, Saba, Kurd, Nahawand, Ajam, Sikah, Suznak, Nikriz, Athar
 Kurd, Hijazkar, Bayati Shuri, Farahfaza, Mahur, Awj Ara, Shawq Afza, Lami, Saba
-Zamzam, Bayati Husseini — plus the compound maqamat you build from their ajnas.
-Sikah is the head of its own family: keep its lower trichord and change the upper
-jins to reach Huzam, Iraq or Bastanigar.</p>
+Zamzam, Bayati Husseini, Nayruz — plus the compound maqamat you build from their
+ajnas. Sikah is the head of its own family: keep its lower trichord and change the
+upper jins to reach Huzam, Iraq or Bastanigar.</p>
 
 <h2>Rhythms included</h2>
 <p>Over thirty Arabic rhythmic cycles (iqa‘at), grouped by their time signature:
@@ -632,6 +632,45 @@ mute, solo, pan and fades all take effect in the mix; channel EQ is remembered a
 applied where the engine supports it.</div>
 
 <h2>Changelog</h2>
+
+<h3>Version 3.1</h3>
+<p>A correctness release: the Arabic interface, the hardware MIDI keyboard, and
+several points of maqam and rhythm theory.</p>
+<ul>
+<li><strong>The Arabic interface now actually appears in Arabic.</strong> The
+translation was complete, but the add-on never asked NVDA to load it, so every
+string quietly stayed in English no matter what language NVDA was set to. Each
+module now initialises its own translations properly. The add-on's name and
+description are translated too, so they show in Arabic in NVDA's add-on list.</li>
+<li><strong>The hardware MIDI keyboard works.</strong> Three real faults are
+fixed: incoming MIDI messages were read through the wrong kind of parameter and
+could be silently discarded; the callback was handed to Windows in a way that was
+not reliable; and the add-on always grabbed the <em>first</em> MIDI device on the
+system, which on most machines is a virtual port rather than your keyboard. You
+are now asked which device to use when there is more than one, and a failure to
+open tells you why. Key velocity is honoured, so a touch-sensitive keyboard is
+finally touch-sensitive.</li>
+<li><strong>Maqam Nayruz added, and correctly.</strong> Nayruz is a Rast lower
+jins with a <em>Bayati</em> jins above the fifth (it is not Nahawand above). It is
+now a maqam in its own right, bringing the list to twenty-one.</li>
+<li><strong>Husseini fixed.</strong> Building Bayati above Bayati joined them at
+the fourth, producing a scale with a badly flat 650-cent "fifth" that was not
+Husseini at all. They now join at the fifth, so the maqam you build from the ajnas
+is identical to the standalone Bayati Husseini.</li>
+<li><strong>Mahur, Saba and Saba Zamzam fixed.</strong> Mahur's two ajnas were the
+wrong way round (it is Rast below and Ajam above, not the reverse). Saba's upper
+jins was listed as Hijaz, which gave it a major seventh instead of its flat one.
+Saba Zamzam pointed at a jins that did not exist, so it could never be built at
+all. Every compound maqam now reproduces exactly the maqam it names.</li>
+<li><strong>Ten rhythms were playing at double speed.</strong> Samai Thaqil,
+Jurjina, Aqsaq, Karsilama, Yuruk Semai, Dawr Hindi, Katakufti, Awis, Samai
+Saraband and Thurayya each ran through only half their cycle before repeating —
+Samai Thaqil, a ten-beat cycle, was coming out in five. All thirty-three iqa'at
+now play their full, correct cycle.</li>
+<li><strong>The Percussion Kit can now be saved as your default instrument</strong>
+(the settings quietly refused to store it), and a stale saved setting can no longer
+stop the add-on from starting.</li>
+</ul>
 
 <h3>Version 3.0</h3>
 <p>The 3.0 release. This version adds the full studio (multi-track recording,
@@ -1134,7 +1173,7 @@ the new analysis and transform commands, and the File menu now offers the MIDI,
 MusicXML and ABC exports directly.</li>
 <li><strong>Everything from before, intact.</strong>
   <ul>
-  <li>All twenty maqamat with exact quarter tones, live compound-maqam building
+  <li>All twenty-one maqamat with exact quarter tones, live compound-maqam building
   by swapping the lower and upper jins, thirty-two instruments, three sound
   engines (built-in, SoundFont and WebAudio), flat and half-flat accidentals, the
   spring-loaded pitch wheel, drone, metronome, and the thirty-plus rhythmic
@@ -1262,7 +1301,7 @@ third degree turns it into <strong>Sikah</strong> (Rast above),
 <strong>Bastanigar</strong> (Saba above). Use the upper-jins controls
 (<kbd>Ctrl</kbd> with the arrows) while Sikah is selected. Because of this, Huzam
 and Iraq are no longer separate entries in the maqam list — they live inside
-Sikah now — which keeps the list at twenty maqamat. <strong>Bayati Husseini</strong>
+Sikah now — which keeps the list at twenty-one maqamat. <strong>Bayati Husseini</strong>
 remains in the list.</li>
 </ul>
 
@@ -1635,7 +1674,7 @@ everything, and a spoken help summary.</li>
 <h3>Version 1.0.0</h3>
 <ul>
 <li>First release. A native NVDA add-on that turns the keyboard into a
-quarter-tone maqam instrument speaking through NVDA: 20 maqamat with exact
+quarter-tone maqam instrument speaking through NVDA: 21 maqamat with exact
 quarter tones, the jins system for building compound maqamat live, 20
 instruments, flat and half-flat accidentals, transpose, and dum-tak rhythm
 patterns. Audio synthesized internally with no external dependencies.</li>

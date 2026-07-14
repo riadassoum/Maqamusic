@@ -69,10 +69,12 @@ def gather_files():
         if os.path.exists(os.path.join(ROOT, rel)):
             files.append(rel)
 
-    # translations
+    # translations: the compiled catalogue, its source, and the per-language
+    # manifest that gives NVDA's add-on store a translated summary/description.
     for rel in [
         "locale/ar/LC_MESSAGES/nvda.po",
         "locale/ar/LC_MESSAGES/nvda.mo",
+        "locale/ar/manifest.ini",
     ]:
         if os.path.exists(os.path.join(ROOT, rel)):
             files.append(rel)

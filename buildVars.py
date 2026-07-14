@@ -21,7 +21,7 @@ addon_info = {
         "to Arabic music."
     ),
     # version
-    "addon_version": "3.0",
+    "addon_version": "3.1",
     # Author(s)
     "addon_author": "Riad Assoum",
     # URL for the add-on documentation support

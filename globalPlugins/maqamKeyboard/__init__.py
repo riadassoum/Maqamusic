@@ -26,6 +26,27 @@ import globalPluginHandler
 import ui
 from scriptHandler import script
 
+# ---------------------------------------------------------------------------
+# Translations.
+#
+# NVDA does NOT give an add-on a translated _() for free. Every module in an
+# add-on that uses _() must call addonHandler.initTranslation(), which installs
+# a _() bound to THIS add-on's own catalogue (locale/<lang>/LC_MESSAGES/nvda.mo).
+# Without this call, _() silently falls through to NVDA's core catalogue, which
+# knows nothing about our strings, so every string stays English no matter how
+# complete the translation is. That was exactly the bug: the Arabic .mo was fine,
+# but nothing was ever looked up in it.
+#
+# Guarded so the module still imports outside NVDA (for offline testing), where
+# we fall back to an identity _().
+try:
+    import addonHandler
+    addonHandler.initTranslation()
+except Exception:
+    import builtins
+    if not hasattr(builtins, "_"):
+        builtins._ = lambda s: s
+
 try:
     import inputCore
 except Exception:
@@ -210,8 +231,14 @@ def _bundled_soundfont_path():
 # change in NVDA's Settings dialog.
 CONFIG_SECTION = "maqamKeyboard"
 CONFIG_SPEC = {
-    "defaultMaqam": "integer(default=0,min=0,max=19)",
-    "defaultInstrument": "integer(default=0,min=0,max=31)",
+    # NOTE: keep these maxima comfortably ABOVE the current counts. They were
+    # previously pinned to the exact list lengths (19 / 31), which meant a newly
+    # added maqam or instrument could not be saved as the default at all — the
+    # Percussion Kit (index 32) was silently unsavable for exactly this reason.
+    # The code clamps to the real list length at load, so a generous ceiling is
+    # safe and stops this class of bug recurring.
+    "defaultMaqam": "integer(default=0,min=0,max=99)",
+    "defaultInstrument": "integer(default=0,min=0,max=99)",
     "defaultRhythm": "integer(default=5,min=0,max=99)",
     "speakNotes": "boolean(default=False)",
     "speakNoteNames": "boolean(default=True)",   # speak note name vs. degree only
@@ -601,8 +628,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self._midi_sustained = []   # voices held by the sustain pedal
         self.midi_snap = True       # snap MIDI notes to the current maqam
         # initial state seeded from saved settings (NVDA Settings dialog)
-        self.maqam = _cfg("defaultMaqam", 0)
-        self.instrument = _cfg("defaultInstrument", 0)
+        # Clamp to the real list lengths. The config's ceiling is deliberately
+        # generous (so a newly added maqam/instrument is always savable), which
+        # means a stale or out-of-range stored value must be brought back into
+        # range here rather than being indexed straight into the list.
+        try:
+            self.maqam = max(0, min(len(MAQ.MAQAMS) - 1, int(_cfg("defaultMaqam", 0))))
+        except Exception:
+            self.maqam = 0
+        try:
+            self.instrument = max(0, min(len(SYNTH.INSTRUMENTS) - 1,
+                                         int(_cfg("defaultInstrument", 0))))
+        except Exception:
+            self.instrument = 0
         self.transpose = _cfg("transpose", 0)
         self.cur_lower = None
         self.cur_upper = None
@@ -613,7 +651,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.hold_pedal = False
         self._pedal_held = []
         self.play_mode = False
-        self.iqa_index = _cfg("defaultRhythm", 0)
+        # clamp: the config ceiling is generous, so bring a stale value in range
+        try:
+            self.iqa_index = max(0, min(len(IQ.IQAAT) - 1,
+                                        int(_cfg("defaultRhythm", 0))))
+        except Exception:
+            self.iqa_index = 0
         self.iqa_on = False
         self.iqa_thread = None
         self.iqa_stop = threading.Event()
@@ -2600,11 +2643,54 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if not devices:
             self._msg(_("No MIDI keyboard was found. Connect one and try again."))
             return
-        # connect the first device (a picker can be added later)
-        if self.midi_in.open(0):
-            self._msg(_("MIDI keyboard connected: {name}").format(name=devices[0]))
+        # If there is more than one device, ASK which one. Silently grabbing
+        # device 0 was a real bug: on many machines device 0 is a virtual or
+        # software port rather than the user's keyboard, so the connection
+        # "succeeded" while no key ever produced a sound.
+        if len(devices) == 1 or not (_HAVE_GUI and wx is not None):
+            self._connect_midi_device(0, devices)
+            return
+        items = ["%d. %s" % (i + 1, n) for i, n in enumerate(devices)]
+        try:
+            parent = gui.mainFrame
+        except Exception:
+            parent = None
+
+        def _open():
+            try:
+                dlg = MaqamInstrumentDialog(
+                    parent, _("Choose a MIDI keyboard"), items, 0)
+
+                def _on_done(idx):
+                    try:
+                        self._connect_midi_device(idx, devices)
+                    except Exception:
+                        pass
+                dlg.on_choose = _on_done
+                self._run_tracked_dialog(dlg)
+            except Exception:
+                # if the picker can't open, fall back to the first device rather
+                # than leaving the user with nothing
+                self._connect_midi_device(0, devices)
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    def _connect_midi_device(self, index, devices):
+        """Open one MIDI input device and say what happened — including the real
+        reason when it fails, rather than a bare 'could not open'."""
+        if not (0 <= index < len(devices)):
+            return
+        if self.midi_in.open(index):
+            self._msg(_("MIDI keyboard connected: {name}").format(
+                name=devices[index]))
         else:
-            self._msg(_("Could not open the MIDI keyboard."))
+            why = getattr(self.midi_in, "last_error", "")
+            if why:
+                self._msg(_("Could not open the MIDI keyboard ({why}).").format(why=why))
+            else:
+                self._msg(_("Could not open the MIDI keyboard."))
 
     def _scale_freqs_for_snapping(self):
         """All frequencies of the current maqam across a few octaves, sorted —
@@ -2640,17 +2726,28 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def _midi_note_on(self, note, velocity):
         """A key was pressed on the hardware MIDI keyboard."""
         freq = self._midi_freq(note)
+        # Honour the key's VELOCITY. The old code dropped it, so every note from a
+        # touch-sensitive keyboard came out at the same loudness — which rather
+        # defeats the point of playing on real keys.
+        try:
+            vel = int(velocity)
+        except Exception:
+            vel = 100
+        vel = max(1, min(127, vel))
+        self._cur_velocity = vel
         try:
             if getattr(self, "_sf_active", False) and self.sf_engine is not None:
-                h = self.sf_engine.note_on(freq)
+                h = self.sf_engine.note_on(freq, velocity=vel)
                 self._midi_notes[note] = ("sf", h)
             else:
                 inst = SYNTH.INSTRUMENTS[self.instrument]
                 if inst.get("sustain", False) and not self.no_sustain:
-                    h = self.synth.play(self.instrument, freq, short=False, loop=True)
+                    h = self.synth.play(self.instrument, freq, short=False,
+                                        loop=True, velocity=vel)
                     self._midi_notes[note] = h
                 else:
-                    self.synth.play(self.instrument, freq, short=self.no_sustain)
+                    self.synth.play(self.instrument, freq, short=self.no_sustain,
+                                    velocity=vel)
                     self._midi_notes[note] = None
         except Exception:
             pass
@@ -6095,10 +6192,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 else:
                     hit_builtin(TAK_SOFT_KEY, rv * 0.6)
             step += 1
-            # One beat = one quarter note. A rhythm marked res:16 has four pulses
-            # per beat (sixteenth notes); res:8 (the default) has two (eighths).
+            # One beat = one quarter note. "res" is the number of pattern cells
+            # per WHOLE note, so cells per beat = res/4: res:4 -> 1 (quarter
+            # pulses), res:8 -> 2 (eighths), res:16 -> 4 (sixteenths). The old
+            # code only recognised 8 and 16, so any rhythm written with one token
+            # per beat played at DOUBLE speed — half its proper cycle — which is
+            # what made the 9/8, 10/8 and similar cycles come out wrong.
             res = iq.get("res", 8)
-            per_beat = 4 if res == 16 else 2
+            per_beat = max(1, int(res) // 4)
             interval = (60.0 / max(50, self.bpm)) / per_beat
             slept = 0.0
             while slept < interval and not self.iqa_stop.is_set():

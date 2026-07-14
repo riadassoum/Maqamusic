@@ -46,6 +46,19 @@ MIM_ERROR = 0x3C5
 CALLBACK_FUNCTION = 0x00030000
 
 
+def _mm_error_text(winmm, code):
+    """Turn a winmm error code into readable text, so a failure to open a MIDI
+    keyboard tells the user WHY (device busy, already in use, no driver, ...)
+    instead of just failing silently."""
+    try:
+        buf = ctypes.create_unicode_buffer(256)
+        if winmm.midiInGetErrorTextW(int(code), buf, 256) == 0 and buf.value:
+            return buf.value
+    except Exception:
+        pass
+    return "MIDI error %s" % code
+
+
 if _HAVE_CTYPES:
     # MIDIINCAPS structure (for device names)
     class MIDIINCAPS(ctypes.Structure):
@@ -57,16 +70,29 @@ if _HAVE_CTYPES:
             ("dwSupport", wintypes.DWORD),
         ]
 
-    # the C callback signature: void CALLBACK(HMIDIIN, UINT, DWORD_PTR, DWORD_PTR, DWORD_PTR)
+    # DWORD_PTR is a pointer-SIZED UNSIGNED INTEGER, not a pointer. This matters:
+    # the MIDI message bytes arrive packed into dwParam1 as an integer. If we
+    # declare it as c_void_p, ctypes hands us a pointer object (and None when the
+    # value is 0), so the message is mangled or silently dropped — which is why
+    # hardware keyboards appeared to do nothing. Use an integer type.
+    if ctypes.sizeof(ctypes.c_void_p) == 8:
+        DWORD_PTR = ctypes.c_uint64
+    else:
+        DWORD_PTR = ctypes.c_uint32
+
+    # the C callback signature:
+    #   void CALLBACK MidiInProc(HMIDIIN, UINT wMsg, DWORD_PTR dwInstance,
+    #                            DWORD_PTR dwParam1, DWORD_PTR dwParam2)
     # WINFUNCTYPE only exists on Windows; guard so the module imports anywhere.
     if hasattr(ctypes, "WINFUNCTYPE"):
         _CALLBACK_TYPE = ctypes.WINFUNCTYPE(
             None, ctypes.c_void_p, ctypes.c_uint,
-            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
+            DWORD_PTR, DWORD_PTR, DWORD_PTR)
     else:
         _CALLBACK_TYPE = None
 else:
     _CALLBACK_TYPE = None
+    DWORD_PTR = None
 
 
 class MidiInput(object):
@@ -83,6 +109,7 @@ class MidiInput(object):
         self._cb = None
         self._lock = threading.Lock()
         self._open_index = None
+        self.last_error = ""
         if _HAVE_CTYPES:
             try:
                 self._winmm = ctypes.windll.winmm
@@ -95,8 +122,11 @@ class MidiInput(object):
         w.midiInGetNumDevs.restype = ctypes.c_uint
         w.midiInGetDevCapsW.argtypes = [ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
         w.midiInGetDevCapsW.restype = ctypes.c_uint
+        # midiInOpen(&handle, deviceID, callback, callbackInstance, flags).
+        # The callback must be passed as the real WINFUNCTYPE (declared here), not
+        # cast through c_void_p, and the instance argument is a DWORD_PTR integer.
         w.midiInOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint,
-                                 ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint]
+                                 _CALLBACK_TYPE, DWORD_PTR, ctypes.c_uint]
         w.midiInOpen.restype = ctypes.c_uint
         w.midiInStart.argtypes = [ctypes.c_void_p]
         w.midiInStart.restype = ctypes.c_uint
@@ -106,6 +136,12 @@ class MidiInput(object):
         w.midiInReset.restype = ctypes.c_uint
         w.midiInClose.argtypes = [ctypes.c_void_p]
         w.midiInClose.restype = ctypes.c_uint
+        try:
+            w.midiInGetErrorTextW.argtypes = [ctypes.c_uint, ctypes.c_wchar_p,
+                                              ctypes.c_uint]
+            w.midiInGetErrorTextW.restype = ctypes.c_uint
+        except Exception:
+            pass
 
     def list_devices(self):
         """Return a list of MIDI input device names (index = position)."""
@@ -127,11 +163,14 @@ class MidiInput(object):
 
     def _callback(self, hMidiIn, wMsg, dwInstance, dwParam1, dwParam2):
         # dwParam1 holds the MIDI message bytes (status, data1, data2) in the
-        # low 24 bits.
+        # low 24 bits. dwParam1 is now an INTEGER (DWORD_PTR), so this is a plain
+        # mask — the old code guarded with `if dwParam1 else 0`, which turned a
+        # legitimate message into 0 whenever ctypes handed back a falsy pointer,
+        # silently swallowing notes.
         if wMsg != MIM_DATA:
             return
         try:
-            msg = int(dwParam1) & 0xFFFFFF if dwParam1 else 0
+            msg = int(dwParam1) & 0xFFFFFF
         except Exception:
             return
         status = msg & 0xF0
@@ -175,24 +214,47 @@ class MidiInput(object):
                     pass
 
     def open(self, index):
-        """Open and start a MIDI input device by index. Returns True on success."""
+        """Open and start a MIDI input device by index. Returns True on success.
+        On failure, self.last_error explains why (winmm error text), so the user
+        gets a real reason instead of a bare "could not open"."""
+        self.last_error = ""
         if not self.available or self._winmm is None or _CALLBACK_TYPE is None:
+            self.last_error = "MIDI input is not available on this system"
             return False
         self.close()
         try:
+            # IMPORTANT: keep a reference to the callback object on self. If it is
+            # garbage-collected while the device is open, Windows calls into freed
+            # memory (a crash) — or, more often, the callback simply stops firing
+            # and the keyboard appears dead.
             self._cb = _CALLBACK_TYPE(self._callback)
             h = ctypes.c_void_p()
-            res = self._winmm.midiInOpen(ctypes.byref(h), index,
-                                         ctypes.cast(self._cb, ctypes.c_void_p),
-                                         None, CALLBACK_FUNCTION)
+            # pass the callback OBJECT (its type is declared in argtypes); the old
+            # code cast it through c_void_p, which is not a reliable way to hand a
+            # ctypes callback to Windows.
+            res = self._winmm.midiInOpen(ctypes.byref(h), int(index),
+                                         self._cb, 0, CALLBACK_FUNCTION)
             if res != 0:
+                self.last_error = _mm_error_text(self._winmm, res)
+                self._cb = None
                 return False
             self._handle = h
-            self._winmm.midiInStart(h)
+            res = self._winmm.midiInStart(h)
+            if res != 0:
+                self.last_error = _mm_error_text(self._winmm, res)
+                try:
+                    self._winmm.midiInClose(h)
+                except Exception:
+                    pass
+                self._handle = None
+                self._cb = None
+                return False
             self._open_index = index
             return True
-        except Exception:
+        except Exception as e:
+            self.last_error = str(e)
             self._handle = None
+            self._cb = None
             return False
 
     def close(self):

@@ -1,10 +1,11 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: maqamKeyboard 3.0\n"
+"Project-Id-Version: maqamKeyboard 3.1\n"
 "Language: ar\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
 
 msgid "whole note"
 msgstr "نوتة كاملة"
@@ -558,8 +559,14 @@ msgstr "فُصِلت لوحة مفاتيح MIDI"
 msgid "No MIDI keyboard was found. Connect one and try again."
 msgstr "لم يُعثَر على لوحة مفاتيح MIDI. وصّل واحدة ثم أعد المحاولة."
 
+msgid "Choose a MIDI keyboard"
+msgstr "اختر لوحة مفاتيح MIDI"
+
 msgid "MIDI keyboard connected: {name}"
 msgstr "وُصِلت لوحة مفاتيح MIDI: {name}"
+
+msgid "Could not open the MIDI keyboard ({why})."
+msgstr "تعذّر فتح لوحة مفاتيح MIDI ({why})."
 
 msgid "Could not open the MIDI keyboard."
 msgstr "تعذّر فتح لوحة مفاتيح MIDI."

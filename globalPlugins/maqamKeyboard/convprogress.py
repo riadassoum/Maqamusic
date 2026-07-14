@@ -22,6 +22,14 @@ plugin so the add-on still loads on systems where something is off.
 import time
 import threading
 
+# Translations: bind _() to this add-on's own catalogue (see __init__.py).
+try:
+    import addonHandler
+    addonHandler.initTranslation()
+except Exception:
+    def _(s):
+        return s
+
 try:
     import wx
 except Exception:  # pragma: no cover

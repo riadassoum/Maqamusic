@@ -95,6 +95,12 @@ MAQAMS = [
     # the upper region its own Bayati colour. Tonic D.
     {"n": "Bayati Husseini", "ar": u"بياتي حسيني", "tonic": "D", "q": True,
      "deg": [0, 150, 300, 500, 700, 850, 1000], "lower": "Bayati", "upper": "Bayati", "join": 700},
+    # Nayruz (Nairuz): a Rast pentachord below, joined at the FIFTH to a Bayati
+    # jins above (NOT Nahawand). So it is Rast up to the fifth, then Bayati on the
+    # fifth: the 6th is B-half-flat (850) and the 7th C natural (1000), where plain
+    # Rast has 900 and 1050. Tonic C, like Rast.
+    {"n": "Nayruz", "ar": u"نيروز", "tonic": "C", "q": True,
+     "deg": [0, 200, 350, 500, 700, 850, 1000], "lower": "Rast", "upper": "Bayati", "join": 700},
 ]
 
 # Family (the jins on the first degree groups maqamat into families) and a short
@@ -124,6 +130,7 @@ MAQAM_INFO = {
     "Lami": ("Kurd", "a gentle Kurd-family maqam"),
     "Saba Zamzam": ("Saba", "a brighter cousin of Saba, less severe"),
     "Bayati Husseini": ("Bayati", "Bayati doubled at the fifth; the classic Husseini colour, noble and serene"),
+    "Nayruz": ("Rast", "Rast below, Bayati above the fifth; a gentle, pastoral shading of Rast"),
 }
 
 # Ajnas as cents-from-root. Tetrachords span to the 4th (500) or 5th-extended
@@ -179,18 +186,32 @@ MURAKKAB_NAMES = {
     "Rast|Rast|700": "Rast", "Rast|Hijaz|700": "Suznak",
     "Rast|Ajam|700": "Dalanshin",
     # Nairuz (Nayruz) = Rast lower jins + Bayati upper jins (on the 5th).
-    "Rast|Bayati|700": "Nairuz",
+    "Rast|Bayati|700": "Nayruz",
     "Bayati|Nahawand|500": "Bayati",
     # Bayati Shuri and Qarjighar (Karjighar) are the SAME maqam: a Bayati lower
     # jins with a Hijaz jins above. Both signatures resolve to the one name.
     "Bayati|Hijaz|500": "Bayati Shuri",
-    "Bayati|Bayati|500": "Husseini",
+    # Husseini: a Bayati jins joined to a SECOND Bayati jins on the FIFTH (700),
+    # not on the fourth. Joining at 500 produced [0,150,300,500,650,800,1000] —
+    # a scale with a badly flat 650-cent "fifth" that is not Husseini at all. At
+    # 700 it gives [0,150,300,500,700,850,1000], which is exactly the standalone
+    # Bayati Husseini maqam, as it must be.
+    "Bayati|Bayati|700": "Husseini",
     "Hijaz|Nahawand|500": "Hijaz", "Hijaz|Hijaz|700": "Hijazkar",
     "Kurd|Nahawand|500": "Kurd", "Kurd|Kurd|500": "Lami",
     "Nahawand|Hijaz|700": "Nahawand", "Nahawand|Nahawand|500": "Farahfaza",
-    "Ajam|Ajam|700": "Ajam", "Ajam|Rast|700": "Mahur", "Ajam|Hijaz|700": "Shawq Afza",
+    "Ajam|Ajam|700": "Ajam", "Ajam|Hijaz|700": "Shawq Afza",
+    # Mahur is a RAST lower jins with an AJAM upper on the fifth — it keeps Rast's
+    # half-flat 3rd (350) and takes Ajam's major 7th (1100). The two ajnas were
+    # the wrong way round ("Ajam|Rast"), which built [0,200,400,...,1050]: a scale
+    # with a natural 3rd and a half-flat 7th, i.e. not Mahur at all.
+    "Rast|Ajam|700": "Mahur",
     "Nikriz|NahawandTri|700": "Nikriz",
-    "Saba|Hijaz|700": "Saba", "SabaZam|Hijaz|700": "Saba Zamzam",
+    # Saba's upper jins (on the fifth) is KURD, giving 800 and 1000. It was listed
+    # as Hijaz, which produces a 1100 leading note — Saba has a flat 7th, not a
+    # major one. Saba Zamzam likewise; its lower jins key is "SabaZam.P" (the key
+    # "SabaZam" did not exist at all, so that signature could never resolve).
+    "Saba|Kurd|700": "Saba", "SabaZam.P|Kurd|700": "Saba Zamzam",
     # Sikah family: same Sikah trichord, different upper pentachord on the 3rd.
     "SikahTri|Rast.5|350": "Sikah", "SikahTri|Hijaz.5|350": "Huzam",
     "SikahTri|Bayati.5|350": "Iraq", "SikahTri|Saba.5|350": "Bastanigar",

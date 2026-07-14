@@ -32,9 +32,13 @@ try:
 except Exception:
     gui = None
 
+# Translations. This module must install its OWN _() bound to this add-on's
+# catalogue via addonHandler.initTranslation(); the previous `gettext.gettext`
+# was an unbound/null lookup that always returned English, so none of this
+# window's strings could ever translate. Falls back to identity outside NVDA.
 try:
-    import gettext
-    _ = gettext.gettext
+    import addonHandler
+    addonHandler.initTranslation()
 except Exception:
     def _(s):
         return s
