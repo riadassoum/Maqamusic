@@ -20,6 +20,16 @@ entries wired to existing features — and leaves room for the File/MIDI/Sheet
 menus to fill in as 3.0 approaches.
 """
 
+# Translations: bind _() to this add-on's own catalogue; identity outside NVDA.
+# Translators: in every menu label below, & marks the letter that activates the
+# item. Keep one & per label and avoid repeating a letter within one menu.
+try:
+    import addonHandler
+    addonHandler.initTranslation()
+except Exception:
+    def _(s):
+        return s
+
 
 class MenuItem(object):
     """One entry in a menu. Either a command (has a callback) or a submenu (has
@@ -37,6 +47,17 @@ class MenuItem(object):
     def is_submenu(self):
         return bool(self.children)
 
+    def full_label(self):
+        """The label with its keyboard shortcut beside it.
+
+        The shortcut is in brackets on purpose. wx turns text after a tab into a
+        working accelerator, and it ignores the word NVDA: "NVDA+Alt+S" became a
+        live Alt+S that stopped playback instead of opening the Sound menu. wx
+        cannot read a key name that ends in a bracket, so it stays plain text."""
+        if not self.shortcut_hint:
+            return self.label
+        return u"%s\t(%s)" % (self.label, self.shortcut_hint)
+
 
 def build_menu_model(plugin, v3_enabled=False):
     """Return the list of top-level menus for the given plugin. Each entry that
@@ -52,7 +73,9 @@ def build_menu_model(plugin, v3_enabled=False):
     def soon(_evt=None):
         try:
             import ui
-            ui.message("This feature is coming in a future version.")
+            # Translators: spoken for a menu item whose feature is missing from
+            # this copy of the add-on.
+            ui.message(_("This feature isn't available in this copy of the add-on."))
         except Exception:
             pass
 
@@ -62,15 +85,10 @@ def build_menu_model(plugin, v3_enabled=False):
             fn = getattr(plugin, method_name, None)
             if fn is None:
                 return soon()
-            try:
-                fn(None)
-            except TypeError:
-                try:
-                    fn()
-                except Exception:
-                    pass
-            except Exception:
-                pass
+            # scripts take the gesture that ran them, and there is none here. An
+            # error is left to the menu window, which says that it did not work;
+            # calling fn again after a TypeError ran half the command twice.
+            fn(None)
         return _run
 
     def v3call(method_name):
@@ -88,364 +106,366 @@ def build_menu_model(plugin, v3_enabled=False):
     # =====================================================================
 
     # ---------- PERFORMANCE: everything about playing live ----------
-    performance_menu = MenuItem(label="&Performance", children=[
-        MenuItem(label="Turn the maqam &keyboard on or off", callback=call("script_togglePlayMode"),
+    performance_menu = MenuItem(label=_("&Performance"), children=[
+        MenuItem(label=_("Turn the maqam &keyboard on or off"), callback=call("script_togglePlayMode"),
                  shortcut_hint="NVDA+Shift+M"),
         MenuItem(separator=True),
-        MenuItem(label="&Demonstrate", children=[
-            MenuItem(label="Play the &scale up and down", callback=call("script_playScale")),
-            MenuItem(label="Play a characteristic &phrase (sayr)", callback=call("script_playSayr")),
-            MenuItem(label="Play the &tonic", callback=call("script_playTonic")),
+        MenuItem(label=_("&Demonstrate"), children=[
+            MenuItem(label=_("Play the &scale up and down"), callback=call("script_playScale")),
+            MenuItem(label=_("Play a characteristic &phrase (sayr)"), callback=call("script_playSayr")),
+            MenuItem(label=_("Play the &tonic"), callback=call("script_playTonic")),
         ]),
-        MenuItem(label="&Accompaniment", children=[
-            MenuItem(label="&Drone (ison) on or off", callback=call("script_toggleDrone"),
+        MenuItem(label=_("&Accompaniment"), children=[
+            MenuItem(label=_("&Drone (ison) on or off"), callback=call("script_toggleDrone"),
                      shortcut_hint="NVDA+Ctrl+D"),
-            MenuItem(label="&Metronome on or off", callback=call("script_toggleMetro"),
+            MenuItem(label=_("&Metronome on or off"), callback=call("script_toggleMetro"),
                      shortcut_hint="NVDA+Ctrl+M"),
-            MenuItem(label="&Rhythm (iqa') on or off", callback=call("script_toggleRhythm"),
+            MenuItem(label=_("&Rhythm (iqa') on or off"), callback=call("script_toggleRhythm"),
                      shortcut_hint="NVDA+Shift+R"),
-            MenuItem(label="&Tap tempo (tap in rhythm)", callback=call("script_tapTempo"),
+            MenuItem(label=_("&Tap tempo (tap in rhythm)"), callback=call("script_tapTempo"),
                      shortcut_hint="NVDA+Shift+T"),
             MenuItem(separator=True),
-            MenuItem(label="&Jam along — loop rhythm and drone to improvise over", callback=v3call("script_toggleJamAlong"),
+            MenuItem(label=_("&Jam along — loop rhythm and drone to improvise over"), callback=v3call("script_toggleJamAlong"),
                      shortcut_hint="NVDA+Shift+U"),
         ]),
-        MenuItem(label="&Octave and transpose", children=[
-            MenuItem(label="Octave &up", callback=call("script_octaveUp")),
-            MenuItem(label="Octave &down", callback=call("script_octaveDown")),
+        MenuItem(label=_("&Octave and transpose"), children=[
+            MenuItem(label=_("Octave &up"), callback=call("script_octaveUp")),
+            MenuItem(label=_("Octave &down"), callback=call("script_octaveDown")),
             MenuItem(separator=True),
-            MenuItem(label="Transpose up a &semitone", callback=call("script_transposeUp")),
-            MenuItem(label="Transpose &down a semitone", callback=call("script_transposeDown")),
-            MenuItem(label="&Reset transpose to zero", callback=call("script_resetTranspose")),
+            MenuItem(label=_("Transpose up a &semitone"), callback=call("script_transposeUp")),
+            MenuItem(label=_("Transpose d&own a semitone"), callback=call("script_transposeDown")),
+            MenuItem(label=_("&Reset transpose to zero"), callback=call("script_resetTranspose")),
         ]),
-        MenuItem(label="&Tempo and volume", children=[
-            MenuItem(label="&Faster tempo", callback=call("script_tempoUp")),
-            MenuItem(label="S&lower tempo", callback=call("script_tempoDown")),
+        MenuItem(label=_("&Tempo and volume"), children=[
+            MenuItem(label=_("&Faster tempo"), callback=call("script_tempoUp")),
+            MenuItem(label=_("S&lower tempo"), callback=call("script_tempoDown")),
             MenuItem(separator=True),
-            MenuItem(label="&Volume up", callback=call("script_volumeUp")),
-            MenuItem(label="Volume do&wn", callback=call("script_volumeDown")),
+            MenuItem(label=_("&Volume up"), callback=call("script_volumeUp")),
+            MenuItem(label=_("Volume do&wn"), callback=call("script_volumeDown")),
         ]),
         MenuItem(separator=True),
-        MenuItem(label="Stop all sound (&panic)", callback=call("script_panic"),
+        MenuItem(label=_("Stop all sound (&panic)"), callback=call("script_panic"),
                  shortcut_hint="NVDA+Ctrl+Shift+X"),
-        MenuItem(label="Reset &everything to defaults", callback=call("script_resetAll")),
+        MenuItem(label=_("Reset &everything to defaults"), callback=call("script_resetAll")),
     ])
 
     # ---------- MAQAM & RHYTHM: choose and build the mode ----------
-    maqam_menu = MenuItem(label="&Maqam && rhythm", children=[
-        MenuItem(label="&Choose maqam", children=[
-            MenuItem(label="Choose from the &list...", callback=call("script_chooseMaqam")),
-            MenuItem(label="&Next maqam", callback=call("script_nextMaqam")),
-            MenuItem(label="&Previous maqam", callback=call("script_prevMaqam")),
-            MenuItem(label="First maqam (&Rast)", callback=call("script_firstMaqam")),
-            MenuItem(label="R&andom maqam", callback=call("script_randomMaqam")),
+    maqam_menu = MenuItem(label=_("&Maqam && rhythm"), children=[
+        MenuItem(label=_("&Choose maqam"), children=[
+            MenuItem(label=_("Choose from the &list..."), callback=call("script_chooseMaqam")),
+            MenuItem(label=_("&Next maqam"), callback=call("script_nextMaqam")),
+            MenuItem(label=_("&Previous maqam"), callback=call("script_prevMaqam")),
+            MenuItem(label=_("First maqam (&Rast)"), callback=call("script_firstMaqam")),
+            MenuItem(label=_("R&andom maqam"), callback=call("script_randomMaqam")),
             MenuItem(separator=True),
-            MenuItem(label="Maqam &info", callback=call("script_maqamInfo")),
-            MenuItem(label="Announce the &scale", callback=call("script_announceScale")),
+            MenuItem(label=_("Maqam &info"), callback=call("script_maqamInfo")),
+            MenuItem(label=_("Announce the &scale"), callback=call("script_announceScale")),
         ]),
-        MenuItem(label="Build a compound maqam (&ajnas)", children=[
-            MenuItem(label="Cycle the &lower jins forward", callback=call("script_nextLowerJins")),
-            MenuItem(label="Cycle the lower jins &backward", callback=call("script_prevLowerJins")),
-            MenuItem(label="Cycle the &upper jins forward", callback=call("script_nextUpperJins")),
-            MenuItem(label="Cycle the upper &jins backward", callback=call("script_prevUpperJins")),
+        MenuItem(label=_("Build a compound maqam (&ajnas)"), children=[
+            MenuItem(label=_("Cycle the &lower jins forward"), callback=call("script_nextLowerJins")),
+            MenuItem(label=_("Cycle the lower jins &backward"), callback=call("script_prevLowerJins")),
+            MenuItem(label=_("Cycle the &upper jins forward"), callback=call("script_nextUpperJins")),
+            MenuItem(label=_("Cycle the upper &jins backward"), callback=call("script_prevUpperJins")),
             MenuItem(separator=True),
-            MenuItem(label="Announce the current j&ins", callback=call("script_announceJins")),
-            MenuItem(label="&Reset the jins to the maqam default", callback=call("script_resetJins")),
+            MenuItem(label=_("Announce the current j&ins"), callback=call("script_announceJins")),
+            MenuItem(label=_("&Reset the jins to the maqam default"), callback=call("script_resetJins")),
         ]),
-        MenuItem(label="Choose &rhythm (iqa')", children=[
-            MenuItem(label="Choose from the &list...", callback=call("script_chooseRhythm")),
-            MenuItem(label="&Next rhythm", callback=call("script_nextRhythm")),
-            MenuItem(label="&Announce the current rhythm", callback=call("script_announceRhythm")),
-            MenuItem(label="Read out the rhythm's &beats", callback=call("script_readRhythmBeats")),
+        MenuItem(label=_("Choose &rhythm (iqa')"), children=[
+            MenuItem(label=_("Choose from the &list..."), callback=call("script_chooseRhythm")),
+            MenuItem(label=_("&Next rhythm"), callback=call("script_nextRhythm")),
+            MenuItem(label=_("&Announce the current rhythm"), callback=call("script_announceRhythm")),
+            MenuItem(label=_("Read out the rhythm's &beats"), callback=call("script_readRhythmBeats")),
             MenuItem(separator=True),
-            MenuItem(label="&Ornament the rhythm on or off (soft fill strokes)", callback=call("script_toggleRhythmOrnaments")),
+            MenuItem(label=_("&Ornament the rhythm on or off (soft fill strokes)"), callback=call("script_toggleRhythmOrnaments")),
         ]),
     ])
 
     # ---------- SOUND: instruments, engine and effects ----------
-    sound_menu = MenuItem(label="&Sound", children=[
-        MenuItem(label="&Instrument", children=[
-            MenuItem(label="Choose &instrument...", callback=call("script_chooseInstrument"),
+    sound_menu = MenuItem(label=_("&Sound"), children=[
+        MenuItem(label=_("&Instrument"), children=[
+            MenuItem(label=_("Choose &instrument..."), callback=call("script_chooseInstrument"),
                      shortcut_hint="NVDA+Shift+L"),
-            MenuItem(label="&Next instrument", callback=call("script_nextInstrument")),
-            MenuItem(label="&Previous instrument", callback=call("script_prevInstrument")),
-            MenuItem(label="Next instrument &bank (jump 10 forward)", callback=call("script_nextInstrumentBank")),
-            MenuItem(label="Previous instrument &bank (jump 10 back)", callback=call("script_prevInstrumentBank")),
-            MenuItem(label="&Announce the current instrument", callback=call("script_announceInstrument")),
+            MenuItem(label=_("&Next instrument"), callback=call("script_nextInstrument")),
+            MenuItem(label=_("&Previous instrument"), callback=call("script_prevInstrument")),
+            MenuItem(label=_("Next instrument &bank (jump 10 forward)"), callback=call("script_nextInstrumentBank")),
+            MenuItem(label=_("Previous instrument ban&k (jump 10 back)"), callback=call("script_prevInstrumentBank")),
+            MenuItem(label=_("&Announce the current instrument"), callback=call("script_announceInstrument")),
         ]),
-        MenuItem(label="Sound &engine", children=[
-            MenuItem(label="&Switch sound engine (built-in, SoundFont, WebAudio)", callback=call("script_switchEngine"),
+        MenuItem(label=_("Sound &engine"), children=[
+            MenuItem(label=_("&Switch sound engine (built-in, SoundFont, WebAudio)"), callback=call("script_switchEngine"),
                      shortcut_hint="NVDA+Shift+E"),
-            MenuItem(label="Play MIDI files through the SoundFont engine on or off",
+            MenuItem(label=_("Play &MIDI files through the SoundFont engine on or off"),
                      callback=v3call("script_toggleSoundfontForMidi")),
-            MenuItem(label="&Test the sound (which engine is active)", callback=call("script_testSound")),
+            MenuItem(label=_("&Test the sound (which engine is active)"), callback=call("script_testSound")),
         ]),
-        MenuItem(label="&Effects and feel", children=[
-            MenuItem(label="&Reverb on or off", callback=call("script_toggleReverb"),
+        MenuItem(label=_("Effects and &feel"), children=[
+            MenuItem(label=_("&Reverb on or off"), callback=call("script_toggleReverb"),
                      shortcut_hint="NVDA+Ctrl+Shift+V"),
-            MenuItem(label="&Echo on or off", callback=call("script_toggleEcho"),
+            MenuItem(label=_("&Echo on or off"), callback=call("script_toggleEcho"),
                      shortcut_hint="NVDA+Ctrl+Shift+O"),
-            MenuItem(label="&Hold pedal on or off (notes keep ringing)", callback=call("script_toggleHoldPedal")),
-            MenuItem(label="&Short-note (no sustain) mode on or off", callback=call("script_toggleNoSustain")),
-            MenuItem(label="Speak note &names as you play on or off", callback=call("script_toggleSpeakNotes")),
+            MenuItem(label=_("&Hold pedal on or off (notes keep ringing)"), callback=call("script_toggleHoldPedal")),
+            MenuItem(label=_("&Short-note (no sustain) mode on or off"), callback=call("script_toggleNoSustain")),
+            MenuItem(label=_("Speak note &names as you play on or off"), callback=call("script_toggleSpeakNotes")),
         ]),
     ])
 
     # ---------- STUDIO: record, layer, edit, transform, mix, arrange ----------
-    studio_menu = MenuItem(label="St&udio", children=[
-        MenuItem(label="&Effects and plug-ins", children=[
-            MenuItem(label="Choose an &effects preset...",
+    studio_menu = MenuItem(label=_("St&udio"), children=[
+        MenuItem(label=_("&Open the studio"), callback=call("script_openStudio"),
+                 shortcut_hint="NVDA+Alt+Shift+D"),
+        MenuItem(label=_("&Effects and plug-ins"), children=[
+            MenuItem(label=_("Choose an &effects preset..."),
                      callback=v3call("script_effectsRack"),
                      shortcut_hint="NVDA+Alt+Shift+F"),
-            MenuItem(label="&VST plug-ins and native audio...",
+            MenuItem(label=_("&VST plug-ins and native audio..."),
                      callback=v3call("script_nativePlugins"),
                      shortcut_hint="NVDA+Alt+Shift+V"),
         ]),
         MenuItem(separator=True),
-        MenuItem(label="&Record", children=[
-            MenuItem(label="Start or stop &recording", callback=call("script_toggleRecord"),
-                     shortcut_hint="F2 while playing"),
-            MenuItem(label="&Play back your recording", callback=call("script_playRecording"),
-                     shortcut_hint="F3 while playing"),
-            MenuItem(label="&Clear your recording", callback=call("script_clearRecording")),
+        MenuItem(label=_("&Record"), children=[
+            MenuItem(label=_("Start or stop &recording"), callback=call("script_toggleRecord"),
+                     shortcut_hint=_("F2 while playing")),
+            MenuItem(label=_("&Play back your recording"), callback=call("script_playRecording"),
+                     shortcut_hint=_("F3 while playing")),
+            MenuItem(label=_("&Clear your recording"), callback=call("script_clearRecording")),
             MenuItem(separator=True),
-            MenuItem(label="&Use my recording (not a loaded file)", callback=v3call("script_useRecording"),
+            MenuItem(label=_("&Use my recording (not a loaded file)"), callback=v3call("script_useRecording"),
                      shortcut_hint="NVDA+Alt+U"),
         ]),
-        MenuItem(label="Saved recordings (&library)", children=[
-            MenuItem(label="&Save the recording to a file...", callback=call("script_saveRecording")),
-            MenuItem(label="&Load the selected saved recording", callback=call("script_loadRecording")),
-            MenuItem(label="&Next saved recording", callback=call("script_nextSavedRecording")),
-            MenuItem(label="&Previous saved recording", callback=call("script_prevSavedRecording")),
-            MenuItem(label="&Delete the selected saved recording", callback=call("script_deleteSavedRecording")),
+        MenuItem(label=_("Saved recordings (li&brary)"), children=[
+            MenuItem(label=_("&Save the recording to a file..."), callback=call("script_saveRecording")),
+            MenuItem(label=_("&Load the selected saved recording"), callback=call("script_loadRecording")),
+            MenuItem(label=_("&Next saved recording"), callback=call("script_nextSavedRecording")),
+            MenuItem(label=_("&Previous saved recording"), callback=call("script_prevSavedRecording")),
+            MenuItem(label=_("&Delete the selected saved recording"), callback=call("script_deleteSavedRecording")),
         ]),
-        MenuItem(label="Setup &presets", children=[
-            MenuItem(label="Save current setup as preset &1", callback=call("script_savePreset1")),
-            MenuItem(label="Save current setup as preset &2", callback=call("script_savePreset2")),
-            MenuItem(label="Save current setup as preset &3", callback=call("script_savePreset3")),
+        MenuItem(label=_("Setup &presets"), children=[
+            MenuItem(label=_("Save current setup as preset &1"), callback=call("script_savePreset1")),
+            MenuItem(label=_("Save current setup as preset &2"), callback=call("script_savePreset2")),
+            MenuItem(label=_("Save current setup as preset &3"), callback=call("script_savePreset3")),
             MenuItem(separator=True),
-            MenuItem(label="Recall preset &1", callback=call("script_loadPreset1")),
-            MenuItem(label="Recall preset &2", callback=call("script_loadPreset2")),
-            MenuItem(label="Recall preset &3", callback=call("script_loadPreset3")),
+            MenuItem(label=_("Recall preset &1"), callback=call("script_loadPreset1")),
+            MenuItem(label=_("Recall preset &2"), callback=call("script_loadPreset2")),
+            MenuItem(label=_("Recall preset &3"), callback=call("script_loadPreset3")),
         ]),
         MenuItem(separator=True),
-        MenuItem(label="&Layers (multitrack overdub)", children=[
-            MenuItem(label="Record or finish a &layer", callback=v3call("script_toggleLayer"),
+        MenuItem(label=_("&Layers (multitrack overdub)"), children=[
+            MenuItem(label=_("Record or finish a &layer"), callback=v3call("script_toggleLayer"),
                      shortcut_hint="NVDA+Alt+L"),
-            MenuItem(label="&Play all layers", callback=v3call("script_playLayers"),
+            MenuItem(label=_("&Play all layers"), callback=v3call("script_playLayers"),
                      shortcut_hint="NVDA+Alt+P"),
             MenuItem(separator=True),
-            MenuItem(label="&Undo last layer", callback=v3call("script_undoLayer"),
+            MenuItem(label=_("&Undo last layer"), callback=v3call("script_undoLayer"),
                      shortcut_hint="NVDA+Alt+Z"),
-            MenuItem(label="&Clear all layers", callback=v3call("script_clearLayers"),
+            MenuItem(label=_("&Clear all layers"), callback=v3call("script_clearLayers"),
                      shortcut_hint="NVDA+Alt+C"),
-            MenuItem(label="&Export layers as MIDI...", callback=v3call("script_exportLayers"),
+            MenuItem(label=_("&Export layers as MIDI..."), callback=v3call("script_exportLayers"),
                      shortcut_hint="NVDA+Alt+Shift+L"),
         ]),
-        MenuItem(label="&Mixer (level, pan, mute, solo)", children=[
-            MenuItem(label="Select &next layer", callback=v3call("script_mixSelectNext"),
+        MenuItem(label=_("&Mixer (level, pan, mute, solo)"), children=[
+            MenuItem(label=_("Select &next layer"), callback=v3call("script_mixSelectNext"),
                      shortcut_hint="NVDA+Ctrl+Alt+Down"),
-            MenuItem(label="Select &previous layer", callback=v3call("script_mixSelectPrev"),
+            MenuItem(label=_("Select &previous layer"), callback=v3call("script_mixSelectPrev"),
                      shortcut_hint="NVDA+Ctrl+Alt+Up"),
             MenuItem(separator=True),
-            MenuItem(label="Layer &louder", callback=v3call("script_mixVolumeUp"),
+            MenuItem(label=_("Layer &louder"), callback=v3call("script_mixVolumeUp"),
                      shortcut_hint="NVDA+Ctrl+Alt+PageUp"),
-            MenuItem(label="Layer &quieter", callback=v3call("script_mixVolumeDown"),
+            MenuItem(label=_("Layer &quieter"), callback=v3call("script_mixVolumeDown"),
                      shortcut_hint="NVDA+Ctrl+Alt+PageDown"),
-            MenuItem(label="Pan layer l&eft", callback=v3call("script_mixPanLeft"),
+            MenuItem(label=_("Pan layer l&eft"), callback=v3call("script_mixPanLeft"),
                      shortcut_hint="NVDA+Ctrl+Alt+Left"),
-            MenuItem(label="Pan layer &right", callback=v3call("script_mixPanRight"),
+            MenuItem(label=_("Pan layer &right"), callback=v3call("script_mixPanRight"),
                      shortcut_hint="NVDA+Ctrl+Alt+Right"),
             MenuItem(separator=True),
-            MenuItem(label="&Mute or unmute layer", callback=v3call("script_mixToggleMute"),
+            MenuItem(label=_("&Mute or unmute layer"), callback=v3call("script_mixToggleMute"),
                      shortcut_hint="NVDA+Ctrl+Alt+M"),
-            MenuItem(label="&Solo or unsolo layer", callback=v3call("script_mixToggleSolo"),
+            MenuItem(label=_("&Solo or unsolo layer"), callback=v3call("script_mixToggleSolo"),
                      shortcut_hint="NVDA+Ctrl+Alt+S"),
-            MenuItem(label="Reset layer to 0 dB, &centre", callback=v3call("script_mixReset"),
+            MenuItem(label=_("Reset layer to 0 dB, &centre"), callback=v3call("script_mixReset"),
                      shortcut_hint="NVDA+Ctrl+Alt+Backspace"),
             MenuItem(separator=True),
-            MenuItem(label="&Fade layer in", callback=v3call("script_autoFadeIn"),
+            MenuItem(label=_("&Fade layer in"), callback=v3call("script_autoFadeIn"),
                      shortcut_hint="NVDA+Ctrl+Alt+F"),
-            MenuItem(label="Fade layer &out", callback=v3call("script_autoFadeOut"),
+            MenuItem(label=_("Fade layer &out"), callback=v3call("script_autoFadeOut"),
                      shortcut_hint="NVDA+Ctrl+Alt+G"),
-            MenuItem(label="Clear layer &automation", callback=v3call("script_autoClear"),
+            MenuItem(label=_("Clear layer &automation"), callback=v3call("script_autoClear"),
                      shortcut_hint="NVDA+Ctrl+Alt+Delete"),
             MenuItem(separator=True),
-            MenuItem(label="Play the mi&x", callback=v3call("script_mixPlay"),
+            MenuItem(label=_("Play the mi&x"), callback=v3call("script_mixPlay"),
                      shortcut_hint="NVDA+Ctrl+Alt+P"),
         ]),
-        MenuItem(label="&Arrangement (repeat into a longer piece)", children=[
-            MenuItem(label="&Play the piece repeated", callback=v3call("script_arrangePlay"),
+        MenuItem(label=_("&Arrangement (repeat into a longer piece)"), children=[
+            MenuItem(label=_("&Play the piece repeated"), callback=v3call("script_arrangePlay"),
                      shortcut_hint="NVDA+Ctrl+Alt+A"),
-            MenuItem(label="&More repeats", callback=v3call("script_arrangeMore"),
+            MenuItem(label=_("&More repeats"), callback=v3call("script_arrangeMore"),
                      shortcut_hint="NVDA+Ctrl+Alt+="),
-            MenuItem(label="&Fewer repeats", callback=v3call("script_arrangeFewer"),
+            MenuItem(label=_("&Fewer repeats"), callback=v3call("script_arrangeFewer"),
                      shortcut_hint="NVDA+Ctrl+Alt+-"),
-            MenuItem(label="&Export the repeated piece as MIDI...", callback=v3call("script_arrangeExport"),
+            MenuItem(label=_("&Export the repeated piece as MIDI..."), callback=v3call("script_arrangeExport"),
                      shortcut_hint="NVDA+Ctrl+Alt+E"),
         ]),
         MenuItem(separator=True),
-        MenuItem(label="Note &editor (note by note)", children=[
-            MenuItem(label="Open the note editor &window", callback=v3call("script_openNoteEditorWindow"),
+        MenuItem(label=_("Note e&ditor (note by note)"), children=[
+            MenuItem(label=_("Open the note editor &window"), callback=v3call("script_openNoteEditorWindow"),
                      shortcut_hint="NVDA+Alt+N"),
             MenuItem(separator=True),
-            MenuItem(label="&Next note", callback=v3call("script_editNextNote"),
+            MenuItem(label=_("&Next note"), callback=v3call("script_editNextNote"),
                      shortcut_hint="NVDA+Ctrl+Alt+N"),
-            MenuItem(label="Pre&vious note", callback=v3call("script_editPrevNote"),
+            MenuItem(label=_("Pre&vious note"), callback=v3call("script_editPrevNote"),
                      shortcut_hint="NVDA+Ctrl+Alt+B"),
-            MenuItem(label="&First note", callback=v3call("script_editFirstNote"),
+            MenuItem(label=_("&First note"), callback=v3call("script_editFirstNote"),
                      shortcut_hint="NVDA+Ctrl+Alt+Home"),
-            MenuItem(label="&Last note", callback=v3call("script_editLastNote"),
+            MenuItem(label=_("&Last note"), callback=v3call("script_editLastNote"),
                      shortcut_hint="NVDA+Ctrl+Alt+End"),
-            MenuItem(label="Where am &I?", callback=v3call("script_editWhereAmI"),
+            MenuItem(label=_("Where a&m I?"), callback=v3call("script_editWhereAmI"),
                      shortcut_hint="NVDA+Shift+Q"),
             MenuItem(separator=True),
-            MenuItem(label="Pitch &up a semitone", callback=v3call("script_editPitchUp"),
+            MenuItem(label=_("&Pitch up a semitone"), callback=v3call("script_editPitchUp"),
                      shortcut_hint="NVDA+Ctrl+Alt+I"),
-            MenuItem(label="Pitch &down a semitone", callback=v3call("script_editPitchDown"),
+            MenuItem(label=_("Pitch &down a semitone"), callback=v3call("script_editPitchDown"),
                      shortcut_hint="NVDA+Ctrl+Alt+K"),
-            MenuItem(label="&Quarter-flat", callback=v3call("script_editQuarterFlat"),
+            MenuItem(label=_("&Quarter-flat"), callback=v3call("script_editQuarterFlat"),
                      shortcut_hint="NVDA+Ctrl+Alt+V"),
-            MenuItem(label="Quarter-&sharp", callback=v3call("script_editQuarterSharp"),
+            MenuItem(label=_("Quarter-&sharp"), callback=v3call("script_editQuarterSharp"),
                      shortcut_hint="NVDA+Ctrl+Alt+Y"),
-            MenuItem(label="Natura&l (clear microtone)", callback=v3call("script_editNatural"),
+            MenuItem(label=_("Natural (&clear microtone)"), callback=v3call("script_editNatural"),
                      shortcut_hint="NVDA+Ctrl+Alt+C"),
             MenuItem(separator=True),
-            MenuItem(label="L&onger", callback=v3call("script_editLonger"),
+            MenuItem(label=_("L&onger"), callback=v3call("script_editLonger"),
                      shortcut_hint="NVDA+Ctrl+Alt+L"),
-            MenuItem(label="S&horter", callback=v3call("script_editShorter"),
+            MenuItem(label=_("S&horter"), callback=v3call("script_editShorter"),
                      shortcut_hint="NVDA+Ctrl+Alt+O"),
-            MenuItem(label="Lou&der", callback=v3call("script_editLouder"),
+            MenuItem(label=_("Lou&der"), callback=v3call("script_editLouder"),
                      shortcut_hint="NVDA+Ctrl+Alt+U"),
-            MenuItem(label="Quie&ter", callback=v3call("script_editQuieter"),
+            MenuItem(label=_("Quie&ter"), callback=v3call("script_editQuieter"),
                      shortcut_hint="NVDA+Ctrl+Alt+J"),
-            MenuItem(label="Nudge &earlier", callback=v3call("script_editNudgeEarlier"),
+            MenuItem(label=_("Nudge &earlier"), callback=v3call("script_editNudgeEarlier"),
                      shortcut_hint="NVDA+Ctrl+Alt+R"),
-            MenuItem(label="Nudge l&ater", callback=v3call("script_editNudgeLater"),
+            MenuItem(label=_("Nudge l&ater"), callback=v3call("script_editNudgeLater"),
                      shortcut_hint="NVDA+Ctrl+Alt+T"),
-            MenuItem(label="Cycle the edit &grid", callback=v3call("script_editCycleGrid"),
+            MenuItem(label=_("Cycle the edit &grid"), callback=v3call("script_editCycleGrid"),
                      shortcut_hint="NVDA+Shift+G"),
             MenuItem(separator=True),
-            MenuItem(label="Delete &note", callback=v3call("script_editDeleteNote"),
+            MenuItem(label=_("Delete &note"), callback=v3call("script_editDeleteNote"),
                      shortcut_hint="NVDA+Ctrl+Alt+X"),
-            MenuItem(label="&Insert a note", callback=v3call("script_editInsertNote"),
+            MenuItem(label=_("&Insert a note"), callback=v3call("script_editInsertNote"),
                      shortcut_hint="NVDA+Ctrl+Alt+Insert"),
-            MenuItem(label="&Undo edit", callback=v3call("script_editUndo"),
+            MenuItem(label=_("&Undo edit"), callback=v3call("script_editUndo"),
                      shortcut_hint="NVDA+Ctrl+Alt+Z"),
-            MenuItem(label="&Redo edit", callback=v3call("script_editRedo"),
+            MenuItem(label=_("&Redo edit"), callback=v3call("script_editRedo"),
                      shortcut_hint="NVDA+Shift+Z"),
         ]),
-        MenuItem(label="&Transform the recording", children=[
-            MenuItem(label="&Transpose...", callback=v3call("script_transposeRecording"),
+        MenuItem(label=_("&Transform the recording"), children=[
+            MenuItem(label=_("&Transpose..."), callback=v3call("script_transposeRecording"),
                      shortcut_hint="NVDA+Alt+T"),
-            MenuItem(label="&Retune to this maqam", callback=v3call("script_retuneRecording"),
+            MenuItem(label=_("&Retune to this maqam"), callback=v3call("script_retuneRecording"),
                      shortcut_hint="NVDA+Alt+R"),
-            MenuItem(label="&Quantize (snap to the beat)", callback=v3call("script_quantizeRecording"),
+            MenuItem(label=_("&Quantize (snap to the beat)"), callback=v3call("script_quantizeRecording"),
                      shortcut_hint="NVDA+Ctrl+Alt+Q"),
-            MenuItem(label="Add &swing", callback=v3call("script_swingRecording"),
+            MenuItem(label=_("Add &swing"), callback=v3call("script_swingRecording"),
                      shortcut_hint="NVDA+Ctrl+Alt+W"),
-            MenuItem(label="&Humanize", callback=v3call("script_humanizeRecording"),
+            MenuItem(label=_("&Humanize"), callback=v3call("script_humanizeRecording"),
                      shortcut_hint="NVDA+Ctrl+Alt+H"),
-            MenuItem(label="Add a dr&one (ison) on the tonic", callback=v3call("script_addDroneToRecording"),
+            MenuItem(label=_("Add a dr&one (ison) on the tonic"), callback=v3call("script_addDroneToRecording"),
                      shortcut_hint="NVDA+Ctrl+Alt+D"),
             MenuItem(separator=True),
-            MenuItem(label="&Legato (smooth)", callback=v3call("script_legatoRecording"),
+            MenuItem(label=_("&Legato (smooth)"), callback=v3call("script_legatoRecording"),
                      shortcut_hint="NVDA+Shift+J"),
-            MenuItem(label="Stacc&ato (detached)", callback=v3call("script_staccatoRecording"),
+            MenuItem(label=_("Stacc&ato (detached)"), callback=v3call("script_staccatoRecording"),
                      shortcut_hint="NVDA+Shift+C"),
-            MenuItem(label="Re&verse (retrograde)", callback=v3call("script_reverseRecording"),
+            MenuItem(label=_("Re&verse (retrograde)"), callback=v3call("script_reverseRecording"),
                      shortcut_hint="NVDA+Shift+V"),
-            MenuItem(label="&Crescendo (grow louder)", callback=v3call("script_crescendoRecording")),
-            MenuItem(label="&Diminuendo (grow softer)", callback=v3call("script_diminuendoRecording")),
-            MenuItem(label="&Even out dynamics", callback=v3call("script_compressRecording")),
+            MenuItem(label=_("&Crescendo (grow louder)"), callback=v3call("script_crescendoRecording")),
+            MenuItem(label=_("&Diminuendo (grow softer)"), callback=v3call("script_diminuendoRecording")),
+            MenuItem(label=_("&Even out dynamics"), callback=v3call("script_compressRecording")),
             MenuItem(separator=True),
-            MenuItem(label="&Invert the melody (upside-down)", callback=v3call("script_invertRecording")),
-            MenuItem(label="Add a &harmony (a third above)", callback=v3call("script_harmonizeRecording")),
-            MenuItem(label="Add an ec&ho", callback=v3call("script_echoRecording")),
-            MenuItem(label="Change the te&mpo...", callback=v3call("script_changeTempo")),
+            MenuItem(label=_("&Invert the melody (upside-down)"), callback=v3call("script_invertRecording")),
+            MenuItem(label=_("Add a harmon&y (a third above)"), callback=v3call("script_harmonizeRecording")),
+            MenuItem(label=_("Add a&n echo"), callback=v3call("script_echoRecording")),
+            MenuItem(label=_("Change the te&mpo..."), callback=v3call("script_changeTempo")),
         ]),
-        MenuItem(label="A&nalyse", children=[
-            MenuItem(label="&Analyse the recording's maqam", callback=v3call("script_analyzeMaqam"),
+        MenuItem(label=_("A&nalyse"), children=[
+            MenuItem(label=_("&Analyse the recording's maqam"), callback=v3call("script_analyzeMaqam"),
                      shortcut_hint="NVDA+Alt+D"),
-            MenuItem(label="Describe the &piece (range, length, polyphony)", callback=v3call("script_pieceStatistics"),
+            MenuItem(label=_("Describe the &piece (range, length, polyphony)"), callback=v3call("script_pieceStatistics"),
                      shortcut_hint="NVDA+Alt+Q"),
-            MenuItem(label="Describe MIDI &tracks", callback=v3call("script_describeTracks")),
+            MenuItem(label=_("Describe MIDI &tracks"), callback=v3call("script_describeTracks")),
         ]),
     ])
 
     # ---------- FILES: open, play and convert MIDI / notation ----------
-    files_menu = MenuItem(label="&Files && MIDI", children=[
-        MenuItem(label="&Open and play a file (MIDI, MusicXML, ABC)...", callback=v3call("script_playMidiFile"),
+    files_menu = MenuItem(label=_("&Files && MIDI"), children=[
+        MenuItem(label=_("&Open and play a file (MIDI, MusicXML, ABC)..."), callback=v3call("script_playMidiFile"),
                  shortcut_hint="NVDA+Alt+O"),
-        MenuItem(label="Open the right &window for the file", callback=v3call("script_openMidiToolsWindow"),
+        MenuItem(label=_("Open the right &window for the file"), callback=v3call("script_openMidiToolsWindow"),
                  shortcut_hint="NVDA+Alt+G"),
-        MenuItem(label="Edit as &layers (view/edit a MIDI or .mqm file, layer by layer)...",
+        MenuItem(label=_("Edit as &layers (view/edit a MIDI or .mqm file, layer by layer)..."),
                  callback=v3call("script_openLayerEditor")),
         MenuItem(separator=True),
-        MenuItem(label="&Playback", children=[
-            MenuItem(label="&Play or stop the loaded file", callback=v3call("script_midiPlayPause"),
+        MenuItem(label=_("&Playback"), children=[
+            MenuItem(label=_("&Play or stop the loaded file"), callback=v3call("script_midiPlayPause"),
                      shortcut_hint="NVDA+Alt+Space"),
-            MenuItem(label="&Stop playback", callback=v3call("script_stopStudio"),
+            MenuItem(label=_("&Stop playback"), callback=v3call("script_stopStudio"),
                      shortcut_hint="NVDA+Alt+S"),
-            MenuItem(label="Toggle &looping", callback=v3call("script_toggleLoop"),
+            MenuItem(label=_("Toggle &looping"), callback=v3call("script_toggleLoop"),
                      shortcut_hint="NVDA+Alt+J"),
             MenuItem(separator=True),
-            MenuItem(label="&Next file in the folder", callback=v3call("script_midiNextFile")),
-            MenuItem(label="Pre&vious file in the folder", callback=v3call("script_midiPrevFile")),
+            MenuItem(label=_("&Next file in the folder"), callback=v3call("script_midiNextFile")),
+            MenuItem(label=_("Pre&vious file in the folder"), callback=v3call("script_midiPrevFile")),
             MenuItem(separator=True),
-            MenuItem(label="&Describe the loaded file", callback=v3call("script_describeMidi"),
+            MenuItem(label=_("&Describe the loaded file"), callback=v3call("script_describeMidi"),
                      shortcut_hint="NVDA+Alt+I"),
-            MenuItem(label="Describe the &tracks", callback=v3call("script_describeTracks")),
+            MenuItem(label=_("Describe the &tracks"), callback=v3call("script_describeTracks")),
         ]),
-        MenuItem(label="&Export your recording", children=[
-            MenuItem(label="As a &MIDI file...", callback=v3call("script_exportMidi"),
+        MenuItem(label=_("&Export your recording"), children=[
+            MenuItem(label=_("As a &MIDI file..."), callback=v3call("script_exportMidi"),
                      shortcut_hint="NVDA+Alt+E"),
-            MenuItem(label="As Music&XML (sheet music)...", callback=v3call("script_exportMusicXML"),
+            MenuItem(label=_("As Music&XML (sheet music)..."), callback=v3call("script_exportMusicXML"),
                      shortcut_hint="NVDA+Alt+X"),
-            MenuItem(label="As &ABC notation...", callback=v3call("script_exportABC"),
+            MenuItem(label=_("As &ABC notation..."), callback=v3call("script_exportABC"),
                      shortcut_hint="NVDA+Alt+A"),
         ]),
         MenuItem(separator=True),
-        MenuItem(label="&Convert audio and MIDI", children=[
-            MenuItem(label="&Audio to MIDI (transcribe a recording)...",
+        MenuItem(label=_("&Convert audio and MIDI"), children=[
+            MenuItem(label=_("&Audio to MIDI (transcribe a recording)..."),
                      callback=call("script_audioToMidi")),
-            MenuItem(label="&MIDI to audio (render with the current sound)...",
+            MenuItem(label=_("&MIDI to audio (render with the current sound)..."),
                      callback=call("script_midiToAudio")),
         ]),
         MenuItem(separator=True),
-        MenuItem(label="&Connect a hardware MIDI keyboard", callback=call("script_toggleMidiInput"),
+        MenuItem(label=_("Connect a hardware MIDI &keyboard"), callback=call("script_toggleMidiInput"),
                  shortcut_hint="NVDA+Shift+K"),
     ])
 
     # ---------- LEARN: theory guide and ear-training ----------
-    learn_menu = MenuItem(label="&Learn", children=[
-        MenuItem(label="Maqam &theory guide", children=[
-            MenuItem(label="&Describe the current maqam", callback=call("script_describeMaqam"),
+    learn_menu = MenuItem(label=_("&Learn"), children=[
+        MenuItem(label=_("Maqam &theory guide"), children=[
+            MenuItem(label=_("&Describe the current maqam"), callback=call("script_describeMaqam"),
                      shortcut_hint="NVDA+Alt+K"),
-            MenuItem(label="Its &character and mood", callback=call("script_maqamCharacter"),
+            MenuItem(label=_("Its &character and mood"), callback=call("script_maqamCharacter"),
                      shortcut_hint="NVDA+Alt+H"),
-            MenuItem(label="Name the &intervals of its scale", callback=call("script_describeIntervals"),
+            MenuItem(label=_("Name the &intervals of its scale"), callback=call("script_describeIntervals"),
                      shortcut_hint="NVDA+Alt+V"),
-            MenuItem(label="Maqams in the same &family", callback=call("script_maqamFamily"),
+            MenuItem(label=_("Maqams in the same &family"), callback=call("script_maqamFamily"),
                      shortcut_hint="NVDA+Alt+F"),
-            MenuItem(label="Suggest &modulations from it", callback=call("script_suggestModulations"),
+            MenuItem(label=_("Suggest &modulations from it"), callback=call("script_suggestModulations"),
                      shortcut_hint="NVDA+Alt+W"),
-            MenuItem(label="&Compare it with another maqam...", callback=call("script_compareMaqam")),
-            MenuItem(label="Play a characteristic &phrase (sayr)", callback=call("script_playSayrPhrase"),
+            MenuItem(label=_("C&ompare it with another maqam..."), callback=call("script_compareMaqam")),
+            MenuItem(label=_("Play a characteristic &phrase (sayr)"), callback=call("script_playSayrPhrase"),
                      shortcut_hint="NVDA+Alt+Y"),
         ]),
-        MenuItem(label="&Practice and ear training...", callback=v3call("script_openPractice"),
+        MenuItem(label=_("&Practice and ear training..."), callback=v3call("script_openPractice"),
                  shortcut_hint="NVDA+Alt+B"),
     ])
 
     # ---------- HELP ----------
-    help_menu = MenuItem(label="&Help", children=[
-        MenuItem(label="&Command reference (all shortcuts)", callback=call("script_help"),
+    help_menu = MenuItem(label=_("&Help"), children=[
+        MenuItem(label=_("&Command reference (all shortcuts)"), callback=call("script_help"),
                  shortcut_hint="NVDA+Shift+H"),
-        MenuItem(label="Where am &I? (current settings)", callback=call("script_whereAmI"),
+        MenuItem(label=_("Where am &I? (current settings)"), callback=call("script_whereAmI"),
                  shortcut_hint="NVDA+Shift+W"),
         MenuItem(separator=True),
-        MenuItem(label="Open the &enhanced WebAudio engine", callback=call("script_openWebAudio")),
+        MenuItem(label=_("Open the &enhanced WebAudio engine"), callback=call("script_openWebAudio")),
     ])
 
     # Top-level order tells the story of the app: play it, shape the mode, set the
@@ -476,10 +496,7 @@ def build_wx_menubar(plugin, wx):
                 add_items(sub, it.children)
                 wx_menu.AppendSubMenu(sub, it.label)
             else:
-                label = it.label
-                if it.shortcut_hint:
-                    label = "%s\t%s" % (it.label, it.shortcut_hint)
-                item = wx_menu.Append(wx.ID_ANY, label)
+                item = wx_menu.Append(wx.ID_ANY, it.full_label())
                 if it.callback:
                     id_to_cb[item.GetId()] = it.callback
 

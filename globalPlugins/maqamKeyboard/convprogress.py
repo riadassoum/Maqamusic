@@ -36,6 +36,16 @@ except Exception:  # pragma: no cover
     wx = None
 
 
+def _say(text):
+    """Speak a line. A label that changes on screen is not read by NVDA, so
+    anything the user must know is also said."""
+    try:
+        import ui
+        ui.message(text)
+    except Exception:
+        pass
+
+
 def _lower_thread_priority():
     """Lower the current thread's scheduling priority on Windows so foreground
     apps stay responsive while a conversion runs in the background. No-op on other
@@ -73,6 +83,7 @@ class ConversionProgress(object):
     """
 
     STALL_SECONDS = 6.0   # no progress beyond ~0 for this long -> troubleshoot
+    CANCEL_SECONDS = 3.0  # how long a cancelled worker may keep the dialog open
 
     def __init__(self, parent, title, initial_status=""):
         self._parent = parent
@@ -86,6 +97,9 @@ class ConversionProgress(object):
         self._start_time = 0.0
         self._stalled_notified = False
         self._done_called = False
+        self._last_shown = None     # the last (percent, status) sent to the dialog
+        self._outcome = None        # (result, error, cancelled) once finished
+        self._cancel_time = None
 
     # --- called from the worker thread ---
     def _report(self, fraction, status=None):
@@ -96,7 +110,11 @@ class ConversionProgress(object):
         except Exception:
             f = 0.0
         self._last_fraction = f
-        if wx is not None:
+        # workers report many times a second; queueing each one swamped NVDA's
+        # main thread, so only what changes the dialog is passed on
+        shown = (int(f * 100), status)
+        if wx is not None and shown != self._last_shown:
+            self._last_shown = shown
             wx.CallAfter(self._update_ui, f, status)
 
     def _should_cancel(self):
@@ -116,7 +134,11 @@ class ConversionProgress(object):
                 pass
 
     def _on_cancel(self, evt):
+        if self._cancel_flag.is_set():
+            return
         self._cancel_flag.set()
+        self._cancel_time = time.time()
+        _say(_("Cancelling..."))
         if self._text is not None:
             try:
                 self._text.SetLabel(_("Cancelling..."))
@@ -126,6 +148,13 @@ class ConversionProgress(object):
     def _check_stall(self, troubleshoot):
         """Timer callback: if we've made no real progress for a while, show a
         troubleshooting hint."""
+        # A worker stuck in one long step (reading a file, FFmpeg) may not notice
+        # the cancel for minutes. The dialog is modal, so do not hold the user in
+        # it: the worker is told to stop and its result is thrown away.
+        if self._cancel_time is not None and \
+                time.time() - self._cancel_time >= self.CANCEL_SECONDS:
+            self._finish(None, None, True)
+            return
         if self._stalled_notified or self._cancel_flag.is_set():
             return
         if (time.time() - self._start_time) >= self.STALL_SECONDS and self._last_fraction < 0.02:
@@ -136,6 +165,8 @@ class ConversionProgress(object):
                     msg = troubleshoot()
                 except Exception:
                     msg = None
+            if msg:
+                _say(msg)
             if msg and self._text is not None:
                 try:
                     self._text.SetLabel(msg)
@@ -162,6 +193,7 @@ class ConversionProgress(object):
         sizer.Add(self._gauge, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 12)
         btns = wx.BoxSizer(wx.HORIZONTAL)
         self._cancel_btn = wx.Button(panel, wx.ID_CANCEL, _("Cancel"))
+        self._cancel_btn.SetDefault()
         self._cancel_btn.Bind(wx.EVT_BUTTON, self._on_cancel)
         btns.AddStretchSpacer()
         btns.Add(self._cancel_btn, 0, wx.ALL, 8)
@@ -192,7 +224,7 @@ class ConversionProgress(object):
             except Exception as e:
                 error = e
             cancelled = self._cancel_flag.is_set()
-            wx.CallAfter(self._finish, result, error, cancelled, on_done)
+            wx.CallAfter(self._finish, result, error, cancelled)
 
         t = threading.Thread(target=thread_body, daemon=True)
         t.start()
@@ -202,41 +234,25 @@ class ConversionProgress(object):
         try:
             self._dlg.ShowModal()
         except Exception:
-            try:
-                self._dlg.Show()
-            except Exception:
-                pass
-
-    def _finish(self, result, error, cancelled, on_done):
-        if self._done_called:
-            return
-        self._done_called = True
-        try:
-            self._timer.Stop()
-        except Exception:
-            pass
-        try:
-            if self._dlg is not None:
-                self._dlg.EndModal(wx.ID_OK)
-        except Exception:
-            try:
-                self._dlg.Destroy()
-            except Exception:
-                pass
+            # the caller will start again without a dialog; stop this worker
+            self._cancel_flag.set()
+            self._done_called = True
+            raise
+        self._timer.Stop()
+        dlg, self._dlg, self._gauge, self._text = self._dlg, None, None, None
+        dlg.Destroy()
+        # only now, with the dialog really gone: on_done may speak or open a
+        # window of its own, which must not end up inside this one's modal loop
+        result, error, cancelled = self._outcome or (None, None, True)
         try:
             on_done(result, error, cancelled)
         except Exception:
             pass
 
-
-def _(s):
-    """Fallback gettext if the host hasn't installed one (keeps this importable
-    standalone). NVDA installs a real _ into builtins at runtime."""
-    try:
-        import builtins
-        f = getattr(builtins, "_", None)
-        if f is not None and f is not _:
-            return f(s)
-    except Exception:
-        pass
-    return s
+    def _finish(self, result, error, cancelled):
+        """The work is over, or given up on. Closes the dialog; run() goes on."""
+        if self._done_called or self._dlg is None:
+            return
+        self._done_called = True
+        self._outcome = (result, error, cancelled)
+        self._dlg.EndModal(wx.ID_OK)

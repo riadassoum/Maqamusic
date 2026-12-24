@@ -33,7 +33,7 @@ import random
 # key = cents (rounded to nearest 50), value = (English, Arabic)
 # ---------------------------------------------------------------------------
 INTERVAL_NAMES = {
-    0:    ("unison", u"موحّد"),
+    0:    ("unison", u"أولى تامّة (النغمة نفسها)"),
     50:   ("quarter tone", u"ربع نغمة"),
     100:  ("semitone (minor second)", u"نصف نغمة (ثانية صغرى)"),
     150:  ("three-quarter tone (neutral second)", u"ثلاثة أرباع نغمة (ثانية محايدة)"),
@@ -44,9 +44,9 @@ INTERVAL_NAMES = {
     400:  ("major third", u"ثالثة كبرى"),
     450:  ("major third wide", u"ثالثة كبرى واسعة"),
     500:  ("perfect fourth", u"رابعة تامّة"),
-    550:  ("half-flat fifth side", u"بين الرابعة والخامسة"),
-    600:  ("tritone", u"ثالوث (رابعة زائدة)"),
-    650:  ("half-sharp fifth", u"خامسة ناقصة"),
+    550:  ("half-sharp fourth", u"رابعة زائدة ربع نغمة"),
+    600:  ("tritone", u"رابعة زائدة (ثلاث نغمات كاملة)"),
+    650:  ("half-flat fifth", u"خامسة ناقصة ربع نغمة"),
     700:  ("perfect fifth", u"خامسة تامّة"),
     750:  ("neutral sixth's low side", u"بين الخامسة والسادسة"),
     800:  ("minor sixth", u"سادسة صغرى"),
@@ -127,6 +127,33 @@ class Trainer(object):
             degs = degs + [1200]
         return degs
 
+    def _maqam_name(self, maqam):
+        return maqam.get("ar" if self.arabic else "n") or maqam.get("n")
+
+    @staticmethod
+    def _sound_alike(a, b):
+        """True if two lists of cents cannot be told apart by ear when one is
+        played: the same notes, or one simply stopping sooner."""
+        n = min(len(a), len(b))
+        return n == 0 or all(abs(x - y) < 1.0 for x, y in zip(a[:n], b[:n]))
+
+    def _distractors(self, pool, target, cents_of, count=3):
+        """Wrong answers that really are wrong. Several maqams are one scale on
+        different tonics (Rast and Yakah, Hijazkar and Shadd Araban), and the
+        questions all start from one tonic, so offering both had no right answer."""
+        others = [x for x in pool if x is not target]
+        random.shuffle(others)
+        heard = [cents_of(target)]
+        out = []
+        for x in others:
+            if len(out) == count:
+                break
+            c = cents_of(x)
+            if not any(self._sound_alike(c, h) for h in heard):
+                heard.append(c)
+                out.append(x)
+        return out
+
     # -- session control ---------------------------------------------------
     def start(self, mode, context_maqam=None, context_tonic_midi=60):
         if mode not in self.MODES:
@@ -186,31 +213,24 @@ class Trainer(object):
         """A short, characteristic ascending+descending phrase of a maqam, as a
         list of frequencies."""
         cents = self._degrees_cents(maqam)
-        n = len(cents)
-        # a little arch: up to the 5th-ish, back down to the tonic
-        top = min(n - 1, 4)
+        # the whole octave, up and back. Stopping at the fifth played Rast, Suznak,
+        # Mahur and Nayruz identically: they differ only above it.
+        top = len(cents) - 1
         idxs = list(range(0, top + 1)) + list(range(top - 1, -1, -1))
         return [self._freq(tonic_midi, cents[i]) for i in idxs]
 
     # -- mode: maqam recognition ------------------------------------------
     def _q_maqam(self):
-        # choose a target maqam and 3 distractors; harder levels pick maqams that
-        # share a family or many notes, so they sound closer.
         pool = list(self._maqams)
         target = random.choice(pool)
-        others = [m for m in pool if m is not target]
-        random.shuffle(others)
-        n_choices = 4
-        distractors = others[:n_choices - 1]
-        choices = distractors + [target]
+        choices = self._distractors(pool, target, self._degrees_cents) + [target]
         random.shuffle(choices)
         tonic_midi = self.context_tonic_midi
         freqs = self._phrase_for_maqam(target, tonic_midi)
-        self._q = {"answer": target.get("n"),
-                   "choices": [m.get("n") for m in choices]}
-        labels = []
-        for i, m in enumerate(choices):
-            labels.append("%d. %s" % (i + 1, m.get("n")))
+        self._q = {"answer": self._maqam_name(target),
+                   "choices": [self._maqam_name(m) for m in choices]}
+        labels = ["%d. %s" % (i + 1, name)
+                  for i, name in enumerate(self._q["choices"])]
         prompt = self._t(
             "Which maqam is this? Press 1 to {k} to answer, R to hear it again.",
             u"أيّ مقام هذا؟ اضغط 1 إلى {k} للإجابة، وR لسماعه ثانيةً.").format(
@@ -276,7 +296,7 @@ class Trainer(object):
         tonic_midi = self.context_tonic_midi
         freqs = [self._freq(tonic_midi, cents[0]),
                  self._freq(tonic_midi, cents[target])]
-        # choices: degree numbers
+        # choices: positions in the scale, counted from 0 (the tonic)
         choices = set([target])
         while len(choices) < min(4, n - 1):
             choices.add(random.randint(1, n - 1))
@@ -284,7 +304,7 @@ class Trainer(object):
         random.shuffle(choices)
         self._q = {"answer": target, "choices": choices}
         ordinals = self._ordinals()
-        labels = ["%d. %s" % (i + 1, ordinals(c)) for i, c in enumerate(choices)]
+        labels = ["%d. %s" % (i + 1, ordinals(c + 1)) for i, c in enumerate(choices)]
         prompt = self._t(
             "After the tonic, which scale degree was that? Press 1 to {k}, R to repeat.",
             u"بعد القرار، أيّ درجة من السلّم كانت؟ اضغط 1 إلى {k}، وR للإعادة.").format(
@@ -313,9 +333,7 @@ class Trainer(object):
         tonic_midi = self.context_tonic_midi
         freqs = [self._freq(tonic_midi, c) for c in steps]
         freqs = freqs + freqs[::-1][1:]  # up and down
-        others = [n for n in names if n != target]
-        random.shuffle(others)
-        choices = others[:3] + [target]
+        choices = self._distractors(names, target, lambda n: lib[n][2]) + [target]
         random.shuffle(choices)
         self._q = {"answer": target, "choices": choices}
         labels = []
@@ -381,10 +399,10 @@ class Trainer(object):
         self._q = {"answer_degrees": degs, "played": [],
                    "maqam": maqam.get("n")}
         prompt = self._t(
-            "Listen, then play it back on the keyboard. Press R to hear it "
-            "again, Enter when you are done, S to stop practising.",
-            u"استمع ثم اعزفه على لوحة المفاتيح. اضغط R لسماعه ثانيةً، وEnter "
-            u"عند الانتهاء، وS لإيقاف التمرين.")
+            "Listen, then play it back with the number keys: 1 is the tonic, 8 "
+            "the octave. Press R to hear it again, Enter when you are done.",
+            u"استمع ثم اعزفه بمفاتيح الأرقام: 1 للقرار و8 للجواب. اضغط R لسماعه "
+            u"ثانيةً، وEnter عند الانتهاء.")
         return {"say": prompt, "play": freqs, "note_seconds": 0.36, "gap": 0.02,
                 "choices": None}
 
@@ -400,14 +418,18 @@ class Trainer(object):
 
     def answer(self, choice_index):
         """Record an answer for a multiple-choice mode. choice_index is 1-based
-        as the user pressed it. Returns (correct_bool, feedback_text)."""
+        as the user pressed it. Returns (correct, feedback_text). correct is
+        None when that number is not one of the choices: nothing is counted and the
+        question stays open, so a slip of the finger does not spoil the score."""
         if not self._q or "answer" not in self._q:
-            return (False, "")
-        self.asked += 1
+            return (None, "")
         choices = self._q["choices"]
-        picked = None
-        if 1 <= choice_index <= len(choices):
-            picked = choices[choice_index - 1]
+        if not 1 <= choice_index <= len(choices):
+            return (None, self._t(
+                "Choose a number from 1 to {k}.",
+                u"اختر رقماً من 1 إلى {k}.").format(k=len(choices)))
+        self.asked += 1
+        picked = choices[choice_index - 1]
         correct = (picked == self._q["answer"])
         return self._grade(correct, self._answer_label())
 
@@ -420,7 +442,7 @@ class Trainer(object):
             if a in lib:
                 return lib[a][1] if self.arabic else lib[a][0]
         if self.mode == "degree":
-            return self._ordinals()(a)
+            return self._ordinals()(a + 1)
         if self.mode == "tuning":
             return self._t("the first" if a == 1 else "the second",
                            u"الأوّل" if a == 1 else u"الثاني")
@@ -446,7 +468,7 @@ class Trainer(object):
         if good:
             fb = self._t("Close enough — well played!",
                          u"قريب بما يكفي — أحسنت العزف!")
-            return self._grade(True, fb, override=True)
+            return self._grade(True, "", praise=fb)
         # not correct, but encourage
         parts = []
         if contour_ok:
@@ -455,14 +477,14 @@ class Trainer(object):
         parts.append(self._t("{m} of {n} notes matched".format(
             m=matches, n=len(target)),
             u"تطابقت {m} من {n} نغمات".format(m=matches, n=len(target))))
-        fb = "; ".join(parts) + "."
-        return self._grade(False, fb)
+        fb = self._t("; ", u"، ").join(parts) + "."
+        return self._grade(False, "", fb=fb[0].upper() + fb[1:])
 
     def _contour(self, degs):
         return [(-1 if b < a else (1 if b > a else 0))
                 for a, b in zip(degs, degs[1:])]
 
-    def _grade(self, correct, answer_label, override=False, fb=None):
+    def _grade(self, correct, answer_label, praise=None, fb=None):
         if correct:
             self.score += 1
             self.streak += 1
@@ -471,10 +493,7 @@ class Trainer(object):
             # raise difficulty every 4 in a row
             if self.streak and self.streak % 4 == 0 and self.level < 3:
                 self.level += 1
-            praise = random.choice(self._praises())
-            if fb:
-                return (True, praise + " " + fb)
-            return (True, praise)
+            return (True, praise or random.choice(self._praises()))
         else:
             self.streak = 0
             if self.level > 1 and self.asked % 3 == 0:

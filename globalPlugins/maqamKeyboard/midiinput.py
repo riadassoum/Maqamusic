@@ -45,6 +45,10 @@ MIM_ERROR = 0x3C5
 
 CALLBACK_FUNCTION = 0x00030000
 
+# Callbacks of devices that Windows would not close. Windows may still call them,
+# so they must never be garbage-collected, or it would jump into freed memory.
+_undead_callbacks = []
+
 
 def _mm_error_text(winmm, code):
     """Turn a winmm error code into readable text, so a failure to open a MIDI
@@ -97,12 +101,17 @@ else:
 
 class MidiInput(object):
     def __init__(self, on_note_on=None, on_note_off=None,
-                 on_control=None, on_pitchbend=None, on_program=None):
+                 on_control=None, on_pitchbend=None, on_program=None,
+                 on_lost=None):
         self.on_note_on = on_note_on
         self.on_note_off = on_note_off
         self.on_control = on_control        # (controller, value)
         self.on_pitchbend = on_pitchbend    # (value -1.0..1.0)
         self.on_program = on_program        # (program 0..127)
+        # (device name), called on a worker thread when the keyboard is unplugged
+        self.on_lost = on_lost
+        self._held = set()                  # keys down now, to release on close
+        self._closing = threading.Event()   # stops the unplug watcher
         self.available = _HAVE_CTYPES
         self._winmm = None
         self._handle = None
@@ -177,17 +186,21 @@ class MidiInput(object):
         data1 = (msg >> 8) & 0x7F
         data2 = (msg >> 16) & 0x7F
         if status == 0x90 and data2 > 0:  # note-on (velocity > 0)
+            self._held.add(data1)
             if self.on_note_on:
                 try:
                     self.on_note_on(data1, data2)
                 except Exception:
                     pass
         elif status == 0x80 or (status == 0x90 and data2 == 0):  # note-off
+            self._held.discard(data1)
             if self.on_note_off:
                 try:
                     self.on_note_off(data1)
                 except Exception:
                     pass
+        elif status == 0xB0 and data1 in (120, 123):  # all sound / notes off
+            self._release_held()
         elif status == 0xB0:  # control change (e.g. sustain pedal CC64, mod CC1)
             if self.on_control:
                 try:
@@ -242,32 +255,75 @@ class MidiInput(object):
             res = self._winmm.midiInStart(h)
             if res != 0:
                 self.last_error = _mm_error_text(self._winmm, res)
-                try:
-                    self._winmm.midiInClose(h)
-                except Exception:
-                    pass
-                self._handle = None
-                self._cb = None
+                self.close()
                 return False
             self._open_index = index
+            self._closing = threading.Event()
+            threading.Thread(target=self._watch,
+                             args=(self._closing, self.list_devices(), int(index)),
+                             daemon=True).start()
             return True
         except Exception as e:
             self.last_error = str(e)
-            self._handle = None
-            self._cb = None
+            self.close()
             return False
 
-    def close(self):
-        with self._lock:
-            if self._handle is not None and self._winmm is not None:
+    WATCH_SECONDS = 2.0
+
+    def _watch(self, closing, devices, index):
+        """Notice the keyboard being unplugged. Windows does not say so: the
+        messages simply stop, keys that were down ring for ever, and the add-on
+        went on believing it was connected."""
+        name = devices[index] if index < len(devices) else ""
+        while not closing.wait(self.WATCH_SECONDS):
+            if self.list_devices().count(name) >= devices.count(name):
+                continue
+            if closing.is_set():
+                return
+            self.close()
+            if self.on_lost:
                 try:
-                    self._winmm.midiInStop(self._handle)
-                    self._winmm.midiInReset(self._handle)
-                    self._winmm.midiInClose(self._handle)
+                    self.on_lost(name)
                 except Exception:
                     pass
-            self._handle = None
+            return
+
+    def _release_held(self):
+        held, self._held = self._held, set()
+        for note in held:
+            if self.on_note_off:
+                try:
+                    self.on_note_off(note)
+                except Exception:
+                    pass
+
+    def close(self):
+        # take the handle first and call Windows outside the lock: midiInClose
+        # can wait for a callback, or for a driver that has lost its device
+        with self._lock:
+            handle, self._handle = self._handle, None
+            cb, self._cb = self._cb, None
             self._open_index = None
+            self._closing.set()
+        if handle is None or self._winmm is None:
+            return
+        res = 1
+        try:
+            self._winmm.midiInStop(handle)
+            self._winmm.midiInReset(handle)
+            res = self._winmm.midiInClose(handle)
+        except Exception:
+            pass
+        if res != 0 and cb is not None:
+            _undead_callbacks.append(cb)
+        # a key still down when the cable is pulled never sends its note-off;
+        # lift the pedal too, or the released notes would go on under it
+        self._release_held()
+        if self.on_control:
+            try:
+                self.on_control(64, 0)
+            except Exception:
+                pass
 
     @property
     def is_open(self):
@@ -285,7 +341,7 @@ def snap_freq_to_scale(freq, scale_freqs):
     style MIDI keyboard plays the maqam's notes (including quarter tones) rather
     than equal-tempered semitones. If the list is empty, the frequency is
     returned unchanged."""
-    if not scale_freqs:
+    if not scale_freqs or freq <= 0:
         return freq
     best = scale_freqs[0]
     best_d = abs(math.log(freq / best)) if best > 0 else 1e9

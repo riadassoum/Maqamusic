@@ -15,6 +15,9 @@
 # The module imports wx lazily and degrades to no-ops if wx is missing (so it can
 # be imported in a headless test environment).
 
+import os
+import time
+
 try:
     import wx
     _HAVE_WX = True
@@ -54,6 +57,67 @@ def _say(text):
             pass
 
 
+def _post_popup():
+    """Tell NVDA our window is gone. The host calls gui.mainFrame.prePopup()
+    before showing a window; without the matching call NVDA goes on treating the
+    object that had the focus before as the place to return to."""
+    try:
+        if gui is not None and hasattr(gui, "mainFrame"):
+            gui.mainFrame.postPopup()
+    except Exception:
+        pass
+
+
+# The punctuation keys the windows use, by physical position (scan code), as
+# (plain, with Shift). See _typed_char.
+_PUNCTUATION_BY_POSITION = {
+    0x0C: ("-", "_"), 0x0D: ("=", "+"), 0x1A: ("[", "{"), 0x1B: ("]", "}"),
+    0x33: (",", "<"), 0x34: (".", ">"),
+}
+_SHIFTED = {",": "<", ".": ">", "-": "_", "=": "+"}
+
+
+def _typed_char(evt):
+    """The character a key stands for in these windows, in lower case.
+
+    Windows reports the UNSHIFTED character here, so Shift+comma arrives as a
+    comma, and on an Arabic layout the bracket, comma and full stop keys arrive
+    as Arabic letters. Shift is therefore applied here, and a key whose character
+    means nothing to us is looked up by its position instead, the same way the
+    playing keys work."""
+    code = evt.GetKeyCode()
+    if wx.WXK_NUMPAD0 <= code <= wx.WXK_NUMPAD9:
+        return chr(ord("0") + code - wx.WXK_NUMPAD0)
+    if code == wx.WXK_NUMPAD_ADD:
+        return "+"
+    if code == wx.WXK_NUMPAD_SUBTRACT:
+        return "-"
+    uni = evt.GetUnicodeKey()
+    ch = chr(uni).lower() if uni else ""
+    shift = evt.ShiftDown()
+    if ch.isascii() and ch.isalnum():
+        return ch
+    if ch and ch in "[],.<>-_=+":
+        return _SHIFTED.get(ch, ch) if shift else ch
+    try:
+        scan = (evt.GetRawKeyFlags() >> 16) & 0xFF
+    except Exception:
+        scan = 0
+    if wx.Platform == "__WXMSW__" and scan in _PUNCTUATION_BY_POSITION:
+        return _PUNCTUATION_BY_POSITION[scan][1 if shift else 0]
+    return ch
+
+
+def _say_failed():
+    # Translators: spoken when a command in one of the add-on's windows fails.
+    _say(_("That did not work."))
+    try:
+        from logHandler import log
+        log.error("Maqamusic: a window command failed", exc_info=True)
+    except Exception:
+        pass
+
+
 if _HAVE_WX:
 
     class _KeyTrappingDialog(wx.Dialog):
@@ -63,16 +127,32 @@ if _HAVE_WX:
         Because the dialog is modal and has the foreground, plain keys never reach
         the main add-on, so subclasses can bind single keys freely."""
 
+        # the open window of each kind, so that asking for one twice replaces it
+        # instead of leaving two that share one trainer or one editor
+        _open = {}
+
         def __init__(self, parent, title):
+            self._close_previous()
             super(_KeyTrappingDialog, self).__init__(
                 parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
             self.SetSize((560, 360))
             self._build_ui()
             self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook)
             self.Bind(wx.EVT_CLOSE, self._on_close)
+            self._open[type(self)] = self
+
+        def _close_previous(self):
+            old = self._open.pop(type(self), None)
+            if old:   # false once wx has destroyed the window
+                old.Close()
 
         def _build_ui(self):
             sizer = wx.BoxSizer(wx.VERTICAL)
+            # NVDA names an edit field after the text just before it; without
+            # this the log was read only as "edit read only multi line".
+            # Translators: label of the text box that keeps what the window said.
+            sizer.Add(wx.StaticText(self, label=_("Messages:")),
+                      flag=wx.LEFT | wx.TOP, border=6)
             # a read-only multiline text control shows the current state / log,
             # and gives a focusable surface so the dialog reads naturally.
             self.display = wx.TextCtrl(
@@ -102,23 +182,34 @@ if _HAVE_WX:
             if key == wx.WXK_ESCAPE:
                 self.Close()
                 return
-            handled = False
+            # Ctrl and Alt chords belong to the text box and to Windows: Ctrl+C
+            # copies, and must not run the command that lives on the plain C.
+            if evt.AltDown() or (evt.ControlDown() and key not in self.CTRL_KEYS):
+                evt.Skip()
+                return
             try:
                 handled = self.on_key(evt)
             except Exception:
-                handled = False
+                _say_failed()
+                handled = True
             if not handled:
                 evt.Skip()
+
+        # keys that keep their meaning when Ctrl is held
+        CTRL_KEYS = ()
 
         def on_key(self, evt):
             """Override: return True if the key was handled."""
             return False
 
         def _on_close(self, evt):
+            if self._open.get(type(self)) is self:
+                del self._open[type(self)]
             try:
                 self.on_closing()
             except Exception:
                 pass
+            _post_popup()
             self.Destroy()
 
         def on_closing(self):
@@ -137,6 +228,7 @@ if _HAVE_WX:
             Page Up / Page Down  jump 10 notes
             Right / Left         raise / lower a semitone
             ] / [                raise / lower a quarter tone
+            Shift+Right / Left   the same, for layouts without bracket keys
             n                    natural (clear microtone)
             + / -                louder / quieter
             . / ,                longer / shorter
@@ -151,6 +243,8 @@ if _HAVE_WX:
             h                    speak the key help
             Escape               close
         """
+
+        CTRL_KEYS = (ord("Z"), ord("Y"))
 
         def __init__(self, parent, editor, host, title=None):
             self._editor = editor
@@ -204,8 +298,7 @@ if _HAVE_WX:
         def on_key(self, evt):
             ed = self._editor
             key = evt.GetKeyCode()
-            uni = evt.GetUnicodeKey()
-            ch = chr(uni).lower() if uni else ""
+            ch = _typed_char(evt)
 
             # navigation
             if key == wx.WXK_DOWN:
@@ -222,6 +315,8 @@ if _HAVE_WX:
                 ed.move(-10); self._announce_current(); return True
 
             # pitch
+            if key in (wx.WXK_RIGHT, wx.WXK_LEFT) and evt.ShiftDown():
+                ed.select_current(); ed.shift_cents(50 if key == wx.WXK_RIGHT else -50); self._persist(); self._announce_current(); return True
             if key == wx.WXK_RIGHT:
                 ed.select_current(); ed.transpose(1); self._persist(); self._announce_current(); return True
             if key == wx.WXK_LEFT:
@@ -237,9 +332,9 @@ if _HAVE_WX:
 
             # character keys
             if ch == "]":
-                ed.select_current(); ed.set_cents((ed.current().cents if ed.current() else 0) + 50); self._persist(); self._announce_current(); return True
+                ed.select_current(); ed.shift_cents(50); self._persist(); self._announce_current(); return True
             if ch == "[":
-                ed.select_current(); ed.set_cents((ed.current().cents if ed.current() else 0) - 50); self._persist(); self._announce_current(); return True
+                ed.select_current(); ed.shift_cents(-50); self._persist(); self._announce_current(); return True
             if ch == "n":
                 ed.select_current(); ed.set_cents(0.0); self._persist(); self.log(_("Natural.")); self._announce_current(); return True
             if ch == "+" or ch == "=":
@@ -306,7 +401,7 @@ if _HAVE_WX:
             lines = [
                 _("Note editor keys:"),
                 _("Up and Down: move between notes. Home and End: first and last."),
-                _("Right and Left: raise or lower a semitone. Bracket keys: quarter tones. N: natural."),
+                _("Right and Left: raise or lower a semitone. Bracket keys, or Shift with Right and Left: quarter tones. N: natural."),
                 _("Plus and minus: louder and quieter. Full stop and comma: longer and shorter."),
                 _("Less-than and greater-than: nudge earlier or later. G: change the grid."),
                 _("Delete: delete. I: insert. D: duplicate. Z: undo. Y: redo."),
@@ -346,17 +441,16 @@ if _HAVE_WX:
             self.log(_("MIDI tools for {name}. Space plays or stops. Press H for help, Escape to close.").format(name=name))
 
         def _do(self, action, label):
-            try:
-                action()
-            except Exception:
-                pass
+            # the host answers False when it could not do it; never claim success
+            if action() is False:
+                _say_failed()
+                return
             if label:
                 self.log(label)
 
         def on_key(self, evt):
             key = evt.GetKeyCode()
-            uni = evt.GetUnicodeKey()
-            ch = chr(uni).lower() if uni else ""
+            ch = _typed_char(evt)
             h = self._host
             if key == wx.WXK_SPACE:
                 self._do(h.play_pause, None); return True
@@ -403,8 +497,8 @@ if _HAVE_WX:
                 return True
             # number keys 1..9 isolate (solo) that track; press the same number
             # again (or 0) to hear the whole piece. Works for any track.
-            if uni and chr(uni) in "123456789":
-                idx = int(chr(uni)) - 1
+            if ch and ch in "123456789":
+                idx = int(ch) - 1
                 if hasattr(h, "isolate_track"):
                     self._do(lambda: h.isolate_track(idx),
                              _("Playing track {n} alone (press {n} again for all).").format(n=idx + 1))
@@ -503,8 +597,8 @@ if _HAVE_WX:
                 return
             correct, fb = tr.answer(n)
             self.log(fb)
-            # brief pause then next question
-            self._next()
+            if correct is not None:   # None: that number was not on offer
+                self._next()
 
         def _finish_response(self):
             tr = self._host.trainer
@@ -517,19 +611,18 @@ if _HAVE_WX:
 
         def on_key(self, evt):
             key = evt.GetKeyCode()
-            uni = evt.GetUnicodeKey()
-            ch = chr(uni).lower() if uni else ""
+            ch = _typed_char(evt)
             in_cr = (self._host.trainer.mode == "callresponse")
             # In call-and-response, the NUMBER ROW 1..8 plays the scale degrees
             # (1 = tonic, 8 = the octave), so you answer with one hand without the
             # letter keys clashing with S (score) and R (repeat). In the other
             # modes the number keys 1..9 pick the multiple-choice answer.
-            if ord("1") <= uni <= ord("9"):
+            if ch and ch in "123456789":
                 if in_cr:
-                    degree = uni - ord("1")   # 0-based scale degree (0 = tonic)
-                    self._host.play_degree(degree)
+                    # 0-based scale degree (0 = tonic)
+                    self._host.play_degree(int(ch) - 1)
                     return True
-                self._answer(uni - ord("0"))
+                self._answer(int(ch))
                 return True
             if ch == "r":
                 self._repeat(); return True
@@ -583,10 +676,20 @@ if _HAVE_WX:
         when an item is chosen.
         """
 
+        _current = None
+
         def __init__(self, parent, menus, on_command, title=None, on_close=None):
+            # asking for the menu twice replaces it. The old window's callback is
+            # dropped: it would hand the letter keys back to the instrument while
+            # the new menu is open.
+            old = MenuBarWindow._current
+            if old:
+                old._on_close_cb = None
+                old.Close()
             super(MenuBarWindow, self).__init__(
                 parent, title=title or _("Maqamusic menu"),
                 style=wx.CAPTION | wx.CLOSE_BOX | wx.FRAME_FLOAT_ON_PARENT)
+            MenuBarWindow._current = self
             self._on_command = on_command
             self._on_close_cb = on_close
             self._id_cb = {}
@@ -639,10 +742,7 @@ if _HAVE_WX:
                     self._build_menu(sub, it.children)
                     wxmenu.AppendSubMenu(sub, it.label)
                 else:
-                    label = it.label
-                    if it.shortcut_hint:
-                        label = u"%s\t%s" % (it.label, it.shortcut_hint)
-                    mi = wxmenu.Append(wx.ID_ANY, label)
+                    mi = wxmenu.Append(wx.ID_ANY, it.full_label())
                     if it.callback:
                         self._id_cb[mi.GetId()] = it.callback
 
@@ -711,7 +811,7 @@ if _HAVE_WX:
                 try:
                     self._on_command(cb)
                 except Exception:
-                    pass
+                    _say_failed()
 
         def _on_char_hook(self, evt):
             if evt.GetKeyCode() == wx.WXK_ESCAPE:
@@ -722,16 +822,14 @@ if _HAVE_WX:
         def _on_close(self, evt):
             # let the host know (so it re-enables the musical-key hook) and
             # restore NVDA's popup state.
+            if MenuBarWindow._current is self:
+                MenuBarWindow._current = None
             try:
                 if self._on_close_cb is not None:
                     self._on_close_cb()
             except Exception:
                 pass
-            try:
-                if gui is not None and hasattr(gui, "mainFrame"):
-                    gui.mainFrame.postPopup()
-            except Exception:
-                pass
+            _post_popup()
             self.Destroy()
 
 
@@ -770,66 +868,64 @@ if _HAVE_WX:
             (_("Conga"), 63), (_("Triangle"), 81),
         ]
 
-        def __init__(self, parent, percussion, default_start=0):
+        def __init__(self, parent, percussion, default_start=0,
+                     ticks_per_quarter=480):
             super(_AddNoteDialog, self).__init__(
                 parent, title=_("Add a note"))
             self._perc = percussion
+            self._tpq = int(ticks_per_quarter) or 480
             panel = wx.Panel(self)
             grid = wx.FlexGridSizer(0, 2, 6, 8)
 
-            def row(label, ctrl):
-                grid.Add(wx.StaticText(panel, label=label), 0,
+            def row(text, make, **kw):
+                # the label must be CREATED before its control: NVDA names a
+                # field after the text just before it, so making the control
+                # first gave every field the name of the one above
+                grid.Add(wx.StaticText(panel, label=text), 0,
                          wx.ALIGN_CENTER_VERTICAL)
+                ctrl = make(panel, **kw)
                 grid.Add(ctrl, 0, wx.EXPAND)
+                return ctrl
 
             # start time (ticks) — prefilled with a sensible default
-            self.start = wx.TextCtrl(panel, value=str(int(default_start)))
-            row(_("Start (ticks):"), self.start)
+            self.start = row(_("Start (ticks):"), wx.TextCtrl, value=str(int(default_start)))
 
             if not percussion:
-                self.note = wx.Choice(panel, choices=list("CDEFGAB"))
+                self.note = row(_("Note:"), wx.Choice, choices=list("CDEFGAB"))
                 self.note.SetSelection(0)
-                row(_("Note:"), self.note)
 
-                self.acc = wx.Choice(panel, choices=[
+                self.acc = row(_("Accidental:"), wx.Choice, choices=[
                     _("Natural"), _("Sharp (#)"), _("Flat (b)")])
                 self.acc.SetSelection(0)
-                row(_("Accidental:"), self.acc)
 
-                self.octave = wx.Choice(panel,
-                                        choices=[str(o) for o in range(0, 9)])
+                self.octave = row(_("Octave:"), wx.Choice, choices=[str(o) for o in range(0, 9)])
                 self.octave.SetSelection(4)   # octave 4 (middle)
-                row(_("Octave:"), self.octave)
 
-                self.micro = wx.Choice(
-                    panel, choices=[m[0] for m in self._MICROTONES])
+                self.micro = row(_("Microtone:"), wx.Choice, choices=[m[0] for m in self._MICROTONES])
                 self.micro.SetSelection(0)
-                row(_("Microtone:"), self.micro)
             else:
-                self.drum = wx.Choice(panel, choices=[d[0] for d in self._DRUMS])
+                self.drum = row(_("Drum:"), wx.Choice, choices=[d[0] for d in self._DRUMS])
                 self.drum.SetSelection(0)
-                row(_("Drum:"), self.drum)
 
-            self.dur = wx.Choice(panel, choices=[d[0] for d in self._DURATIONS])
+            self.dur = row(_("Duration:"), wx.Choice, choices=[d[0] for d in self._DURATIONS])
             self.dur.SetSelection(3)   # quarter note
-            row(_("Duration:"), self.dur)
 
-            self.vel = wx.Choice(panel, choices=[
+            self.vel = row(_("Velocity:"), wx.Choice, choices=[
                 _("Very soft (30)"), _("Soft (55)"), _("Medium (80)"),
                 _("Loud (100)"), _("Very loud (120)")])
             self.vel.SetSelection(3)   # loud (100)
-            row(_("Velocity:"), self.vel)
 
-            self.tied = wx.CheckBox(panel, label=_("Tie into the next note"))
-            row(_("Tied:"), self.tied)
+            self.tied = row(_("Tied:"), wx.CheckBox, label=_("Tie into the next note"))
 
             outer = wx.BoxSizer(wx.VERTICAL)
-            outer.Add(grid, 1, wx.ALL | wx.EXPAND, 12)
+            panel.SetSizer(grid)
+            outer.Add(panel, 1, wx.ALL | wx.EXPAND, 12)
+            # the buttons belong to the dialog, so they go in its own sizer;
+            # newer wx refuses them in the panel's
             btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
             if btns:
                 outer.Add(btns, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
-            panel.SetSizer(outer)
-            outer.SetSizeHints(self)
+            self.SetSizerAndFit(outer)
             try:
                 self.CentreOnParent()
             except Exception:
@@ -843,7 +939,9 @@ if _HAVE_WX:
                 start = int(self.start.GetValue().strip() or "0")
             except Exception:
                 start = 0
-            dur = self._DURATIONS[self.dur.GetSelection()][1]
+            # the list is written for 480 ticks per quarter; the piece may differ
+            dur = max(1, int(round(self._DURATIONS[self.dur.GetSelection()][1]
+                                   * self._tpq / 480.0)))
             vel = self._VEL_VALUES[self.vel.GetSelection()]
             if self._perc:
                 drum = self._DRUMS[self.drum.GetSelection()][1]
@@ -893,6 +991,8 @@ if _HAVE_WX:
                 style=wx.DEFAULT_FRAME_STYLE | wx.FRAME_FLOAT_ON_PARENT)
             self._host = host
             self._layer_index = 0
+            self._loaded_text = ""    # the layer text as last loaded or applied
+            self._unsaved = False     # changes not yet saved to any file
             self.SetClientSize((760, 560))
             self._build_ui()
             self._build_menubar()
@@ -902,6 +1002,7 @@ if _HAVE_WX:
             except Exception:
                 pass
             self.refresh_layers(select=0)
+            self.layer_list.SetFocus()
 
         # -- UI ---------------------------------------------------------------
         def _build_ui(self):
@@ -999,10 +1100,13 @@ if _HAVE_WX:
         def _on_menu(self, evt):
             cb = self._id_cb.get(evt.GetId())
             if cb:
-                try:
-                    cb()
-                except Exception:
-                    pass
+                self._run(cb)
+
+        def _run(self, cb):
+            try:
+                cb()
+            except Exception:
+                _say_failed()
 
         def _on_char_hook(self, evt):
             key = evt.GetKeyCode()
@@ -1010,23 +1114,23 @@ if _HAVE_WX:
             if key == wx.WXK_ESCAPE:
                 self.Close(); return
             if ctrl and key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
-                self._cmd_apply(); return
+                self._run(self._cmd_apply); return
             if ctrl and key == wx.WXK_DOWN:
-                self._cmd_next(); return
+                self._run(self._cmd_next); return
             if ctrl and key == wx.WXK_UP:
-                self._cmd_prev(); return
+                self._run(self._cmd_prev); return
             if key == wx.WXK_F5:
-                self._cmd_play_layer(); return
+                self._run(self._cmd_play_layer); return
             if key == wx.WXK_F6:
-                self._cmd_play_all(); return
+                self._run(self._cmd_play_all); return
             if key == wx.WXK_F7:
-                self._cmd_stop(); return
+                self._run(self._cmd_stop); return
             if key == wx.WXK_F8:
-                self._cmd_play_cursor_notes(); return
+                self._run(self._cmd_play_cursor_notes); return
             if ctrl and key == ord("I"):
-                self._cmd_add_note(); return
+                self._run(self._cmd_add_note); return
             if ctrl and key == ord("R"):
-                self._cmd_read_cursor_note(); return
+                self._run(self._cmd_read_cursor_note); return
             evt.Skip()
 
         # -- helpers ----------------------------------------------------------
@@ -1049,17 +1153,75 @@ if _HAVE_WX:
             if names:
                 self.layer_list.SetSelection(self._layer_index)
                 self._load_layer_text(self._layer_index)
+            else:
+                # the last layer is gone: do not leave its notes on screen
+                self._show_text("")
 
         def _load_layer_text(self, index):
             try:
                 txt = self._host.layer_text(index)
             except Exception:
                 txt = ""
-            self.text.SetValue(txt or "")
+            self._show_text(txt or "")
+
+        def _show_text(self, txt):
+            """Replace the text, leaving the cursor on the line it was on. The
+            text is rebuilt after every Apply, mute or volume change, and each
+            time it threw the reader back to the top."""
+            row = self._current_line_index()
+            self.text.SetValue(txt)
+            self._loaded_text = self.text.GetValue()
+            pos = self.text.XYToPosition(0, min(row, self.text.GetNumberOfLines() - 1))
+            self.text.SetInsertionPoint(max(0, pos))
+
+        def _has_unapplied_text(self):
+            return self.text.GetValue() != self._loaded_text
+
+        def _commit_text(self):
+            """Put edited text into its layer before anything that would replace
+            the text or use the layer. Returns False, having said why, when the
+            text has a mistake in it; the text is then left alone."""
+            if not self._has_unapplied_text():
+                return True
+            ok, msg = self._host.apply_layer_text(self._layer_index,
+                                                  self.text.GetValue())
+            self.set_status(msg)
+            if ok:
+                self._loaded_text = self.text.GetValue()
+                self._unsaved = True
+            return ok
+
+        def _may_discard(self):
+            """Before losing the piece: offer to save it. False means stay."""
+            if not (self._unsaved or self._has_unapplied_text()):
+                return True
+            answer = self._ask_save_changes()
+            if answer == wx.ID_NO:
+                return True
+            if answer != wx.ID_YES:
+                return False
+            self._cmd_save_mqm()
+            return not (self._unsaved or self._has_unapplied_text())
+
+        def _ask_save_changes(self):
+            dlg = wx.MessageDialog(
+                # Translators: asked when closing the layer editor, or opening
+                # another file in it, with changes that are not saved.
+                self, _("This piece has changes that are not saved. Save them now?"),
+                _("Please confirm"), wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION)
+            try:
+                return dlg.ShowModal()
+            finally:
+                dlg.Destroy()
 
         def _on_pick_layer(self, evt):
             idx = self.layer_list.GetSelection()
-            if idx < 0:
+            if idx < 0 or not self._host.layer_names():
+                return
+            if idx == self._layer_index and self._has_unapplied_text():
+                return
+            if not self._commit_text():
+                self.layer_list.SetSelection(self._layer_index)
                 return
             self._layer_index = idx
             self._load_layer_text(idx)
@@ -1071,6 +1233,7 @@ if _HAVE_WX:
             ok, msg = self._host.apply_layer_text(self._layer_index, txt)
             self.set_status(msg)
             if ok:
+                self._unsaved = True
                 self.refresh_layers(select=self._layer_index)
 
         def _cmd_revert(self):
@@ -1079,23 +1242,25 @@ if _HAVE_WX:
 
         def _cmd_next(self):
             n = len(self._host.layer_names())
-            if n:
+            if n and self._commit_text():
                 self._layer_index = (self._layer_index + 1) % n
                 self.refresh_layers(select=self._layer_index)
                 self.set_status(self._host.layer_summary(self._layer_index))
 
         def _cmd_prev(self):
             n = len(self._host.layer_names())
-            if n:
+            if n and self._commit_text():
                 self._layer_index = (self._layer_index - 1) % n
                 self.refresh_layers(select=self._layer_index)
                 self.set_status(self._host.layer_summary(self._layer_index))
 
         def _cmd_play_layer(self):
-            self.set_status(self._host.play_layer(self._layer_index))
+            if self._commit_text():
+                self.set_status(self._host.play_layer(self._layer_index))
 
         def _cmd_play_all(self):
-            self.set_status(self._host.play_all())
+            if self._commit_text():
+                self.set_status(self._host.play_all())
 
         def _cmd_stop(self):
             self.set_status(self._host.stop_playback())
@@ -1108,7 +1273,8 @@ if _HAVE_WX:
             a microtone (quarter-tone) choice — everything a note needs."""
             perc = self._host.layer_is_percussion(self._layer_index)
             dlg = _AddNoteDialog(self, perc,
-                                 default_start=self._suggested_start())
+                                 default_start=self._suggested_start(),
+                                 ticks_per_quarter=self._ticks_per_quarter())
             try:
                 if dlg.ShowModal() != wx.ID_OK:
                     return
@@ -1139,11 +1305,6 @@ if _HAVE_WX:
 
         # -- text-cursor helpers ---------------------------------------------
         def _current_line_index(self):
-            try:
-                pos = self.text.GetInsertionPoint()
-                col, row = self.text.PositionToXY(pos)[1:] if False else (0, 0)
-            except Exception:
-                pass
             # wx gives us the (x, y) via PositionToXY; y is the line number
             try:
                 ok, x, y = self.text.PositionToXY(self.text.GetInsertionPoint())
@@ -1174,9 +1335,20 @@ if _HAVE_WX:
             """A sensible default start tick for a new note: just after the last
             note in the layer, so added notes land in sequence by default."""
             try:
-                return self._host.layer_next_start(self._layer_index)
+                end = self._host.layer_next_start(self._layer_index)
             except Exception:
-                return 0
+                end = 0
+            # notes just typed or added are only in the text until Apply; counting
+            # the layer alone put every added note on top of the last
+            for ln in self._all_lines() if self._has_unapplied_text() else ():
+                parts = ln.split()
+                if len(parts) >= 3 and parts[0].isdigit() and parts[1].isdigit():
+                    end = max(end, int(parts[0]) + int(parts[1]))
+            return end
+
+        def _ticks_per_quarter(self):
+            return getattr(getattr(self._host, "score", None),
+                           "ticks_per_quarter", 480) or 480
 
         def _insert_line_at_cursor(self, line):
             """Insert a note line on its own line at the cursor position."""
@@ -1202,14 +1374,20 @@ if _HAVE_WX:
                 self.text.SetValue(cur + line + "\n")
 
         def _cmd_mute(self):
+            if not self._commit_text():
+                return
             self.set_status(self._host.toggle_mute(self._layer_index))
             self.refresh_layers(select=self._layer_index)
 
         def _cmd_solo(self):
+            if not self._commit_text():
+                return
             self.set_status(self._host.toggle_solo(self._layer_index))
             self.refresh_layers(select=self._layer_index)
 
         def _cmd_volume(self):
+            if not self._commit_text():
+                return
             cur = self._host.layer_volume(self._layer_index)
             val = self._ask_number(_("Layer volume"),
                                    _("Volume 0 to 100 percent:"), cur, 0, 100)
@@ -1218,6 +1396,8 @@ if _HAVE_WX:
                 self.refresh_layers(select=self._layer_index)
 
         def _cmd_pan(self):
+            if not self._commit_text():
+                return
             cur = self._host.layer_pan(self._layer_index)
             val = self._ask_number(
                 _("Stereo position"),
@@ -1225,9 +1405,12 @@ if _HAVE_WX:
                 cur, -100, 100)
             if val is not None:
                 self.set_status(self._host.set_layer_pan(self._layer_index, val))
+                self._unsaved = True
                 self.refresh_layers(select=self._layer_index)
 
         def _cmd_rename(self):
+            if not self._commit_text():
+                return
             cur = self._host.layer_name(self._layer_index)
             dlg = wx.TextEntryDialog(self, _("New layer name:"),
                                      _("Rename layer"), cur or "")
@@ -1235,45 +1418,75 @@ if _HAVE_WX:
                 if dlg.ShowModal() == wx.ID_OK:
                     self.set_status(self._host.set_layer_name(
                         self._layer_index, dlg.GetValue()))
+                    self._unsaved = True
                     self.refresh_layers(select=self._layer_index)
             finally:
                 dlg.Destroy()
 
         def _cmd_delete(self):
-            if self._confirm(_("Delete this layer? This cannot be undone.")):
+            if self._host.layer_names() and self._confirm(
+                    _("Delete this layer? This cannot be undone.")):
                 self.set_status(self._host.delete_layer(self._layer_index))
+                self._unsaved = True
                 self.refresh_layers(select=max(0, self._layer_index - 1))
 
         def _cmd_add_layer(self):
+            if not self._commit_text():
+                return
             self.set_status(self._host.add_layer())
+            self._unsaved = True
             self.refresh_layers(select=len(self._host.layer_names()) - 1)
 
         def _cmd_open_midi(self):
+            if not self._may_discard():
+                return
             path = self._ask_open_file(
                 _("Open a MIDI file"),
                 _("MIDI files") + " (*.mid;*.midi)|*.mid;*.midi|" +
                 _("All files") + " (*.*)|*.*")
             if path:
+                before = getattr(self._host, "score", None)
                 self.set_status(self._host.load_midi(path))
-                self.refresh_layers(select=0)
+                if getattr(self._host, "score", None) is not before:
+                    self._unsaved = False
+                    self.refresh_layers(select=0)
 
         def _cmd_open_mqm(self):
+            if not self._may_discard():
+                return
             path = self._ask_open_file(
                 _("Open a Maqamusic file"),
                 _("Maqamusic files") + " (*.mqm)|*.mqm|" +
                 _("All files") + " (*.*)|*.*")
             if path:
+                before = getattr(self._host, "score", None)
                 self.set_status(self._host.load_mqm(path))
-                self.refresh_layers(select=0)
+                if getattr(self._host, "score", None) is not before:
+                    self._unsaved = False
+                    self.refresh_layers(select=0)
 
         def _cmd_save_mqm(self):
+            if not self._commit_text():
+                return
             path = self._ask_save_file(
                 _("Save as Maqamusic file"), "mqm",
                 _("Maqamusic files") + " (*.mqm)|*.mqm")
             if path:
                 self.set_status(self._host.save_mqm(path))
+                self._note_saved(path)
+
+        def _note_saved(self, path):
+            """The host only answers with a sentence, so look at the file itself
+            to know whether the piece is safe."""
+            try:
+                if time.time() - os.path.getmtime(path) < 60 and os.path.getsize(path):
+                    self._unsaved = False
+            except OSError:
+                pass
 
         def _cmd_export_midi(self):
+            if not self._commit_text():
+                return
             path = self._ask_save_file(
                 _("Export to MIDI"), "mid",
                 _("MIDI files") + " (*.mid)|*.mid")
@@ -1316,10 +1529,12 @@ if _HAVE_WX:
                 dlg.Destroy()
 
         def _confirm(self, msg):
+            # OK and Cancel rather than Yes and No, which Escape cannot answer;
+            # Cancel is the default because this is for things with no undo
             dlg = wx.MessageDialog(self, msg, _("Please confirm"),
-                                   wx.YES_NO | wx.ICON_QUESTION)
+                                   wx.OK | wx.CANCEL | wx.CANCEL_DEFAULT | wx.ICON_QUESTION)
             try:
-                return dlg.ShowModal() == wx.ID_YES
+                return dlg.ShowModal() == wx.ID_OK
             finally:
                 dlg.Destroy()
 
@@ -1348,13 +1563,13 @@ if _HAVE_WX:
             return None
 
         def _on_close(self, evt):
+            # NVDA shutting down cannot be refused, so it is not asked then
+            if evt.CanVeto() and not self._may_discard():
+                evt.Veto()
+                return
             try:
                 self._host.editor_closed()
             except Exception:
                 pass
-            try:
-                if gui is not None and hasattr(gui, "mainFrame"):
-                    gui.mainFrame.postPopup()
-            except Exception:
-                pass
+            _post_popup()
             self.Destroy()

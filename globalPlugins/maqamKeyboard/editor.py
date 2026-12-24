@@ -29,6 +29,14 @@ Pure logic. No audio, no NVDA. The host wires "play this note" to an engine and
 
 import copy
 
+# Translations: bind _() to this add-on's own catalogue; identity outside NVDA.
+try:
+    import addonHandler
+    addonHandler.initTranslation()
+except Exception:
+    def _(s):
+        return s
+
 try:
     import score as _score
 except Exception:                       # pragma: no cover
@@ -98,10 +106,10 @@ class ScoreEditor(object):
     def note_at_time(self, seconds):
         """Place the cursor on the first note at/after a time in seconds — for
         'jump to where I heard that note'."""
-        tick = int(round(seconds / (60.0 / self.score.tempo_at(0)) * self.tpq))
+        # the score's own clock follows every tempo change in the piece
         notes = self.notes()
         for i, n in enumerate(notes):
-            if n.start >= tick:
+            if self.score.ticks_to_seconds(n.start) >= seconds - 1e-6:
                 self.cursor = i
                 return n
         if notes:
@@ -140,15 +148,26 @@ class ScoreEditor(object):
         return notes[self.sel_start:self.sel_end + 1]
 
     # ---- undo / redo ----
+    def _copy_tracks(self):
+        """A copy of every track for the undo stack. Copying note by note is
+        several times quicker than deepcopy, which froze NVDA for a noticeable
+        moment on every edit of a large file."""
+        out = []
+        for t in self.score.tracks:
+            c = copy.copy(t)
+            c.notes = [n.copy() for n in t.notes]
+            out.append(c)
+        return out
+
     def _snapshot(self):
-        self._undo.append(copy.deepcopy(self.score.tracks))
+        self._undo.append(self._copy_tracks())
         if len(self._undo) > 50:
             self._undo.pop(0)
         self._redo = []
 
     def undo(self):
         if self._undo:
-            self._redo.append(copy.deepcopy(self.score.tracks))
+            self._redo.append(self._copy_tracks())
             self.score.tracks = self._undo.pop()
             self._clamp_cursor()
             return True
@@ -156,7 +175,7 @@ class ScoreEditor(object):
 
     def redo(self):
         if self._redo:
-            self._undo.append(copy.deepcopy(self.score.tracks))
+            self._undo.append(self._copy_tracks())
             self.score.tracks = self._redo.pop()
             self._clamp_cursor()
             return True
@@ -169,6 +188,27 @@ class ScoreEditor(object):
         else:
             self.cursor = 0
         self.clear_selection()
+
+    def _resort(self):
+        """Sort the track after notes moved in time, keeping the cursor and the
+        selection on the notes they were on rather than on their old positions."""
+        t = self.track
+        if t is None:
+            return
+        cur = self.current()
+        chosen = self.selected_notes() if self.sel_start is not None else []
+        t.sort()
+        where = dict((id(n), i) for i, n in enumerate(t.notes))
+        if cur is not None:
+            self.cursor = where[id(cur)]
+        if chosen:
+            places = sorted(where[id(n)] for n in chosen)
+            # a selection is one unbroken range; if other notes now lie between
+            # the moved ones, keeping the range would silently select them too
+            if places[-1] - places[0] + 1 == len(places):
+                self.sel_start, self.sel_end = places[0], places[-1]
+            else:
+                self.clear_selection()
 
     # ---- edit operations (operate on the selection) ----
     def transpose(self, semitones):
@@ -186,12 +226,27 @@ class ScoreEditor(object):
             n.cents = float(cents)
         return True
 
+    def shift_cents(self, delta):
+        """Raise or lower the selected notes by a few cents, moving to the next
+        key once past a quarter tone, so repeated quarter-tone steps climb
+        C, C half-sharp, C sharp instead of piling up cents on the same key."""
+        self._snapshot()
+        for n in self.selected_notes():
+            pitch, cents = n.pitch_midi, n.cents + float(delta)
+            while cents > 50.0:
+                pitch, cents = pitch + 1, cents - 100.0
+            while cents < -50.0:
+                pitch, cents = pitch - 1, cents + 100.0
+            if 0 <= pitch <= 127:
+                n.pitch_midi, n.cents = pitch, cents
+        return True
+
     def nudge_time(self, delta_ticks):
         """Slide selected notes earlier/later in time."""
         self._snapshot()
         for n in self.selected_notes():
             n.start = max(0, n.start + delta_ticks)
-        self.track.sort()
+        self._resort()
         return True
 
     def set_length(self, ticks):
@@ -213,6 +268,8 @@ class ScoreEditor(object):
         return True
 
     def delete_selected(self):
+        if not self.selected_notes():
+            return False
         self._snapshot()
         sel = set(id(n) for n in self.selected_notes())
         self.track.notes = [n for n in self.track.notes if id(n) not in sel]
@@ -235,7 +292,7 @@ class ScoreEditor(object):
         self._snapshot()
         for n in self.selected_notes():
             n.start = _score.quantize_tick(n.start, grid_ticks)
-        self.track.sort()
+        self._resort()
         return True
 
     # ---- reading a note aloud ----
@@ -245,21 +302,36 @@ class ScoreEditor(object):
         if note is None:
             note = self.current()
         if note is None:
-            return "no note"
+            # Translators: spoken when there is no note to describe.
+            return _("no note")
         name = _score.midi_to_name(note.pitch_midi, note.cents)
         beats = note.duration / float(self.tpq)
         length = self._beats_word(beats)
         start_beat = note.start / float(self.tpq) + 1
-        return "%s, %s, beat %.2g" % (name, length, start_beat)
+        # Translators: a note read aloud: its name, its length and the beat it
+        # starts on, for example "C4, quarter note, beat 3".
+        return _("{name}, {length}, beat {beat}").format(
+            name=name, length=length, beat=self._number(start_beat))
+
+    @staticmethod
+    def _number(value):
+        """A beat position in plain digits, at most two decimals. ("%.2g" read
+        beat 101 as "1e+02" and beat 12.5 as "12".)"""
+        return ("%.2f" % value).rstrip("0").rstrip(".")
 
     def _beats_word(self, beats):
-        words = {4.0: "whole note", 2.0: "half note", 1.0: "quarter note",
-                 0.5: "eighth note", 0.25: "sixteenth note",
-                 1.5: "dotted quarter", 3.0: "dotted half"}
-        for v, w in words.items():
+        words = ((4.0, _("whole note")), (2.0, _("half note")),
+                 (1.0, _("quarter note")), (0.5, _("eighth note")),
+                 (0.25, _("sixteenth note")),
+                 # Translators: a note length, one and a half beats.
+                 (1.5, _("dotted quarter")),
+                 # Translators: a note length, three beats.
+                 (3.0, _("dotted half")))
+        for v, w in words:
             if abs(beats - v) < 0.05:
                 return w
-        return "%.2g beats" % beats
+        # Translators: a note length that has no name of its own.
+        return _("{n} beats").format(n=self._number(beats))
 
     # ---- text-command parser ----
     def run_command(self, text):
