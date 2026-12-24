@@ -14,150 +14,220 @@ It produces, in the project root:
     Maqamusic-<version>-source.zip   (a source archive)
 
 An .nvda-addon file is just a zip with a manifest.ini at its root and the
-plugin under globalPlugins/. This script assembles exactly that, after checking
-that every Python file compiles and that the expected files are present.
+plugin under globalPlugins/. The whole plugin folder is packed. The build stops
+with a message when a file the add-on needs is missing, when a file it does not
+recognise is lying in the plugin folder, or when the version numbers disagree.
+The same sources always give the same zip, byte for byte.
 
-The add-on metadata (name, version, author, tested NVDA versions) is read from
-manifest.ini. buildVars.py carries the same values for the standard NVDA add-on
-template; the two are kept in step by hand.
+From version 4.0 the sound engine programs (engine/*.exe) and the studio are
+required; they are packed as soon as they are there.
 """
 
 import ast
 import os
 import re
 import sys
+import time
 import zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ADDON_DIR = "globalPlugins/maqamKeyboard"
 
+# Everything outside the plugin folder that goes into the add-on.
+TOP_FILES = [
+    "manifest.ini", "LICENSE", "THIRD_PARTY_LICENSES.txt",
+    "locale/ar/manifest.ini",
+    "locale/ar/LC_MESSAGES/nvda.po", "locale/ar/LC_MESSAGES/nvda.mo",
+    "doc/en/readme.html", "doc/ar/readme.html",
+    "doc/en/mqm-guide.html", "doc/ar/mqm-guide.html",
+]
+
+# Files inside the plugin folder that must be there. A missing Python module
+# shows itself at once; a missing DLL only shows on a user's machine.
+REQUIRED = [
+    "__init__.py", "web/maqam.html", "soundfonts/maqam_gm.sf2",
+    "vst/README.txt",
+    "native/README.txt", "native/bass.dll", "native/bassmidi.dll",
+    "native/bass_vst.dll", "native/libfluidsynth-3.dll", "native/SDL3.dll",
+    "native/libglib-2.0-0.dll", "native/libgobject-2.0-0.dll",
+    "native/libgthread-2.0-0.dll", "native/libintl-8.dll", "native/sndfile.dll",
+    "native32/README.txt", "native32/bass.dll", "native32/bassmidi.dll",
+    "native32/bass_vst.dll",
+    "python32/python.exe", "python32/pythonw.exe", "python32/python3.dll",
+    "python32/python313.dll", "python32/python313.zip",
+    "python32/python313._pth", "python32/vcruntime140.dll",
+    "python32/_ctypes.pyd", "python32/libffi-8.dll", "python32/LICENSE.txt",
+]
+REQUIRED_FROM_4 = [
+    "enginelink.py", "engine/maqamengine.exe", "engine/maqamengine32.exe",
+    "studio/__init__.py", "studio/window.py",
+]
+
+# What may lie in the plugin folder; anything else is refused by name.
+KNOWN_TYPES = (".py", ".html", ".sf2", ".txt", ".json", ".dll", ".exe", ".pyd",
+               ".zip", ".cat", "._pth")
+
+IGNORED_DIRS = {"__pycache__", ".git", ".pytest_cache", "tests"}
+
+
+def _path(rel):
+    return os.path.join(ROOT, *rel.split("/"))
+
+
+def _read(rel):
+    with open(_path(rel), "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def walk(rel_dir, ignored=IGNORED_DIRS):
+    """Every file under rel_dir as a sorted list of '/'-separated paths."""
+    found = []
+    for dirpath, dirnames, filenames in os.walk(_path(rel_dir)):
+        dirnames[:] = [d for d in dirnames if d not in ignored]
+        for fn in filenames:
+            if not fn.endswith((".pyc", ".pyo")):
+                rel = os.path.relpath(os.path.join(dirpath, fn), ROOT)
+                found.append(rel.replace(os.sep, "/"))
+    return sorted(found)
+
+
+def read_manifest(rel="manifest.ini"):
+    """The key = value pairs of an NVDA manifest, as text."""
+    out = {}
+    pattern = r'^(\w+)[ \t]*=[ \t]*(?:"""(.*?)"""|"([^"\n]*)"|([^\n]*))'
+    for m in re.finditer(pattern, _read(rel), re.M | re.S):
+        out[m.group(1)] = next(g for g in m.groups()[1:] if g is not None).strip()
+    return out
+
 
 def read_manifest_version():
     """Read the add-on version from manifest.ini."""
-    manifest = os.path.join(ROOT, "manifest.ini")
-    with open(manifest, "r", encoding="utf-8") as f:
-        text = f.read()
-    m = re.search(r'version\s*=\s*"([^"]+)"', text)
-    if not m:
+    version = read_manifest().get("version")
+    if not version:
         raise SystemExit("Could not find version in manifest.ini")
-    return m.group(1)
+    return version
 
 
-def gather_files():
-    """The exact list of files that go into the add-on, in a stable order.
+def read_build_vars():
+    """addon_info from buildVars.py, without running the file."""
+    for node in ast.parse(_read("buildVars.py")).body:
+        if isinstance(node, ast.Assign) and node.targets[0].id == "addon_info":
+            return ast.literal_eval(node.value)
+    raise SystemExit("Could not find addon_info in buildVars.py")
 
-    Everything under globalPlugins/maqamKeyboard is included (all .py plus the
-    web page and the bundled soundfont), together with the manifest, licence,
-    the compiled+source translation, and the HTML documentation.
-    """
-    files = ["manifest.ini", "LICENSE"]
 
-    # every python module in the plugin directory
-    plugin_abs = os.path.join(ROOT, ADDON_DIR)
-    py = sorted(
-        ADDON_DIR + "/" + n
-        for n in os.listdir(plugin_abs)
-        if n.endswith(".py")
-    )
-    files.extend(py)
-
-    # data files shipped inside the plugin
-    for rel in [
-        ADDON_DIR + "/web/maqam.html",
-        ADDON_DIR + "/soundfonts/maqam_gm.sf2",
+def check_metadata():
+    """manifest.ini, buildVars.py and the Arabic manifest must tell one story."""
+    manifest = read_manifest()
+    info = read_build_vars()
+    wrong = []
+    for key, var in [
+        ("name", "addon_name"), ("summary", "addon_summary"),
+        ("description", "addon_description"), ("version", "addon_version"),
+        ("author", "addon_author"), ("url", "addon_url"),
+        ("docFileName", "addon_docFileName"),
+        ("minimumNVDAVersion", "addon_minimumNVDAVersion"),
+        ("lastTestedNVDAVersion", "addon_lastTestedNVDAVersion"),
+        ("updateChannel", "addon_updateChannel"),
     ]:
-        if os.path.exists(os.path.join(ROOT, rel)):
-            files.append(rel)
+        if manifest.get(key) != str(info.get(var)):
+            wrong.append("%s: manifest.ini has %r, buildVars.py has %r"
+                         % (key, manifest.get(key), info.get(var)))
+    if not re.match(r"^\d+(\.\d+){1,2}$", manifest.get("version", "")):
+        wrong.append("version %r is not a number like 4.0 or 4.0.1"
+                     % manifest.get("version"))
+    for key in ("minimumNVDAVersion", "lastTestedNVDAVersion"):
+        if not re.match(r"^\d{4}\.\d(\.\d+)?$", manifest.get(key, "")):
+            wrong.append("%s %r is not an NVDA version" % (key, manifest.get(key)))
+    # NVDA takes only the summary and description from a translated manifest; a
+    # version there is unusual, but must not be a stale one
+    arabic = read_manifest("locale/ar/manifest.ini")
+    for key in ("summary", "description"):
+        if not arabic.get(key):
+            wrong.append("locale/ar/manifest.ini has no %s" % key)
+    if arabic.get("version", manifest.get("version")) != manifest.get("version"):
+        wrong.append("locale/ar/manifest.ini has version %r" % arabic["version"])
+    if wrong:
+        raise SystemExit("The add-on's details disagree:\n  " + "\n  ".join(wrong))
+    return manifest["version"]
 
-    # translations: the compiled catalogue, its source, and the per-language
-    # manifest that gives NVDA's add-on store a translated summary/description.
-    for rel in [
-        "locale/ar/LC_MESSAGES/nvda.po",
-        "locale/ar/LC_MESSAGES/nvda.mo",
-        "locale/ar/manifest.ini",
-    ]:
-        if os.path.exists(os.path.join(ROOT, rel)):
-            files.append(rel)
 
-    # documentation (both languages, manual + mqm guide)
-    for rel in [
-        "doc/en/readme.html",
-        "doc/ar/readme.html",
-        "doc/en/mqm-guide.html",
-        "doc/ar/mqm-guide.html",
-    ]:
-        if os.path.exists(os.path.join(ROOT, rel)):
-            files.append(rel)
+def gather_files(version=None):
+    """The exact list of files that go into the add-on, in a stable order."""
+    version = version or read_manifest_version()
+    required = list(REQUIRED)
+    if int(version.split(".")[0]) >= 4:
+        required += REQUIRED_FROM_4
+    needed = TOP_FILES + [ADDON_DIR + "/" + r for r in required]
+    missing = [f for f in needed if not os.path.isfile(_path(f))
+               or os.path.getsize(_path(f)) == 0 and not f.endswith("__init__.py")]
+    if missing:
+        raise SystemExit("Missing or empty files:\n  " + "\n  ".join(missing))
 
-    return files
+    plugin = walk(ADDON_DIR)
+    strange = [f for f in plugin if not f.endswith(KNOWN_TYPES)
+               or os.path.basename(f).startswith(".")]
+    if strange:
+        raise SystemExit("Files that do not belong in the add-on (remove them, or "
+                         "add their type to KNOWN_TYPES):\n  " + "\n  ".join(strange))
+    return TOP_FILES + plugin
 
 
 def validate(files):
-    """Compile every Python file and confirm each listed file exists."""
-    missing = [f for f in files if not os.path.exists(os.path.join(ROOT, f))]
-    if missing:
-        raise SystemExit("Missing files:\n  " + "\n  ".join(missing))
-
+    """Compile every Python file."""
     for f in files:
         if f.endswith(".py"):
-            path = os.path.join(ROOT, f)
-            with open(path, "r", encoding="utf-8") as fh:
-                src = fh.read()
             try:
-                ast.parse(src)
+                ast.parse(_read(f))
             except SyntaxError as e:
                 raise SystemExit("Syntax error in %s: %s" % (f, e))
 
 
+def write_zip(out, files):
+    """Write files into a zip that depends on their contents only: fixed order,
+    dates and permissions, whatever machine it is built on."""
+    # SOURCE_DATE_EPOCH is the usual way to give a build a date; a zip cannot
+    # hold one before 1980
+    epoch = max(int(os.environ.get("SOURCE_DATE_EPOCH", 0)), 315532800)
+    date = time.gmtime(epoch)[:6]
+    tmp = out + ".tmp"
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in files:
+            info = zipfile.ZipInfo(f, date)
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with open(_path(f), "rb") as fh:
+                z.writestr(info, fh.read())
+    with zipfile.ZipFile(tmp) as z:
+        if z.testzip() is not None or z.namelist() != list(files):
+            raise SystemExit("Built archive is corrupt: %s" % out)
+    # only a finished archive ever carries the real name
+    os.replace(tmp, out)
+    return out
+
+
 def build_addon(version, files):
     """Write the .nvda-addon (a zip with manifest.ini at the root)."""
-    out = os.path.join(ROOT, "Maqamusic-%s.nvda-addon" % version)
-    if os.path.exists(out):
-        os.remove(out)
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in files:
-            z.write(os.path.join(ROOT, f), f)
-    # verify the archive
-    with zipfile.ZipFile(out) as z:
-        if z.testzip() is not None:
-            raise SystemExit("Built archive is corrupt")
-        for n in z.namelist():
-            if n.endswith(".py"):
-                ast.parse(z.read(n).decode("utf-8"))
-    return out
+    return write_zip(os.path.join(ROOT, "Maqamusic-%s.nvda-addon" % version), files)
 
 
 def build_source_zip(version):
-    """Write a source archive of the tracked project files."""
-    out = os.path.join(ROOT, "Maqamusic-%s-source.zip" % version)
-    if os.path.exists(out):
-        os.remove(out)
-    include_top = [
-        "manifest.ini", "LICENSE", "README.md", "buildVars.py",
-        "build.py", ".gitignore",
-    ]
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in include_top:
-            p = os.path.join(ROOT, name)
-            if os.path.exists(p):
-                z.write(p, name)
-        for sub in ["globalPlugins", "locale", "doc"]:
-            base = os.path.join(ROOT, sub)
-            for dirpath, dirnames, filenames in os.walk(base):
-                if "__pycache__" in dirpath:
-                    continue
-                for fn in filenames:
-                    if fn.endswith(".pyc"):
-                        continue
-                    full = os.path.join(dirpath, fn)
-                    rel = os.path.relpath(full, ROOT)
-                    z.write(full, rel)
-    return out
+    """Write a source archive: everything needed to build the add-on again."""
+    files = [f for f in ["manifest.ini", "LICENSE", "THIRD_PARTY_LICENSES.txt",
+                         "README.md", "CHANGELOG.md", "buildVars.py", "build.py",
+                         ".gitignore"] if os.path.isfile(_path(f))]
+    ignored = IGNORED_DIRS - {"tests"}
+    for sub in ["globalPlugins", "locale", "doc", "engine", "tools", "tests"]:
+        # compiled leftovers of the engine live in engine/build*
+        files += [f for f in walk(sub, ignored)
+                  if not re.match(r"engine/build[^/]*/", f)]
+    return write_zip(os.path.join(ROOT, "Maqamusic-%s-source.zip" % version), files)
 
 
 def main():
-    version = read_manifest_version()
-    files = gather_files()
+    version = check_metadata()
+    files = gather_files(version)
     validate(files)
     addon = build_addon(version, files)
     src = build_source_zip(version)
@@ -166,6 +236,8 @@ def main():
     size_mb = os.path.getsize(addon) / 1_000_000.0
     print("Built %s" % os.path.basename(addon))
     print("  %d files (%d Python modules), %.2f MB" % (len(files), n_py, size_mb))
+    if not any("/engine/" in f for f in files):
+        print("  NOTE: the sound engine programs (engine/*.exe) are not in this build.")
     print("Built %s" % os.path.basename(src))
     print("\nInstall the .nvda-addon in NVDA (Tools -> Add-on store -> "
           "Install from external source), then restart NVDA.")

@@ -3,7 +3,7 @@
 #
 # This file is the standard metadata file used by the NVDA add-on template
 # (https://github.com/nvdaaddons/AddonTemplate). It is also read by the bundled
-# build.py, so the two builds stay in step. Editing the values here (name,
+# build.py, which stops if it disagrees with manifest.ini. Editing the values here (name,
 # version, author, URL, tested NVDA versions) updates the built add-on.
 
 # Add-on information variables
@@ -21,7 +21,7 @@ addon_info = {
         "to Arabic music."
     ),
     # version
-    "addon_version": "3.1",
+    "addon_version": "3.9.3",
     # Author(s)
     "addon_author": "Riad Assoum",
     # URL for the add-on documentation support
@@ -31,7 +31,7 @@ addon_info = {
     # Documentation file name
     "addon_docFileName": "readme.html",
     # Minimum NVDA version supported (e.g. "2023.1")
-    "addon_minimumNVDAVersion": "2023.1",
+    "addon_minimumNVDAVersion": "2026.1",
     # Last NVDA version supported/tested (e.g. "2026.1")
     "addon_lastTestedNVDAVersion": "2026.1",
     # Add-on update channel (default is None, denoting stable releases,
@@ -45,7 +45,10 @@ addon_info = {
 
 # Define the python files that are the sources of your add-on.
 # You can use glob expressions here, they will be expanded.
-pythonSources = ["globalPlugins/maqamKeyboard/*.py"]
+pythonSources = [
+    "globalPlugins/maqamKeyboard/*.py",
+    "globalPlugins/maqamKeyboard/studio/*.py",
+]
 
 # Files that contain strings for translation. Usually your python sources.
 i18nSources = pythonSources + ["buildVars.py"]
