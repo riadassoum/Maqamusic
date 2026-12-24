@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Test-only NVDA plug-in: lets nvda_test.py look inside a running NVDA.
+"""Test-only NVDA plug-in: lets run_nvda.py look inside a running NVDA.
 
 It goes in the scratchpad of a throw-away portable copy and is never shipped.
 It runs whatever Python it is sent on a loopback port, so it must never be

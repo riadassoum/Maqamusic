@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Install the built add-on in a throw-away portable NVDA and play it.
 
-    python nvda_test.py --addon Maqamusic-x.nvda-addon --nvda nvda-2026.1.1 --out logs
+    python run_nvda.py --addon Maqamusic-x.nvda-addon --nvda nvda-2026.1.1 --out logs
 
 Needs an interactive Windows desktop, but no sound card and no speech
 hardware: speech goes to NVDA's silent synthesizer and is read back from NVDA.
