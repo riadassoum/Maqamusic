@@ -1,0 +1,27 @@
+{
+  "nvda-2026.1.1": {
+    "url": "https://github.com/nvaccess/nvda/releases/download/release-2026.1.1/nvda_2026.1.1.exe",
+    "sha256": "6e0289eb5a3aa076eb97ea99c5d5465cb48b5ecc6a3257dc3d811f881a1747c9",
+    "hash_source": "published by NV Access with the release"
+  },
+  "nvda-2026.3.3": {
+    "url": "https://github.com/nvaccess/nvda/releases/download/release-2026.3.3/nvda_2026.3.3.exe",
+    "sha256": "30825468ff67afa161c7be0ba28560faa5a93a16a99f7e374a0f966612aeeb8e",
+    "hash_source": "published by NV Access with the release"
+  },
+  "dexed": {
+    "url": "https://github.com/asb2m10/dexed/releases/download/v1.1.0/Dexed-1.1.0-win.zip",
+    "sha256": "4773150a3dfa281d1caef583f493a41ed99ea95b054b5a3479780799ed6279cc",
+    "hash_source": "published by the Dexed project (artifact_sha256sum.txt)"
+  },
+  "surge-xt-64": {
+    "url": "https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/surge-xt-win64-1.3.4-pluginsonly.zip",
+    "sha256": "564e162c560af07ad4ed47fe1bfcd827cf97a575de30d06c48249aad2e7c35e6",
+    "hash_source": "recorded by us at first download; the project publishes none"
+  },
+  "surge-xt-32": {
+    "url": "https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/surge-xt-win32-1.3.4-pluginsonly.zip",
+    "sha256": "77401f8ebf5895d436b19e0c7186f9dac4b36e7b5ab33f6b9fbdfdb9156cbc0e",
+    "hash_source": "recorded by us at first download; the project publishes none"
+  }
+}

@@ -1,0 +1,52 @@
+# -*- coding: utf-8 -*-
+"""Real key presses through SendInput, so NVDA's own keyboard hook sees them."""
+
+import ctypes
+import time
+from ctypes import wintypes
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+
+VK = {"insert": 0x2D, "shift": 0xA0, "control": 0xA2, "alt": 0xA4, "escape": 0x1B,
+      "enter": 0x0D, "tab": 0x09, "space": 0x20, "left": 0x25, "up": 0x26,
+      "right": 0x27, "down": 0x28, "home": 0x24, "end": 0x23, "delete": 0x2E,
+      "f1": 0x70, "f2": 0x71, "f10": 0x79, "comma": 0xBC, "period": 0xBE}
+EXTENDED = {0x2D, 0x25, 0x26, 0x27, 0x28, 0x24, 0x23, 0x2E}
+
+
+class _KEY(ctypes.Structure):
+    _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD),
+                ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD),
+                ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class _UNION(ctypes.Union):
+    _fields_ = [("ki", _KEY), ("pad", ctypes.c_ubyte * 32)]
+
+
+class _INPUT(ctypes.Structure):
+    _fields_ = [("type", wintypes.DWORD), ("u", _UNION)]
+
+
+def _vk(name):
+    return VK[name] if name in VK else ord(name.upper())
+
+
+def send(name, down):
+    vk = _vk(name)
+    flags = (1 if vk in EXTENDED else 0) | (0 if down else 2)
+    i = _INPUT(1, _UNION(ki=_KEY(vk, user32.MapVirtualKeyW(vk, 0), flags, 0, 0)))
+    if user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(i)) != 1:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def press(chord, hold=0.05):
+    """press("insert+shift+m") - modifiers down, key down, key up, modifiers up."""
+    parts = chord.split("+")
+    for p in parts:
+        send(p, True)
+        time.sleep(0.02)
+    time.sleep(hold)
+    for p in reversed(parts):
+        send(p, False)
+        time.sleep(0.02)
