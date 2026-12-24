@@ -235,3 +235,12 @@ def test_escape_gives_the_next_key_back_at_once(env, playing):
     env.pump()
     assert env.last() == "Maqam keyboard off."
     assert list(playing._gestureMap) == ["kb:nvda+shift+m"]
+
+
+def test_a_modifier_whose_release_was_lost_is_forgotten(env, playing):
+    env.press("control")
+    env.really_up = {0x11}
+    assert not env.press("z")
+    assert len(playing.synth.log) == 1
+    env.release("z")
+    env.release("control")

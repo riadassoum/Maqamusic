@@ -689,6 +689,7 @@ class Env(object):
         self.thread_violations = []
         self.focus = FocusObject(name="editor")
         self.os_keys, self.os_down = [], set()
+        self.really_up = set()      # generic modifier codes Windows says are up
         self.urls = []
         self.nvda_commands = []     # gestures that reached NVDA's own command layer
 
@@ -1235,7 +1236,9 @@ def load_plugin(config_path, silent=True):
     mod = importlib.import_module("maqamKeyboard")
     if silent:
         mod.SYNTH.Synth = silent_synth_class(mod.SYNTH.Synth)
-    # Nothing may open a browser or a program from a test.
+    # Nothing may open a browser or a program from a test, or be swayed by the
+    # real keyboard of the machine it runs on.
+    mod._windows_says_up = lambda vk: vk in env.really_up
     mod.GlobalPlugin._open_url = lambda self, url: env.urls.append(url) or True
     env.mod = mod
     return mod, env

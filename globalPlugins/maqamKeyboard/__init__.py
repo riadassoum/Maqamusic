@@ -16,6 +16,7 @@
 # never block keys we don't explicitly use, so the user's keyboard is never
 # disabled.
 
+import copy
 import os
 import sys
 import struct
@@ -315,6 +316,46 @@ except Exception:
     MQM = None
 
 
+# The General MIDI program that stands for each built-in instrument, in the order
+# of synth.INSTRUMENTS, so that a layer or recording made with the built-in sound
+# leaves the add-on as a MIDI file with a fitting instrument.
+_BUILTIN_GM = (
+    107, 24, 105, 15, 77, 21, 48, 19, 110, 75, 25, 111, 20, 42, 12, 89, 14, 4,
+    32, 52, 106, 40, 26, 104, 71, 56, 73, 92, 68, 95, 10, 109)
+
+
+def _builtin_to_gm(index):
+    return _BUILTIN_GM[index] if 0 <= index < len(_BUILTIN_GM) else 0
+
+
+if PLAYER is not None:
+    class _BuiltinEngine(PLAYER.EngineAdapter):
+        """The built-in sound as a player engine that knows which built-in
+        instrument each part was really played with. The GM numbers in a score only
+        lead back to the nearest family, so a saz layer came back as an oud."""
+
+        def __init__(self, synth, instrument_index=0, voices=None):
+            super(_BuiltinEngine, self).__init__(synth, instrument_index)
+            self._voices = dict(voices or {})
+
+        def set_program(self, gm_program):
+            if gm_program in self._voices:
+                self.instrument_index = self._voices[gm_program]
+            else:
+                super(_BuiltinEngine, self).set_program(gm_program)
+
+        def note_on(self, freq, velocity=100, program=None, bank=None, pan=None):
+            if program in self._voices:
+                inst = self._voices[program]
+                try:
+                    return self._synth.play(inst, freq, short=False, loop=True,
+                                            pan=self.pan if pan is None else pan,
+                                            velocity=velocity)
+                except Exception:
+                    return None
+            return super(_BuiltinEngine, self).note_on(freq, velocity, program, bank, pan)
+
+
 def _bundled_soundfont_path():
     """Path to the General MIDI SoundFont bundled with the add-on."""
     return os.path.join(os.path.dirname(__file__), "soundfonts", "maqam_gm.sf2")
@@ -342,7 +383,7 @@ CONFIG_SPEC = {
     "speakNotes": "boolean(default=False)",
     "speakNoteNames": "boolean(default=True)",   # speak note name vs. degree only
     "noSustain": "boolean(default=False)",
-    "tempo": "integer(default=100,min=50,max=180)",
+    "tempo": "integer(default=100,min=40,max=240)",
     "masterVolume": "integer(default=80,min=10,max=100)",
     "transpose": "integer(default=0,min=-12,max=12)",
     "announceOnPlayModeStart": "boolean(default=True)",
@@ -522,6 +563,15 @@ _KEY_REPEAT_WINDOW = 2.0
 _ACTIVE_PLUGIN = [None]
 
 
+def _windows_says_up(vkCode):
+    """True if Windows is sure this key is not held."""
+    try:
+        import ctypes
+        return not ctypes.windll.user32.GetKeyState(vkCode) & 0x8000
+    except Exception:
+        return False
+
+
 def _time_now():
     """Monotonic seconds, for ordering key presses. Never raises."""
     try:
@@ -661,6 +711,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         'kb:NVDA+alt+shift+s': 'script_exportScala',
         'kb:NVDA+alt+shift+z': 'script_loadSFZ',
         # ---- studio: effects rack and native plug-ins ----
+        'kb:NVDA+alt+shift+d': 'script_openStudio',
         'kb:NVDA+alt+shift+f': 'script_effectsRack',
         'kb:NVDA+alt+shift+v': 'script_nativePlugins',
         'kb:NVDA+alt+h': 'script_maqamCharacter',
@@ -762,6 +813,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self._midi_bend = 0.0  # current pitch-bend (-1..1)
         self._midi_sustain = False  # sustain pedal state
         self._midi_sustained = []   # voices held by the sustain pedal
+        self._voice_lock = threading.RLock()  # keys, MIDI and stop all touch voices
+        self._glide_lock = threading.Lock()
+        self._count_in = None       # stop Event of the layer count-in, if one runs
+        self._playing_score = None  # what the studio player is playing
+        self._layer_voices = {}     # GM program of a layer -> built-in instrument
+        self._layer_is_drums = False
+        self.reverb_on = _cfg("reverbOn", False)
+        self.echo_on = _cfg("echoOn", False)
         self.midi_snap = True       # snap MIDI notes to the current maqam
         # initial state seeded from saved settings (NVDA Settings dialog)
         # Clamp to the real list lengths. The config's ceiling is deliberately
@@ -899,6 +958,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.message_speech_interrupt = _cfg("messageSpeechInterrupt", True)
         self.midi_auto_play = _cfg("midiAutoPlay", True)
         self.soundfont_for_midi = _cfg("soundfontForMidi", True)
+        # what these settings said when they were last applied; see _apply_settings
+        self._settings_seen = {key: _cfg(key, None) for key in self._LIVE_SETTINGS}
         self._raw_registered = False
         self._register_raw()
         # Explicitly bind the global on/off toggle so it is active the moment the
@@ -922,7 +983,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.iqa_stop.set()
         self.drone_stop.set()
         self.metro_stop.set()
+        try:
+            self._stop_everything()
+        except Exception:
+            _log_failure("could not stop the sound on the way out")
         self._glide_stop = True
+        self._close_studio()
         # Leave play mode cleanly: this unregisters the raw-key hook AND clears
         # every gesture this plugin bound. Doing it here (not only on the toggle)
         # is essential — when NVDA reloads plugins (NVDA+Ctrl+F3) terminate() is
@@ -983,6 +1049,20 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 setattr(self, _attr, None)
         _ACTIVE_PLUGIN[0] = None
         super(GlobalPlugin, self).terminate()
+
+    @staticmethod
+    def _close_studio():
+        """Close the studio window and its engine, if either was ever used."""
+        for name, close in (("studio.window", lambda m: m.close_studio(quiet=True)),
+                            ("enginelink", lambda m: m.shutdown())):
+            for full in (__name__ + "." + name, name):
+                module = sys.modules.get(full)
+                if module is None:
+                    continue
+                try:
+                    close(module)
+                except Exception:
+                    _log_failure("could not close %s" % name)
 
     def _exit_play_mode_for_terminate(self):
         """A minimal, exception-safe version of leaving play mode, used during
@@ -1311,19 +1391,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         right codes (0xA0..0xA5): querying 0xA1 (right shift) can report "up" even
         while it is held. So a left/right code is checked through its generic
         counterpart. NVDA keys are left to their key-up event."""
-        if not self._mod_down:
-            return
-        try:
-            import ctypes
-            gks = ctypes.windll.user32.GetKeyState
-        except Exception:
-            return
         for vk in list(self._mod_down):
             if vk in (0x14, 0x2D):
                 continue
-            generic = 0x10 if vk in VK_SHIFT else 0x11 if vk in VK_CONTROL \
-                else 0x12 if vk in VK_ALT else vk
-            if not gks(generic) & 0x8000:
+            generic = (0x10 if vk in VK_SHIFT else 0x11 if vk in VK_CONTROL
+                       else 0x12 if vk in VK_ALT else vk)
+            if _windows_says_up(generic):
                 self._mod_down.pop(vk, None)
 
     def _key_pressed(self, vkCode, scanCode, extended, repeat):
@@ -1472,10 +1545,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             vel = int(_cfg("keyVelocity", 100))
             self._cur_velocity = vel
             if drum is not None:
-                # feed a recording/session as a percussion note if capturing
-                if self.recording:
-                    self.recorded.append((time.time() - self._rec_start,
-                                          self.instrument, ("drum", drum)))
+                self._capture_drum(drum, vel)
                 # The Percussion Kit is a BUILT-IN instrument, so always play its
                 # drums through the built-in synth (each drum has its own distinct
                 # synthesised sound). We do NOT route these to the SoundFont engine
@@ -1515,89 +1585,125 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             # row_oct is 0 (lower) .. 2 (upper); nudge +/- around the base
             vel = int(max(1, min(127, vel - 18 + row_oct * 18)))
         self._cur_velocity = vel
-        # record the note (with timing) if recording
-        if self.recording:
-            self.recorded.append((time.time() - self._rec_start, self.instrument, f))
-        # feed the overdub session if a layer is being captured
-        if self._session is not None and SESSION is not None and \
-                self._session.state in (SESSION.RECORDING, SESSION.OVERDUBBING):
-            try:
-                self._session.feed_note(f, velocity=vel)
-            except Exception:
-                pass
-        inst = SYNTH.INSTRUMENTS[self.instrument]
-        is_continuous = inst.get("sustain", False) and not self.no_sustain
-        # If a VST instrument is loaded and selected as the sound source, play
-        # the note on it — with the exact quarter-tone as a cents offset — so a
-        # real third-party instrument sounds straight from the maqam keyboard.
-        if (getattr(self, "_vst_as_instrument", False)
-                and getattr(self, "_vst_loaded", None) is not None
-                and getattr(self, "_vst_bridge", None) is not None):
-            key, cents = self._freq_to_key_cents(f)
-            vid = self._vst_loaded
-            vbr = self._vst_bridge
-            try:
-                vbr.note_on(vid, key, self._cur_velocity, ch=0, cents=cents)
-                self._active_voices[scanCode] = ("vst", vid, key, vbr)
-            except Exception:
-                self._active_voices[scanCode] = None
-        elif getattr(self, "_sfz_active", False) and getattr(self, "sfz_engine", None) is not None:
-            # SFZ multisample engine: exact frequency in, so quarter tones are
-            # correct; returns a handle we can release like the SoundFont engine.
-            key, _cents = self._freq_to_key_cents(f)
-            handle = self.sfz_engine.note_on(f, velocity=self._cur_velocity, key=key)
-            self._active_voices[scanCode] = ("sfz", handle)
-        elif getattr(self, "_sf_active", False) and self.sf_engine is not None:
-            # SoundFont engine: every note is a sample voice we can release.
-            # When sustain is on (the normal case) use a longer, smoother release
-            # so letting go of a key fades the note instead of chopping it; when
-            # the user has chosen short notes, keep the release tight.
-            try:
-                # release time from the setting: map ms onto the engine's release
-                # scale (its natural release is ~40ms, so scale = ms/40, clamped).
-                if self.no_sustain:
-                    rel_scale = 1.0
-                else:
-                    rel_ms = int(_cfg("sustainReleaseMs", 120))
-                    rel_scale = max(1.0, min(30.0, rel_ms / 40.0))
-                self.sf_engine.set_release_scale(rel_scale)
-            except Exception:
-                pass
-            handle = self.sf_engine.note_on(f, velocity=self._cur_velocity)
-            self._active_voices[scanCode] = ("sf", handle)
-        elif is_continuous:
-            # one continuous looping tone, held until the key is released
-            handle = self.synth.play(self.instrument, f, short=False, loop=True)
-            self._active_voices[scanCode] = handle
-        else:
-            # plucked / short: a single decaying note that overlaps with others.
-            # Record a marker so auto-repeat is suppressed; it's cleared on
-            # release (or harmlessly overwritten on the next genuine press).
-            self.synth.play(self.instrument, f, short=self.no_sustain)
-            self._active_voices[scanCode] = None
-        # if a practice call-and-response question is waiting, remember this note
-        cap = getattr(self, "_practice_capture", None)
-        if cap is not None:
-            try:
-                cap.note_played(f)
-            except Exception:
-                pass
+        self._capture_note(f, vel)
+        self._active_voices[scanCode] = self._start_voice(f, vel)
         if self.speak_notes:
             spoken = MAQ.spoken_note(m, col, self.transpose, accidental,
                                      self.cur_lower, self.cur_upper, self.cur_join)
             if not getattr(self, "speak_note_names", True):
                 spoken = spoken.split(",")[0]
-            # optionally append the accidental name
             if accidental and getattr(self, "announce_accidentals", True):
-                spoken += _(" flat") if accidental == -100 else _(" half-flat")
-            # optionally interrupt speech for a snappier response
+                if accidental == -100:
+                    # Translators: a note played with Shift, e.g. "4th, G flat"
+                    spoken = _("{note} flat").format(note=spoken)
+                else:
+                    # Translators: a note played with Alt, e.g. "4th, G half-flat"
+                    spoken = _("{note} half-flat").format(note=spoken)
+            # either setting asks for speech to be cut short for a snappier response
+            self._msg(spoken, interrupt=(self.message_speech_interrupt or
+                                         self.note_speech_interrupt))
+
+    # ---- one place that starts and ends a note, whatever makes the sound ----
+
+    def _capture_note(self, freq, velocity):
+        """Hand a played note to whatever is listening: the recording, the layer
+        being recorded, and a practice question waiting for an answer."""
+        if self.recording:
+            self.recorded.append((time.time() - self._rec_start, self.instrument, freq))
+        self._feed_layer(freq, velocity)
+        cap = getattr(self, "_practice_capture", None)
+        if cap is not None:
             try:
-                import speech
-                if getattr(self, "note_speech_interrupt", False):
-                    speech.cancelSpeech()
+                cap.note_played(freq)
+            except Exception:
+                _log_failure("the practice question missed a note")
+
+    def _capture_drum(self, drum, velocity):
+        if self.recording:
+            self.recorded.append((time.time() - self._rec_start,
+                                  self.instrument, ("drum", drum)))
+        if self._session is not None:
+            # a drum has a key number, not a pitch; the layer is marked as
+            # percussion when it is kept (see _toggle_layer)
+            self._feed_layer(self._session.a4 * 2 ** ((drum - 69) / 12.0), velocity)
+
+    def _feed_layer(self, freq, velocity):
+        if (self._session is not None and SESSION is not None and
+                self._session.state in (SESSION.RECORDING, SESSION.OVERDUBBING)):
+            try:
+                self._session.feed_note(freq, velocity=velocity)
+            except Exception:
+                _log_failure("the layer missed a note")
+
+    def _builtin_velocity(self, velocity):
+        """Velocity for the built-in sound. Its instruments are balanced to sound
+        right at full strength, and 100 is the setting's default, so 100 must stay
+        exactly as loud as it always was."""
+        if _cfg("velocityFromRow", False):
+            return velocity
+        return max(1, min(127, int(round(velocity * 1.27))))
+
+    def _start_voice(self, freq, velocity):
+        """Sound one note on the current source and return a handle for
+        _release_voice, or None if it ends by itself."""
+        with self._voice_lock:
+            handle = self._start_voice_now(freq, velocity)
+        # A voice starts unbent, so while the wheel is pushed a new note has to be
+        # moved to where the others already are.
+        bend = self._total_bend()
+        if abs(bend) > 0.001:
+            self._apply_bend(bend)
+        return handle
+
+    def _start_voice_now(self, freq, velocity):
+        vid, bridge = getattr(self, "_vst_loaded", None), getattr(self, "_vst_bridge", None)
+        if getattr(self, "_vst_as_instrument", False) and vid is not None and bridge is not None:
+            # a loaded plug-in instrument: nearest key plus the exact cents left over
+            key, cents = self._freq_to_key_cents(freq)
+            try:
+                voice = bridge.note_on(vid, key, velocity, cents=cents)
+                if voice != 0:   # 0: the helper is gone, so play it ourselves
+                    return ("vst", vid, key, bridge, voice)
+            except Exception:
+                _log_failure("the plug-in did not take a note")
+        if getattr(self, "_sfz_active", False) and getattr(self, "sfz_engine", None) is not None:
+            key, _cents = self._freq_to_key_cents(freq)
+            return ("sfz", self.sfz_engine.note_on(freq, velocity=velocity, key=key))
+        if getattr(self, "_sf_active", False) and self.sf_engine is not None:
+            # release time from the setting: map ms onto the engine's release
+            # scale (its natural release is ~40ms, so scale = ms/40, clamped).
+            # With short notes chosen, keep the release tight.
+            try:
+                scale = 1.0
+                if not self.no_sustain:
+                    scale = max(1.0, min(30.0, int(_cfg("sustainReleaseMs", 120)) / 40.0))
+                self.sf_engine.set_release_scale(scale)
             except Exception:
                 pass
-            self._msg(spoken)
+            return ("sf", self.sf_engine.note_on(freq, velocity=velocity))
+        vel = self._builtin_velocity(velocity)
+        if SYNTH.INSTRUMENTS[self.instrument].get("sustain", False) and not self.no_sustain:
+            # one continuous looping tone, held until the key is released
+            return self.synth.play(self.instrument, freq, short=False, loop=True, velocity=vel)
+        # plucked / short: a single decaying note that overlaps with others
+        self.synth.play(self.instrument, freq, short=self.no_sustain, velocity=vel)
+        return None
+
+    def _release_voice(self, handle):
+        """End a note started by _start_voice, on the engine that is playing it."""
+        if handle is None:
+            return
+        try:
+            if not isinstance(handle, tuple) or handle[0] not in ("vst", "sfz", "sf"):
+                self.synth.release(handle)
+            elif handle[0] == "vst":
+                handle[3].note_off(handle[1], handle[2], voice=handle[4])
+            elif handle[1] is not None:
+                engine = self.sf_engine if handle[0] == "sf" else getattr(self, "sfz_engine", None)
+                if engine is not None:
+                    engine.note_off(handle[1])
+        except Exception:
+            _log_failure("a note could not be released")
 
     def play_music_char(self, ch, shift=False, alt=False):
         """Play a musical note from a typed character (used by sub-windows such as
@@ -1640,37 +1746,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             if handle is not None:
                 self._pedal_held.append(handle)
             return
-        handle = self._active_voices.pop(scanCode, "missing")
-        if handle in (None, "missing"):
-            return
-        # VST instrument voices are tagged ("vst", vid, key, bridge)
-        if isinstance(handle, tuple) and len(handle) >= 3 and handle[0] == "vst":
-            br = handle[3] if len(handle) >= 4 else self._native()
-            if br is not None:
-                try:
-                    br.note_off(handle[1], handle[2], ch=0)
-                except Exception:
-                    pass
-            return
-        # SoundFont voices are tagged ("sf", voice); release them on the SF engine
-        if isinstance(handle, tuple) and len(handle) == 2 and handle[0] == "sf":
-            if handle[1] is not None and self.sf_engine is not None:
-                try:
-                    self.sf_engine.note_off(handle[1])
-                except Exception:
-                    pass
-            return
-        if isinstance(handle, tuple) and len(handle) == 2 and handle[0] == "sfz":
-            if handle[1] is not None and getattr(self, "sfz_engine", None) is not None:
-                try:
-                    self.sfz_engine.note_off(handle[1])
-                except Exception:
-                    pass
-            return
-        try:
-            self.synth.release(handle)
-        except Exception:
-            pass
+        self._release_voice(self._active_voices.pop(scanCode, None))
 
     @staticmethod
     def _freq_to_key_cents(freq):
@@ -1691,8 +1767,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def script_togglePlayMode(self, gesture):
         self.play_mode = not self.play_mode
         if self.play_mode:
-            # re-read live settings so changes in NVDA Settings take effect
-            self._apply_settings()
             # start with a clean modifier-tracking slate so nothing held from
             # before play mode (or a missed key-up) lingers.
             self._mod_down = {}
@@ -1714,6 +1788,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                              "Commands still work."))
                 self.play_mode = False
                 return
+            # re-read live settings so changes in NVDA Settings take effect. Only once
+            # the keyboard is really on, because this may start the drone.
+            self._apply_settings()
             self._bind_feature_gestures()
             if _cfg("announceOnPlayModeStart", True):
                 self._msg(_("Maqam keyboard on. {maqam}, {inst}. Play the letter keys. Press F1 for help.").format(
@@ -1724,17 +1801,40 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         else:
             self._leave_play_mode(_("Maqam keyboard off."))
 
+    # Settings that also have a key of their own while playing.
+    _LIVE_SETTINGS = ("speakNotes", "noSustain", "tempo", "masterVolume", "transpose",
+                      "defaultOctaveShift", "bendRange", "reverbOn", "echoOn")
+
+    def _setting_changed(self, key):
+        """True if the user changed this setting since it was last applied. What
+        was chosen by key while playing then survives switching the keyboard off
+        and on; it used to jump back to the default without a word, and a tempo
+        that jumped back pulled the recorded layers apart."""
+        value = _cfg(key, None)
+        changed = value is not None and value != self._settings_seen.get(key)
+        self._settings_seen[key] = value
+        return changed
+
     def _apply_settings(self):
         """Pull current values from NVDA config (the Settings panel) into the
         live state. Called when play mode turns on."""
-        self.speak_notes = _cfg("speakNotes", self.speak_notes)
+        if self._setting_changed("speakNotes"):
+            self.speak_notes = _cfg("speakNotes", self.speak_notes)
         self.speak_note_names = _cfg("speakNoteNames", True)
-        self.no_sustain = _cfg("noSustain", self.no_sustain)
-        self.bpm = _cfg("tempo", self.bpm)
-        self.master_volume = _cfg("masterVolume", 80) / 100.0
+        if self._setting_changed("noSustain"):
+            self.no_sustain = _cfg("noSustain", self.no_sustain)
+        locked = self._session is not None and self._session.tempo_locked
+        if not locked and self._setting_changed("tempo"):
+            self.bpm = _cfg("tempo", self.bpm)
+        if self._setting_changed("masterVolume"):
+            self.master_volume = _cfg("masterVolume", 80) / 100.0
+        if self._setting_changed("transpose"):
+            self.transpose = _cfg("transpose", self.transpose)
         # additional customization
-        self.octave_shift = _cfg("defaultOctaveShift", 0)
-        self.bend_range = _cfg("bendRange", 2)
+        if self._setting_changed("defaultOctaveShift"):
+            self.octave_shift = _cfg("defaultOctaveShift", 0)
+        if self._setting_changed("bendRange"):
+            self.bend_range = _cfg("bendRange", 2)
         self.bend_step = _cfg("bendStep", 50) / 100.0
         self.drone_volume = _cfg("droneVolume", 70) / 100.0
         self.rhythm_volume = _cfg("rhythmVolume", 70) / 100.0
@@ -1760,9 +1860,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             pass
         # reverb
-        self.reverb_on = _cfg("reverbOn", False)
+        if self._setting_changed("reverbOn"):
+            self.reverb_on = _cfg("reverbOn", False)
         self.reverb_amount = _cfg("reverbAmount", 25) / 100.0
-        self.echo_on = _cfg("echoOn", False)
+        if self._setting_changed("echoOn"):
+            self.echo_on = _cfg("echoOn", False)
         self.echo_amount = _cfg("echoAmount", 32) / 100.0
         self.echo_time_ms = float(_cfg("echoTime", 300))
         try:
@@ -1906,14 +2008,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def script_tempoUp(self, gesture):
         if self._tempo_locked_by_layers():
             return
-        self.bpm = min(180, self.bpm + 6)
+        self.bpm = min(240, self.bpm + 6)
         self._msg(_("Tempo {n}").format(n=self.bpm))
 
     @script(description=_("Slower tempo"))
     def script_tempoDown(self, gesture):
         if self._tempo_locked_by_layers():
             return
-        self.bpm = max(50, self.bpm - 6)
+        self.bpm = max(40, self.bpm - 6)
         self._msg(_("Tempo {n}").format(n=self.bpm))
 
     def _tempo_locked_by_layers(self):
@@ -1928,7 +2030,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def script_tapTempo(self, gesture):
         if self._tempo_locked_by_layers():
             return
-        now = time.time()
+        # the moment the keys went down, not the later one when NVDA got round to
+        # this command, which wobbles with whatever NVDA is doing
+        now = _time_now()
+        if 0.0 <= now - self._command_time < 1.0:
+            now = self._command_time
+            self._command_time = 0.0
         taps = getattr(self, "_tap_times", [])
         # forget taps older than 2.5 seconds so a new tapping session starts fresh
         if taps and (now - taps[-1]) > 2.5:
@@ -1965,123 +2072,148 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         the single place that brings the add-on fully quiet, so every stop path —
         the stop command, panic, leaving play mode, toggling the add-on off —
         also stops the studio player."""
-        try:
-            self.synth.stop_all()
-        except Exception:
-            pass
-        if self.sf_engine is not None:
-            try:
-                self.sf_engine.stop_all()
-            except Exception:
-                pass
-        # stop studio playback (layering / mix / arrangement / MIDI file)
-        if self._session_player is not None:
-            try:
-                self._session_player.stop()
-            except Exception:
-                pass
+        # First what would go on making notes, then the notes themselves.
         self.iqa_stop.set()
         self.drone_stop.set()
         self.metro_stop.set()
+        count_in, self._count_in = self._count_in, None
+        if count_in is not None:
+            count_in.set()
+        phrase_stop = getattr(self, "_phrase_stop", None)
+        if phrase_stop is not None:
+            phrase_stop.set()
+        self._stop_session_playback()
         self.iqa_on = self.drone_on = self.metro_on = False
-        self._drone_voices = []
-        self._held_notes.clear()
-        self._active_voices.clear()
-        self._pedal_held = []
+        with self._voice_lock:
+            self._active_voices.clear()
+            self._pedal_held = []
+            self._midi_notes.clear()
+            self._midi_sustained = []
+            self._drone_voices = []
+            self._held_notes.clear()
+            for engine in (self.synth, self.sf_engine):
+                if engine is not None:
+                    try:
+                        engine.stop_all()
+                    except Exception:
+                        _log_failure("an engine did not stop")
+        # plug-in instruments and SFZ
+        silence = getattr(self, "_silence_plugins", None)
+        if silence is not None:
+            try:
+                silence()
+            except Exception:
+                _log_failure("the plug-ins did not stop")
+        # let the pitch wheel go
+        self._pitch_key = None
+        self._pitch_dir = 0
+        self._pitch_target = 0.0
+        self._vibrato_until = 0.0
+        if self._pitch_bend:
+            self._ensure_glide()
+
+    @staticmethod
+    def _spoken_gesture(gesture):
+        """'kb:NVDA+shift+rightArrow' -> 'NVDA+shift+right arrow', with the key
+        names NVDA itself uses in the user's language."""
+        try:
+            from keyLabels import localizedKeyLabels as labels
+        except Exception:
+            labels = {}
+        keys = gesture.split(":", 1)[1].split("+")
+        return "+".join(k if k == "NVDA" else labels.get(k.lower(), k) for k in keys)
+
+    def _command_groups(self):
+        """The headings of the command reference and the commands under each."""
+        return (
+            # Translators: headings in the command reference
+            (_("Maqam and jins:"),
+             "nextMaqam prevMaqam firstMaqam randomMaqam chooseMaqam nextUpperJins "
+             "prevUpperJins nextLowerJins prevLowerJins announceJins announceScale "
+             "maqamInfo playScale playSayr playTonic whereAmI"),
+            (_("Instruments and sound:"),
+             "nextInstrument prevInstrument nextInstrumentBank prevInstrumentBank "
+             "chooseInstrument announceInstrument switchEngine loadSFZ nativePlugins "
+             "effectsRack toggleReverb toggleEcho volumeUp volumeDown octaveUp octaveDown "
+             "toggleNoSustain toggleHoldPedal toggleSpeakNotes toggleMidiInput testSound"),
+            (_("Rhythm, drone and tempo:"),
+             "toggleRhythm nextRhythm chooseRhythm announceRhythm readRhythmBeats "
+             "toggleDrone toggleMetro tempoUp tempoDown tapTempo toggleJamAlong"),
+            (_("Stopping, help and the menu:"),
+             "stopSound panic stopAndExit resetAll help openMenu"),
+            (_("Recording:"),
+             "toggleRecord playRecording saveRecording clearRecording prevSavedRecording "
+             "nextSavedRecording loadRecording deleteSavedRecording"),
+            (_("The studio, and recording in layers:"),
+             "openStudio toggleLayer playLayers undoLayer clearLayers exportLayers"),
+            (_("Mixing the layers:"),
+             "mixSelectNext mixSelectPrev mixVolumeUp mixVolumeDown mixPanLeft mixPanRight "
+             "mixToggleMute mixToggleSolo mixPlay mixReset autoFadeIn autoFadeOut autoClear"),
+            (_("Repeating your layers as a longer piece:"),
+             "arrangePlay arrangeMore arrangeFewer arrangeExport"),
+            (_("Opening and playing files (MIDI, MusicXML, ABC):"),
+             "playMidiFile midiPlayPause midiPrevFile midiNextFile toggleLoop stopStudio "
+             "describeMidi pieceStatistics openMidiToolsWindow useRecording"),
+            (_("Changing the recording or the loaded file:"),
+             "transposeRecording retuneRecording quantizeRecording swingRecording "
+             "humanizeRecording legatoRecording staccatoRecording reverseRecording "
+             "addDroneToRecording analyzeMaqam exportMidi exportMusicXML exportABC"),
+            (_("Editing note by note:"),
+             "openNoteEditorWindow editNextNote editPrevNote editFirstNote editLastNote "
+             "editWhereAmI editPitchUp editPitchDown editQuarterFlat editQuarterSharp "
+             "editNatural editLonger editShorter editLouder editQuieter editNudgeEarlier "
+             "editNudgeLater editCycleGrid editInsertNote editDeleteNote editUndo editRedo"),
+            (_("Theory and practice:"),
+             "describeMaqam maqamCharacter maqamFamily describeIntervals suggestModulations "
+             "playSayrPhrase generateTaqsim exportScala openPractice"),
+        )
 
     def _build_reference_lines(self):
-        """Build the full, always-current command reference as a list of lines.
-        Generated from the live gesture table so it can never go stale."""
-        L = []
-        L.append(_("Maqamusic — command reference"))
-        L.append("")
-        L.append(_("Turn the keyboard on or off: NVDA+Shift+M"))
-        L.append("")
-        L.append(_("Playing notes:"))
-        L.append(_("  The three bottom letter rows play the scale. Each row is one octave: the Z row is low, the A row is one octave up, the Q row one octave higher. The same column across rows is the same note in different octaves."))
-        L.append(_("  Hold Shift with a key for a flat (bemol) note."))
-        L.append(_("  Hold Alt with a key for a half-flat (half bemol) note."))
-        L.append(_("  Number keys 1 to 0 choose the maqam."))
-        L.append("")
-        L.append(_("Keys that work while playing (no modifier):"))
-        L.append(_("  Minus ( - ): transpose down a semitone"))
-        L.append(_("  Equals ( = ): transpose up a semitone"))
-        L.append(_("  Backspace: reset the jins to the maqam default"))
-        L.append("")
-        L.append(_("Pitch wheel (while playing):"))
-        L.append(_("  Hold Right or Left arrow: bend the sounding notes up or down; release to spring back"))
-        L.append(_("  A quick tap of Right or Left: a short vibrato"))
-        L.append(_("  Up / Down arrow: widen or narrow how far a full bend reaches"))
-        L.append(_("  Space: stop all sound"))
-        L.append(_("  Escape: stop all sound and turn the keyboard off"))
-        L.append(_("  F1: open this command reference"))
-        L.append(_("  F2: start or stop recording      F3: play the recording"))
-        L.append(_("  F4: save recording      F5: load the selected recording"))
-        L.append(_("  F6: delete the selected recording      F7: clear recording"))
-        L.append(_("  F8 / F9: previous / next saved recording"))
-        L.append("")
-        L.append(_("Choosing sounds and lists:"))
-        L.append(_("  NVDA+Shift+L: open the instrument list (type a number or letter to jump)"))
-        L.append(_("  NVDA+Shift+O: open the maqam list (type a number or letter to jump)"))
-        L.append(_("  NVDA+Ctrl+Shift+O: turn the echo on or off"))
-        L.append(_("  NVDA+Ctrl+Shift+X: panic — stop all sound at once"))
-        L.append(_("  NVDA+Shift+E: switch sound engine (built-in, SoundFont, WebAudio)"))
-        L.append(_("  NVDA+Shift+K: connect or disconnect a hardware MIDI keyboard"))
-        L.append("")
-        L.append(_("Studio (3.0 beta) — all work on your recording (F2 / NVDA+Ctrl+E to record):"))
-        L.append(_("  NVDA+Alt+L: record or finish a layer (each layer keeps the instrument you chose for it)"))
-        L.append(_("  NVDA+Alt+P: play all layers together"))
-        L.append(_("  NVDA+Alt+Z: undo the last layer      NVDA+Alt+C: clear all layers"))
-        L.append(_("  NVDA+Alt+Shift+L: export all layers as a multi-track MIDI file"))
-        L.append(_("  NVDA+Alt+E: export recording as MIDI"))
-        L.append(_("  NVDA+Alt+X: export recording as MusicXML      NVDA+Alt+A: export as ABC notation"))
-        L.append(_("  NVDA+Alt+D: analyse the recording and name its maqam"))
-        L.append(_("  NVDA+Alt+T: transpose the recording      NVDA+Alt+R: retune it to this maqam"))
-        L.append(_("  NVDA+Ctrl+Alt+Q: quantize (snap to the beat)      NVDA+Ctrl+Alt+W: add swing"))
-        L.append(_("  NVDA+Ctrl+Alt+H: humanize      NVDA+Ctrl+Alt+D: add a drone on the tonic"))
-        L.append("")
-        L.append(_("Opening and playing files (MIDI, MusicXML, ABC):"))
-        L.append(_("  NVDA+Alt+O: open and play any supported file (MIDI, MusicXML, ABC)"))
-        L.append(_("  NVDA+Alt+G: open the right window for the file — note editor or MIDI tools"))
-        L.append(_("  NVDA+Alt+Space: play / stop it      NVDA+Alt+, / .: previous / next file in the folder"))
-        L.append(_("  NVDA+Alt+J: turn looping on or off      NVDA+Shift+T: tap tempo (tap in rhythm)"))
-        L.append(_("  NVDA+Alt+I: describe the loaded file      NVDA+Alt+S: stop playback"))
-        L.append(_("  NVDA+Alt+U: switch the studio commands back to your own recording"))
-        L.append("")
-        L.append(_("Mixer (after recording layers):"))
-        L.append(_("  NVDA+Ctrl+Alt+Down / Up: select the next / previous layer"))
-        L.append(_("  NVDA+Ctrl+Alt+PageUp / PageDown: selected layer louder / quieter"))
-        L.append(_("  NVDA+Ctrl+Alt+Left / Right: pan the selected layer left / right"))
-        L.append(_("  NVDA+Ctrl+Alt+M: mute      NVDA+Ctrl+Alt+S: solo      NVDA+Ctrl+Alt+Backspace: reset"))
-        L.append(_("  NVDA+Ctrl+Alt+F: fade in      NVDA+Ctrl+Alt+G: fade out      NVDA+Ctrl+Alt+Delete: clear fade"))
-        L.append(_("  NVDA+Ctrl+Alt+P: play the mix (volumes, mutes and solos applied)"))
-        L.append("")
-        L.append(_("Arrangement (repeat your layers into a longer piece):"))
-        L.append(_("  NVDA+Ctrl+Alt+A: play the piece repeated      NVDA+Ctrl+Alt+E: export it as MIDI"))
-        L.append(_("  NVDA+Ctrl+Alt+= / -: more / fewer repeats"))
-        L.append("")
-        L.append(_("Note editor (edits the recording, or a loaded file, note by note):"))
-        L.append(_("  NVDA+Ctrl+Alt+N / B: next / previous note (it plays and is described)"))
-        L.append(_("  NVDA+Ctrl+Alt+Home / End: first / last note      NVDA+Shift+Q: where am I"))
-        L.append(_("  NVDA+Ctrl+Alt+I / K: raise / lower a semitone"))
-        L.append(_("  NVDA+Ctrl+Alt+V / Y: quarter-flat / quarter-sharp      NVDA+Ctrl+Alt+C: natural"))
-        L.append(_("  NVDA+Ctrl+Alt+L / O: longer / shorter      NVDA+Ctrl+Alt+U / J: louder / quieter"))
-        L.append(_("  NVDA+Ctrl+Alt+R / T: nudge earlier / later      NVDA+Shift+G: change the grid"))
-        L.append(_("  NVDA+Ctrl+Alt+X: delete      NVDA+Ctrl+Alt+Insert: insert a note"))
-        L.append(_("  NVDA+Ctrl+Alt+Z: undo      NVDA+Shift+Z: redo"))
-        L.append("")
-        L.append(_("Tools in their own windows (single keys inside, Escape closes):"))
-        L.append(_("  NVDA+Alt+N: open the note editor window"))
-        L.append(_("  NVDA+Alt+G: open the right window for the loaded file"))
-        L.append("")
-        L.append(_("Maqam theory (about the maqam currently selected):"))
-        L.append(_("  NVDA+Alt+K: describe the maqam      NVDA+Alt+V: name its intervals"))
-        L.append(_("  NVDA+Alt+H: its character and mood      NVDA+Alt+F: maqams in its family"))
-        L.append(_("  NVDA+Alt+W: suggest modulations      NVDA+Alt+Y: play a characteristic phrase"))
-        L.append("")
-        L.append(_("More ways to shape the recording:"))
-        L.append(_("  NVDA+Shift+J: legato      NVDA+Shift+C: staccato      NVDA+Shift+V: reverse"))
-        L.append(_("  NVDA+Alt+Q: describe the piece (range, length, polyphony)"))
+        """The full command reference as a list of lines. The shortcuts and what
+        they do come from the live gesture table, so none can be missing or stale."""
+        L = [_("Maqamusic — command reference"), "",
+             _("Turn the keyboard on or off: NVDA+Shift+M"), "",
+             _("Playing notes:"),
+             _("  The three bottom letter rows play the scale. Each row is one octave: the Z row is low, the A row is one octave up, the Q row one octave higher. The same column across rows is the same note in different octaves."),
+             _("  Hold Shift with a key for a flat (bemol) note."),
+             _("  Hold Alt with a key for a half-flat (half bemol) note."),
+             _("  Number keys 1 to 0 choose maqams 1 to 10, with Shift 11 to 20, and with Alt from 21 on."),
+             "",
+             _("Keys that work while playing (no modifier):"),
+             _("  Minus ( - ): transpose down a semitone"),
+             _("  Equals ( = ): transpose up a semitone"),
+             _("  Backspace: reset the jins to the maqam default"),
+             _("  Space: stop all sound"),
+             _("  Escape: stop all sound and turn the keyboard off"),
+             _("  F1: open this command reference"),
+             _("  F2: start or stop recording      F3: play the recording"),
+             _("  F4: save recording      F5: load the selected recording"),
+             _("  F6: delete the selected recording      F7: clear recording"),
+             _("  F8 / F9: previous / next saved recording"),
+             "",
+             _("Pitch wheel (while playing):"),
+             _("  Hold Right or Left arrow: bend the sounding notes up or down; release to spring back"),
+             _("  A quick tap of Right or Left: a short vibrato"),
+             _("  Up / Down arrow: widen or narrow how far a full bend reaches")]
+        keys = {}
+        for gesture, script_name in self._FEATURE_GESTURES.items():
+            keys.setdefault(script_name[len("script_"):], []).append(self._spoken_gesture(gesture))
+
+        def add(name):
+            for key in keys.pop(name, ()):
+                # Translators: one line of the command reference, a shortcut and
+                # what it does
+                L.append("  " + _("{key}: {action}").format(
+                    key=key, action=getattr(self, "script_" + name).__doc__))
+        for title, names in self._command_groups():
+            L.extend(["", title])
+            for name in names.split():
+                add(name)
+        if keys:
+            # Translators: heading in the command reference
+            L.extend(["", _("Other commands:")])
+            for name in list(keys):
+                add(name)
         L.append("")
         L.append(_("Every command above can be reassigned in NVDA's Input Gestures dialog, under the Maqamusic category. A few extra commands (such as switching MIDI playback to the SoundFont engine) have no default shortcut and can be assigned there too."))
         L.append("")
@@ -2095,19 +2227,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         call returning, because runScriptModalDialog does not block, so clearing
         on return would drop the flag while the dialog is still open (which let
         the arrows keep bending in the help window)."""
-        self._dialog_open = True
+        token = object()
+        self._dialog_tokens.add(token)
 
         def _clear(_evt=None):
-            self._dialog_open = False
+            # the destroy event also climbs up from the controls inside
+            if _evt is None or _evt.GetEventObject() in (dlg, None):
+                self._dialog_tokens.discard(token)
             if _evt is not None:
                 _evt.Skip()
-        try:
-            dlg.Bind(wx.EVT_WINDOW_DESTROY, _clear)
-        except Exception:
-            pass
-        # As a further safety net, also clear when the dialog loses activation or
-        # closes, in case the destroy event is missed.
-        for ev in ("EVT_CLOSE",):
+        for ev in ("EVT_WINDOW_DESTROY", "EVT_CLOSE"):
             try:
                 dlg.Bind(getattr(wx, ev), _clear)
             except Exception:
@@ -2120,13 +2249,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 try:
                     dlg.ShowModal()  # blocking
                 finally:
-                    self._dialog_open = False
+                    self._dialog_tokens.discard(token)
                     try:
                         dlg.Destroy()
                     except Exception:
                         pass
         except Exception:
-            self._dialog_open = False
+            self._dialog_tokens.discard(token)
+            _log_failure("a dialog did not open")
 
     def _run_file_dialog(self, dlg):
         """Show a native file open/save dialog (which is modal and blocking)
@@ -2138,14 +2268,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         browser is up (play mode is still on), so the player can't type — this is
         the fix for that."""
         path = None
-        self._dialog_open = True
+        token = object()
+        self._dialog_tokens.add(token)
         try:
             if dlg.ShowModal() == wx.ID_OK:
                 path = dlg.GetPath()
         except Exception:
+            _log_failure("the file dialog failed")
             path = None
         finally:
-            self._dialog_open = False
+            self._dialog_tokens.discard(token)
             try:
                 dlg.Destroy()
             except Exception:
@@ -2392,12 +2524,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._msg(_("Hold pedal on"))
         else:
             # release everything the pedal was holding
-            for h in self._pedal_held:
-                try:
-                    self.synth.release(h)
-                except Exception:
-                    pass
-            self._pedal_held = []
+            held, self._pedal_held = self._pedal_held, []
+            for h in held:
+                self._release_voice(h)
             self._msg(_("Hold pedal off"))
 
     @script(description=_("Next instrument in the second bank (jump forward by ten)"))
@@ -2668,78 +2797,67 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     def _ensure_glide(self):
         """Start the glide thread if it isn't already running."""
-        if getattr(self, "_glide_thread", None) and self._glide_thread.is_alive():
-            return
-        self._glide_stop = False
-        self._glide_thread = threading.Thread(target=self._glide_loop, daemon=True)
-        self._glide_thread.start()
+        with self._glide_lock:
+            if self._glide_thread is not None and self._glide_thread.is_alive():
+                return
+            self._glide_stop = False
+            self._glide_thread = threading.Thread(target=self._glide_loop, daemon=True)
+            self._glide_thread.start()
+
+    def _total_bend(self):
+        """Semitones of bend now: the arrow keys plus a MIDI keyboard's wheel,
+        whose full travel is the usual two semitones."""
+        return self._pitch_bend + 2.0 * self._midi_bend
+
+    def _apply_bend(self, semitones):
+        """Send the wheel position to everything that may be sounding."""
+        for engine in (self.synth, self.sf_engine, getattr(self, "sfz_engine", None)):
+            if engine is not None:
+                try:
+                    engine.set_pitch_bend(semitones)
+                except Exception:
+                    pass
+        # a plug-in keeps its wheel by itself and lives in another process, so tell
+        # it only about changes that matter (a cent), and always about the centre
+        vid, bridge = getattr(self, "_vst_loaded", None), getattr(self, "_vst_bridge", None)
+        if getattr(self, "_vst_as_instrument", False) and vid is not None and bridge is not None:
+            last = getattr(self, "_vst_last_wheel", None)
+            if last is None or abs(semitones - last) >= 0.01 or (
+                    semitones == 0.0 and last != 0.0):
+                self._vst_last_wheel = semitones
+                try:
+                    bridge.pitch_wheel(vid, semitones)
+                except Exception:
+                    pass
 
     def _glide_loop(self):
         """Move the actual bend toward the target smoothly, ~60 times a second.
         Exits once it has settled at the target and there is nothing to do."""
-        import time as _t
-        settle_frames = 0
-        while not getattr(self, "_glide_stop", False):
-            cur = getattr(self, "_pitch_bend", 0.0)
-            target = getattr(self, "_pitch_target", 0.0)
+        settled = 0
+        while not self._glide_stop:
             vib = self._consume_vibrato()
-            diff = target - cur
+            diff = self._pitch_target - self._pitch_bend
             # glide speed: a responsive spring. Higher factor = snappier; this
             # reaches the target in ~60 ms and springs back just as quickly.
-            step = diff * 0.28
             if abs(diff) < 0.004:
-                cur = target
+                self._pitch_bend = self._pitch_target
             else:
-                cur = cur + step
-            self._pitch_bend = cur
-            out = cur + vib
-            try:
-                self.synth.set_pitch_bend(out)
-            except Exception:
-                pass
-            if self.sf_engine is not None:
-                try:
-                    self.sf_engine.set_pitch_bend(out)
-                except Exception:
-                    pass
-            if getattr(self, "sfz_engine", None) is not None:
-                try:
-                    self.sfz_engine.set_pitch_bend(out)
-                except Exception:
-                    pass
-            # drive a loaded VST instrument's pitch wheel too, but THROTTLED: only
-            # send when the value has moved enough to matter (~1 cent), so we don't
-            # flood the helper process with IPC and add latency.
-            if (getattr(self, "_vst_as_instrument", False)
-                    and getattr(self, "_vst_loaded", None) is not None
-                    and getattr(self, "_vst_bridge", None) is not None):
-                last = getattr(self, "_vst_last_wheel", None)
-                if last is None or abs(out - last) >= 0.01:
-                    self._vst_last_wheel = out
-                    try:
-                        self._vst_bridge.pitch_wheel(self._vst_loaded, out)
-                    except Exception:
-                        pass
-            # stop the thread once settled at centre with no vibrato pending
-            if abs(diff) < 0.005 and abs(vib) < 0.001 and not self._vibrato_active():
-                settle_frames += 1
-                if settle_frames > 6:
-                    # make sure the VST wheel lands exactly on the final value
-                    # (usually 0 after a spring-back), not a near-miss the throttle
-                    # skipped
-                    if (getattr(self, "_vst_as_instrument", False)
-                            and getattr(self, "_vst_loaded", None) is not None
-                            and getattr(self, "_vst_bridge", None) is not None
-                            and getattr(self, "_vst_last_wheel", None) != target):
-                        try:
-                            self._vst_bridge.pitch_wheel(self._vst_loaded, target)
-                            self._vst_last_wheel = target
-                        except Exception:
-                            pass
-                    break
+                self._pitch_bend += diff * 0.28
+            self._apply_bend(self._total_bend() + vib)
+            if abs(diff) < 0.004 and abs(vib) < 0.001 and not self._vibrato_active():
+                settled += 1
+                if settled > 6:
+                    # Decide to finish under the lock _ensure_glide takes: a key
+                    # pressed between the decision and the end of the thread would
+                    # otherwise find it "running" and its bend would never start.
+                    with self._glide_lock:
+                        if self._pitch_target == self._pitch_bend and not self._vibrato_active():
+                            self._glide_thread = None
+                            return
+                    settled = 0
             else:
-                settle_frames = 0
-            _t.sleep(1.0 / 60.0)
+                settled = 0
+            time.sleep(1.0 / 60.0)
 
     # ---- vibrato pulse (from a quick tap) ----
     def _start_vibrato_pulse(self, direction):
@@ -2768,22 +2886,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     @script(description=_("Panic: stop all sound immediately (clears any stuck notes)"))
     def script_panic(self, gesture):
-        # silence everything across all engines and held-note bookkeeping
-        try:
-            self.synth.stop_all()
-        except Exception:
-            pass
-        if self.sf_engine is not None:
-            try:
-                self.sf_engine.stop_all()
-            except Exception:
-                pass
-        self._active_voices.clear()
-        self._pedal_held = []
-        self._midi_notes.clear()
-        self._midi_sustained = []
-        self._drone_voices = []
-        self.drone_on = False
+        self._stop_everything()
         self._msg(_("All sound stopped"))
 
     @script(description=_("Open the menu bar (File, Play, Instrument, Effects, and more)"))
@@ -2867,10 +2970,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                             add_items(sub, it.children)
                             wxmenu.AppendSubMenu(sub, it.label)
                         else:
-                            label = it.label
-                            if it.shortcut_hint:
-                                label = u"%s\t%s" % (it.label, it.shortcut_hint)
-                            mi = wxmenu.Append(wx.ID_ANY, label)
+                            mi = wxmenu.Append(wx.ID_ANY, it.full_label())
                             if it.callback:
                                 id_cb[mi.GetId()] = it.callback
 
@@ -2918,7 +3018,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             try:
                 self.midi_in.close()
             except Exception:
-                pass
+                _log_failure("the MIDI keyboard did not close cleanly")
+            self._midi_let_go()
             self._msg(_("MIDI keyboard disconnected"))
             return
         # create the input handler if needed
@@ -2928,7 +3029,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 on_note_off=self._midi_note_off,
                 on_control=self._midi_control,
                 on_pitchbend=self._midi_pitchbend,
-                on_program=self._midi_program)
+                on_program=self._midi_program,
+                on_lost=self._midi_lost)
         devices = self.midi_in.list_devices()
         if not devices:
             self._msg(_("No MIDI keyboard was found. Connect one and try again."))
@@ -3003,66 +3105,42 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     def _midi_freq(self, note):
         """Turn a MIDI note number into the pitch to play, honoring the
-        'snap to maqam' option and any active pitch-bend."""
+        'snap to maqam' option. The wheel is applied to the sounding voice."""
         base = MIDI_IN.midi_note_to_freq(note) if MIDI_IN else 440.0
         if getattr(self, "midi_snap", True):
             base = MIDI_IN.snap_freq_to_scale(base, self._scale_freqs_for_snapping())
-        bend = getattr(self, "_midi_bend", 0.0)
-        if bend:
-            # pitch-bend range: +/- 2 semitones (standard)
-            base *= 2 ** (bend * 2.0 / 12.0)
         return base
 
     def _midi_note_on(self, note, velocity):
         """A key was pressed on the hardware MIDI keyboard."""
-        freq = self._midi_freq(note)
         # Honour the key's VELOCITY. The old code dropped it, so every note from a
-        # touch-sensitive keyboard came out at the same loudness — which rather
+        # touch-sensitive keyboard came out at the same loudness, which rather
         # defeats the point of playing on real keys.
         try:
-            vel = int(velocity)
+            vel = max(1, min(127, int(velocity)))
         except Exception:
             vel = 100
-        vel = max(1, min(127, vel))
         self._cur_velocity = vel
+        # the same key again without a note-off between (some controllers do this)
+        self._release_voice(self._midi_notes.pop(note, None))
         try:
-            if getattr(self, "_sf_active", False) and self.sf_engine is not None:
-                h = self.sf_engine.note_on(freq, velocity=vel)
-                self._midi_notes[note] = ("sf", h)
-            else:
-                inst = SYNTH.INSTRUMENTS[self.instrument]
-                if inst.get("sustain", False) and not self.no_sustain:
-                    h = self.synth.play(self.instrument, freq, short=False,
-                                        loop=True, velocity=vel)
-                    self._midi_notes[note] = h
-                else:
-                    self.synth.play(self.instrument, freq, short=self.no_sustain,
-                                    velocity=vel)
-                    self._midi_notes[note] = None
+            if self._playing_drum_kit():
+                self._capture_drum(note, vel)
+                self.synth.play_drum(note, velocity=vel)
+                return
+            freq = self._midi_freq(note)
+            self._capture_note(freq, vel)
+            self._midi_notes[note] = self._start_voice(freq, vel)
         except Exception:
-            pass
+            _log_failure("a note from the MIDI keyboard could not be played")
 
     def _midi_note_off(self, note):
-        # if the sustain pedal is down, hold the note until the pedal lifts
-        if getattr(self, "_midi_sustain", False):
-            h = self._midi_notes.pop(note, None)
-            if h is not None:
-                self._midi_sustained.append(h)
+        handle = self._midi_notes.pop(note, None)
+        if handle is not None and self._midi_sustain:
+            # the pedal is down: hold the note until it lifts
+            self._midi_sustained.append(handle)
             return
-        handle = self._midi_notes.pop(note, "missing")
-        self._release_midi_handle(handle)
-
-    def _release_midi_handle(self, handle):
-        if handle in (None, "missing"):
-            return
-        try:
-            if isinstance(handle, tuple) and handle[0] == "sf":
-                if handle[1] is not None and self.sf_engine is not None:
-                    self.sf_engine.note_off(handle[1])
-            else:
-                self.synth.release(handle)
-        except Exception:
-            pass
+        self._release_voice(handle)
 
     def _midi_control(self, controller, value):
         """Handle MIDI control changes: sustain pedal (CC64) is the main one."""
@@ -3071,21 +3149,37 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._midi_sustain = down
             if not down:
                 # pedal released: release everything that was being sustained
-                for h in self._midi_sustained:
-                    self._release_midi_handle(h)
-                self._midi_sustained = []
+                held, self._midi_sustained = self._midi_sustained, []
+                for h in held:
+                    self._release_voice(h)
 
     def _midi_pitchbend(self, norm):
-        """Pitch-bend wheel moved (norm is -1.0..1.0). Affects subsequent notes;
-        for simplicity we don't retune already-sounding notes."""
-        self._midi_bend = norm
+        """Pitch-bend wheel moved (norm is -1.0..1.0): slide the sounding notes."""
+        self._midi_bend = max(-1.0, min(1.0, float(norm)))
+        self._apply_bend(self._total_bend())
+
+    def _midi_let_go(self):
+        """The MIDI keyboard is gone: its note-off, pedal-up and wheel-centre
+        messages will never come now."""
+        held = list(self._midi_notes.values()) + self._midi_sustained
+        self._midi_notes.clear()
+        self._midi_sustained = []
+        self._midi_sustain = False
+        for h in held:
+            self._release_voice(h)
+        self._midi_pitchbend(0.0)
+
+    def _midi_lost(self, name=""):
+        self._midi_let_go()
+        # Translators: the MIDI keyboard was unplugged while in use
+        self._msg(_("MIDI keyboard disconnected: {name}").format(name=name))
 
     def _midi_program(self, program):
         """A program-change message from the controller selects an instrument."""
         if getattr(self, "_sf_active", False):
-            self._select_instrument(program % 128)
+            self._run_on_main(self._select_instrument, program % 128)
         else:
-            self._select_instrument(program % len(SYNTH.INSTRUMENTS))
+            self._run_on_main(self._select_instrument, program % len(SYNTH.INSTRUMENTS))
 
     @script(description=_("Open the enhanced WebAudio engine (experimental; needs a browser engine on the system)"))
     def script_openWebAudio(self, gesture):
@@ -3114,6 +3208,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._stop_everything()
         except Exception:
             pass
+        self._sfz_active = False
+        self._vst_as_instrument = False
         if mode == "builtin":
             self._sf_active = False
             self._msg(_("Built-in engine"))
@@ -3218,8 +3314,17 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             # start the SoundFont at the user's current master volume, not a fixed
             # level, so the volume keys keep their effect after the engine loads.
             self.sf_engine.set_master(getattr(self, "master_volume", 0.9))
+            self.sf_engine.set_reverb(getattr(self, "reverb_on", False),
+                                      getattr(self, "reverb_amount", 0.25))
         except Exception:
             pass
+        # an SFZ instrument and the effects rack play through this engine's output
+        attach = getattr(self, "_attach_sound_hooks", None)
+        if attach is not None:
+            try:
+                attach()
+            except Exception:
+                _log_failure("the effects did not follow to the new SoundFont")
         return True
 
     @script(description=_("Play the current scale ascending and descending"))
@@ -3233,16 +3338,23 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         m = MAQ.MAQAMS[self.maqam]
         self._msg(_("Tonic {t}").format(t=m["tonic"]))
 
+    def _octave_keys_allowed(self):
+        if _cfg("octaveShiftKeys", True):
+            return True
+        # Translators: spoken when an octave key is pressed but switched off
+        self._msg(_("The octave keys are turned off in the Maqamusic settings."))
+        return False
+
     @script(description=_("Shift the whole keyboard up an octave"))
     def script_octaveUp(self, gesture):
-        if not _cfg("octaveShiftKeys", True):
+        if not self._octave_keys_allowed():
             return
         self.octave_shift = min(2, self.octave_shift + 1)
         self._msg(_("Octave {n}").format(n=("+%d" % self.octave_shift) if self.octave_shift > 0 else str(self.octave_shift)))
 
     @script(description=_("Shift the whole keyboard down an octave"))
     def script_octaveDown(self, gesture):
-        if not _cfg("octaveShiftKeys", True):
+        if not self._octave_keys_allowed():
             return
         self.octave_shift = max(-2, self.octave_shift - 1)
         self._msg(_("Octave {n}").format(n=("+%d" % self.octave_shift) if self.octave_shift > 0 else str(self.octave_shift)))
@@ -3396,10 +3508,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 def worker(report, should_cancel):
                     report(0.0, _("Reading the audio..."))
                     score, info = TRANSCRIBE.transcribe_file(
-                        in_path, a4=440.0, maqam_mode=maqam_mode, sensitivity=sens,
+                        in_path, a4=self._a4(), maqam_mode=maqam_mode, sensitivity=sens,
                         detect_tempo=detect_tempo, min_ms=min_ms,
                         progress=lambda f: report(f, _("Finding notes... {p}%").format(p=int(f * 100))),
                         should_cancel=should_cancel)
+                    if should_cancel():
+                        return info   # cancelled: leave no half-made file behind
                     report(0.98, _("Writing the MIDI file..."))
                     data = MIDIFILE.write_midi(score)
                     with open(out_path, "wb") as f:
@@ -3488,7 +3602,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     width = bool(_cfg("stereoWidth", True))
                     written, info = RENDERAUDIO.render_score(
                         score, out_path, backend=backend, sf_engine=sf_engine,
-                        a4=440.0, bitrate=bitrate, tail_seconds=tail,
+                        a4=self._a4(), bitrate=bitrate, tail_seconds=tail,
                         stereo_width=width,
                         progress=lambda f: report(f, _("Rendering... {p}%").format(p=int(f * 100))),
                         should_cancel=should_cancel)
@@ -3607,6 +3721,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     # ---------- multi-track overdub (layering) ----------
 
+    @staticmethod
+    def _a4():
+        """The concert pitch in use, in Hz."""
+        try:
+            return float(MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR)
+        except Exception:
+            return 440.0
+
     def _ensure_session(self):
         if SESSION is None or SCORE is None:
             return False
@@ -3658,153 +3780,118 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._msg(_("Layering isn't available in this copy of the add-on."))
             return
         sess = self._session
+        # pressed again while counting in: the player changed their mind
+        if self._count_in is not None:
+            self._count_in.set()
+            self._count_in = None
+            # Translators: the count-in before recording a layer was called off
+            self._msg(_("Layer cancelled."))
+            return
         # if we're currently capturing, finish and commit the layer
         if sess.state in (SESSION.RECORDING, SESSION.OVERDUBBING):
-            # stop the backing playback if any
-            if self._session_player is not None:
-                try:
-                    self._session_player.stop()
-                except Exception:
-                    pass
+            self._stop_session_playback()
             idx = sess.stop()
-            n = sess.layer_count()
             if idx is not None:
+                if self._layer_is_drums:
+                    track = sess.score.tracks[idx]
+                    track.is_percussion, track.channel = True, 9
                 self._msg(_("Layer {num} saved. {total} layers in all.").format(
-                    num=idx + 1, total=n))
+                    num=idx + 1, total=sess.layer_count()))
             else:
                 self._msg(_("Layer discarded (nothing was played)."))
             return
         # otherwise start a new layer
-        locked = sess.tempo_locked
-        if not locked:
+        if not sess.tempo_locked:
             sess.set_tempo(float(self.bpm))
-        # Each layer remembers the instrument chosen when it was recorded, so a
-        # multi-layer piece can mix instruments (layer 1 oud, layer 2 ney, ...).
-        # We store the built-in synth's instrument index as the track program;
-        # playback is multi-timbral and sets each track's instrument in turn.
-        program = self._current_layer_program()
-        first = sess.layer_count() == 0
-        count_in = getattr(self, "layer_count_in", True)
-        if count_in:
+        if getattr(self, "layer_count_in", True):
             # play a 4-click count-in at the session tempo, then begin. Running
             # on a thread keeps NVDA responsive; capture starts when it ends.
             self._msg(_("Counting in."))
-            threading.Thread(
-                target=self._layer_count_in_then_start,
-                args=(first, program), daemon=True).start()
+            stop = self._count_in = threading.Event()
+            threading.Thread(target=self._layer_count_in_then_start,
+                             args=(stop, float(sess.tempo_bpm)), daemon=True).start()
         else:
-            self._begin_layer(first, program)
+            self._begin_layer()
 
-    def _layer_count_in_then_start(self, first, program):
+    def _layer_count_in_then_start(self, stop, bpm):
         """Play four metronome beats, then start recording the layer in time."""
-        try:
-            beat = 60.0 / max(50.0, float(self.bpm))
-            for i in range(4):
-                use_sf = getattr(self, "_sf_active", False) and self.sf_engine is not None
-                accent = (i == 0)
-                try:
-                    if use_sf:
-                        self.sf_engine.play_perc(1320.0 if accent else 990.0, 115,
-                                                 velocity=110 if accent else 80)
-                    else:
-                        self.synth.play_tone(1320.0 if accent else 880.0,
-                                             partials=[1], decay=0.06,
-                                             amp=0.25 if accent else 0.18)
-                except Exception:
-                    pass
-                time.sleep(beat)
-            # back on the main flow: start capture + backing playback
-            self._begin_layer(first, program)
-        except Exception:
-            pass
+        beat = 60.0 / max(20.0, bpm)
+        due = _time_now()
+        for i in range(4):
+            accent = (i == 0)
+            try:
+                if getattr(self, "_sf_active", False) and self.sf_engine is not None:
+                    self.sf_engine.play_perc(1320.0 if accent else 990.0, 115,
+                                             velocity=110 if accent else 80)
+                else:
+                    self.synth.play_tone(1320.0 if accent else 880.0,
+                                         partials=[1], decay=0.06,
+                                         amp=0.25 if accent else 0.18)
+            except Exception:
+                _log_failure("a count-in click failed")
+            # wait for a moment, not for a length of time, or each beat comes a
+            # little later than the last
+            due += beat
+            if stop.wait(max(0.0, due - _time_now())):
+                return
+        if self._count_in is stop:
+            self._count_in = None
+            self._begin_layer()
 
-    def _begin_layer(self, first, program):
+    def _begin_layer(self):
         sess = self._session
         if sess is None:
             return
-        inst_name = self._instrument_name_for_program(program)
-        if first:
+        # Each layer remembers the instrument chosen when it was recorded, so a
+        # multi-layer piece can mix instruments (layer 1 oud, layer 2 ney, ...).
+        program = self._current_layer_program()
+        inst_name = self._current_instrument_name()
+        self._layer_is_drums = self._playing_drum_kit()
+        if sess.layer_count() == 0:
             sess.start_first_layer(name=_("Layer 1"), program=program)
             self._msg(_("Recording the first layer with {inst}. Play, then press again to keep it.").format(inst=inst_name))
         else:
             # Start overdub capture, then start the backing layers, and align the
-            # capture clock to the exact instant the backing actually begins — so
+            # capture clock to the exact instant the backing actually begins, so
             # the new layer lines up with the ones underneath it with no drift.
             sess.start_overdub(program=program)
             self._start_session_playback(sync_session_clock=True)
             self._msg(_("Overdubbing layer {num} with {inst}. The earlier layers are playing. Play along.").format(
                 num=sess.layer_count() + 1, inst=inst_name))
 
-    def _instrument_name_for_program(self, program):
-        """A readable instrument name for the value stored with a layer."""
-        try:
-            if getattr(self, "_sf_active", False):
-                if self.sf_engine is not None and hasattr(self.sf_engine, "program_name"):
-                    return self.sf_engine.program_name(program)
-                return _("instrument {n}").format(n=program)
-            if 0 <= program < len(SYNTH.INSTRUMENTS):
-                return SYNTH.INSTRUMENTS[program]["n"]
-        except Exception:
-            pass
-        return _("instrument {n}").format(n=program)
+    def _playing_drum_kit(self):
+        return self.instrument == getattr(SYNTH, "PERCUSSION_INDEX", None)
+
+    def _current_instrument_name(self):
+        """The name of the instrument the keys play now."""
+        if (getattr(self, "_sf_active", False) and SF_ENGINE is not None
+                and not self._playing_drum_kit()):
+            return SF_ENGINE.GM_NAMES[int(self.sf_program) % 128]
+        return SYNTH.INSTRUMENTS[self.instrument]["n"]
 
     def _current_layer_program(self):
-        """The instrument identifier stored with a layer recorded right now. For
-        the built-in synth this is its instrument index; for the SoundFont engine
-        it is the GM program. Both are reproduced on playback by the engine's
-        set_program, so each layer keeps its own voice."""
+        """The General MIDI program stored with a layer recorded right now. For a
+        built-in instrument, also remember which one it was, so the layer comes
+        back with exactly that sound."""
         if getattr(self, "_sf_active", False):
             return int(self.sf_program)
-        return int(self.instrument)
+        program = _builtin_to_gm(int(self.instrument))
+        self._layer_voices[program] = int(self.instrument)
+        return program
 
     def _start_session_playback(self, sync_session_clock=False):
-        """Play the session's existing layers through the active engine while the
-        user overdubs the next one. Playback is multi-timbral, so each committed
-        layer sounds with the instrument it was recorded with.
+        """Play the session's existing layers through the active engine.
 
         When sync_session_clock is set, the session's capture clock is realigned
         to the exact instant this backing playback begins sounding, so the new
         overdub layer lines up with the layers underneath it with no drift."""
-        if PLAYER is None or self._session is None:
+        if self._session is None:
             return
-        # stop any prior playback first so layers never pile up over each other
-        self._stop_session_playback()
-        try:
-            a4 = float(MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR)
-        except Exception:
-            a4 = 440.0
-        engine = self._make_engine()
-        try:
-            if (MIDIPLAYER is not None and hasattr(engine, "set_program")
-                    and self._score_is_multitimbral(self._session.score)):
-                self._session_player = MIDIPLAYER.MultiTimbralPlayer(engine, a4=a4)
-            else:
-                self._session_player = PLAYER.ScorePlayer(engine, a4=a4)
-        except Exception:
-            self._session_player = PLAYER.ScorePlayer(engine, a4=a4)
-        # when the backing finishes, auto-commit the overdub layer
-        self._session_player.on_finished = self._on_session_backing_finished
-        # align the capture clock to the moment audio truly begins
-        if sync_session_clock and hasattr(self._session_player, "on_started"):
-            def _sync(start_wall, sess=self._session):
-                try:
-                    sess.set_clock_start(start_wall)
-                except Exception:
-                    pass
-            try:
-                self._session_player.on_started = _sync
-            except Exception:
-                pass
-        # play a snapshot of the committed score (existing layers only)
-        try:
-            self._session_player.play(self._session.score)
-        except Exception:
-            pass
-
-    def _on_session_backing_finished(self):
-        # the backing tracks finished; if still overdubbing, keep capturing until
-        # the user presses the key again (they may want a tail). Nothing forced.
-        pass
+        # Overdubbing plays the backing once: a loop would restart the count.
+        self._play_loaded_score(
+            self._session.score,
+            on_started=self._session.set_clock_start if sync_session_clock else None,
+            may_loop=not sync_session_clock)
 
     @script(description=_("Layering: play back all recorded layers together"))
     def script_playLayers(self, gesture):
@@ -3826,7 +3913,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if not self._ensure_session() or self._session.layer_count() == 0:
             self._msg(_("No layers to remove."))
             return
+        if self._session.state != SESSION.IDLE:
+            self._msg(_("Finish the current layer first."))
+            return
         self._session.remove_last_layer()
+        self._forget_mixer_strips(self._session.layer_count())
         self._msg(_("Last layer removed. {n} remaining.").format(
             n=self._session.layer_count()))
 
@@ -3846,13 +3937,23 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if not self._ensure_session() or self._session.layer_count() == 0:
             self._msg(_("There are no layers to clear."))
             return
-        if self._session_player is not None:
-            try:
-                self._session_player.stop()
-            except Exception:
-                pass
+        self._stop_session_playback()
         self._session.clear()
+        self._forget_mixer_strips(0)
         self._msg(_("All layers cleared."))
+
+    def _forget_mixer_strips(self, count):
+        """Drop the mixer settings and fades of layers from number count on, so a
+        new layer does not start out muted, panned or faded like the one it
+        replaces."""
+        if self._session_mixer is not None:
+            self._session_mixer.strips = [
+                x for x in self._session_mixer.strips if x.track_index < count]
+        if self._session_automation is not None:
+            self._session_automation.lanes = [
+                x for x in self._session_automation.lanes
+                if x.target.get("track", 0) < count]
+        self._mix_sel = max(0, min(self._mix_sel, count - 1))
 
     # ---------- mixer: per-layer volume, pan, mute, solo ----------
 
@@ -3891,9 +3992,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if abs(pan) < 0.05:
             pan_txt = _("centre")
         elif pan < 0:
-            pan_txt = _("left {pct}%").format(pct=int(abs(pan) * 100))
+            pan_txt = _("left {pct}%").format(pct=int(round(abs(pan) * 100)))
         else:
-            pan_txt = _("right {pct}%").format(pct=int(pan * 100))
+            pan_txt = _("right {pct}%").format(pct=int(round(pan * 100)))
         flags = []
         if s.mute:
             flags.append(_("muted"))
@@ -3947,9 +4048,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if abs(s.pan) < 0.05:
             self._msg(_("Layer {num} pan centre").format(num=self._mix_sel + 1))
         elif s.pan < 0:
-            self._msg(_("Layer {num} pan left {pct}%").format(num=self._mix_sel + 1, pct=int(abs(s.pan) * 100)))
+            self._msg(_("Layer {num} pan left {pct}%").format(num=self._mix_sel + 1, pct=int(round(abs(s.pan) * 100))))
         else:
-            self._msg(_("Layer {num} pan right {pct}%").format(num=self._mix_sel + 1, pct=int(s.pan * 100)))
+            self._msg(_("Layer {num} pan right {pct}%").format(num=self._mix_sel + 1, pct=int(round(s.pan * 100))))
 
     @script(description=_("Mixer: mute or unmute the selected layer"))
     def script_mixToggleMute(self, gesture):
@@ -3983,27 +4084,29 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self._sync_mixer_strips()
         # render the mix into a Score whose velocities carry the fader/mute/solo
         try:
-            mixed = MIXING.apply_to_score(self._session.score, self._session_mixer,
-                                          automation=self._session_automation,
-                                          score_module=SCORE)
+            mixed = self._mix_score(self._session.score)
         except Exception:
+            _log_failure("could not build the mix")
             self._msg(_("Could not build the mix."))
             return
         if not mixed.tracks or not mixed.all_notes():
             self._msg(_("The mix is silent — check your mutes and solos."))
             return
-        # Build a per-instrument pan map from the mixer strips so panning is
-        # actually heard: each track's program maps to its strip's pan. (The
-        # multi-timbral player applies pan when it switches to that program.)
-        pan_map = {}
-        try:
-            for i, tr in enumerate(mixed.tracks):
-                if i < len(self._session_mixer.strips):
-                    pan_map[tr.program] = float(self._session_mixer.strips[i].pan)
-        except Exception:
-            pan_map = {}
-        self._play_loaded_score(mixed, pan_map=pan_map)
+        self._play_loaded_score(mixed)
         self._msg(_("Playing the mix: {n} layers.").format(n=len(mixed.tracks)))
+
+    def _mix_score(self, score):
+        """A copy of score with the mixer and fades worked in. Tracks that end up
+        silent are left out."""
+        mixed = MIXING.apply_to_score(score, self._session_mixer,
+                                      automation=self._session_automation,
+                                      score_module=SCORE)
+        # say again which parts are drums, or they are played as piano notes
+        audible = self._session_mixer.snapshot()["tracks"]
+        kept = [t for i, t in enumerate(score.tracks) if i in audible]
+        for new, old in zip(mixed.tracks, kept):
+            new.channel, new.is_percussion = old.channel, old.is_percussion
+        return mixed
 
     @script(description=_("Mixer: reset the selected layer to default volume and pan"))
     def script_mixReset(self, gesture):
@@ -4089,30 +4192,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if ARRANGEMENT is None:
             self._msg(_("Arrangement isn't available in this copy of the add-on."))
             return
-        reps = getattr(self, "_arrange_reps", 2)
+        reps = self._arrange_reps
         try:
-            arr = ARRANGEMENT.Arrangement(
-                ticks_per_quarter=self._session.score.ticks_per_quarter)
-            # carry the tempo
-            try:
-                tempos = getattr(self._session.score, "tempos", None)
-                if tempos and getattr(tempos[0], "bpm", None):
-                    arr.tempo_bpm = tempos[0].bpm
-            except Exception:
-                pass
-            # make one clip per layer (track), then place each clip `reps` times
-            # back-to-back on its own track, so the whole block repeats.
-            block_len = self._session.score.length_ticks()
-            for ti, tr in enumerate(self._session.score.tracks):
-                clip = ARRANGEMENT.Clip(name="layer%d" % ti, length_ticks=block_len)
-                for nt in tr.notes:
-                    clip.add_note(nt.copy())
-                arr.add_clip(clip)
-                first = arr.place(clip, 0, track_index=ti)
-                if reps > 1:
-                    arr.repeat(first, reps - 1)
-            flat = arr.flatten()
+            flat = self._build_arrangement(reps)
         except Exception:
+            _log_failure("could not build the arrangement")
             self._msg(_("Could not build the arrangement."))
             return
         if not flat.all_notes():
@@ -4122,13 +4206,34 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         try:
             if self._session_mixer is not None:
                 self._sync_mixer_strips()
-                flat = MIXING.apply_to_score(flat, self._session_mixer,
-                                             automation=self._session_automation,
-                                             score_module=SCORE)
+                flat = self._mix_score(flat)
         except Exception:
-            pass
+            _log_failure("the arrangement plays without the mix")
         self._play_score_now(flat)
         self._msg(_("Playing your piece {reps} times through.").format(reps=reps))
+
+    def _build_arrangement(self, reps):
+        """The layers as one block, played reps times over, as a Score."""
+        source = self._session.score
+        arr = ARRANGEMENT.Arrangement(ticks_per_quarter=source.ticks_per_quarter)
+        arr.tempo_bpm = source.tempos[0].bpm
+        # Repeat whole beats, or the second time round comes in off the beat.
+        beat = source.ticks_per_quarter
+        block_len = max(beat, -(-source.length_ticks() // beat) * beat)
+        for ti, tr in enumerate(source.tracks):
+            clip = ARRANGEMENT.Clip(name="layer%d" % ti, length_ticks=block_len)
+            for nt in tr.notes:
+                clip.add_note(nt.copy())
+            arr.add_clip(clip)
+            first = arr.place(clip, 0, track_index=ti)
+            if reps > 1:
+                arr.repeat(first, reps - 1)
+        flat = arr.flatten()
+        # a clip holds only notes; give each track back its instrument
+        for new, old in zip(flat.tracks, source.tracks):
+            new.name, new.program, new.pan = old.name, old.program, old.pan
+            new.channel, new.is_percussion = old.channel, old.is_percussion
+        return flat
 
     @script(description=_("Arrangement: more repeats"))
     def script_arrangeMore(self, gesture):
@@ -4151,27 +4256,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if ARRANGEMENT is None or MIDIFILE is None:
             self._msg(_("Arrangement export isn't available in this copy of the add-on."))
             return
-        reps = getattr(self, "_arrange_reps", 2)
         try:
-            arr = ARRANGEMENT.Arrangement(
-                ticks_per_quarter=self._session.score.ticks_per_quarter)
-            try:
-                tempos = getattr(self._session.score, "tempos", None)
-                if tempos and getattr(tempos[0], "bpm", None):
-                    arr.tempo_bpm = tempos[0].bpm
-            except Exception:
-                pass
-            block_len = self._session.score.length_ticks()
-            for ti, tr in enumerate(self._session.score.tracks):
-                clip = ARRANGEMENT.Clip(name="layer%d" % ti, length_ticks=block_len)
-                for nt in tr.notes:
-                    clip.add_note(nt.copy())
-                arr.add_clip(clip)
-                first = arr.place(clip, 0, track_index=ti)
-                if reps > 1:
-                    arr.repeat(first, reps - 1)
-            flat = arr.flatten()
+            flat = self._build_arrangement(self._arrange_reps)
         except Exception:
+            _log_failure("could not build the arrangement")
             self._msg(_("Could not build the arrangement."))
             return
         self._export_score_midi(flat, "maqam_arrangement.mid")
@@ -4301,45 +4389,43 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         otherwise a synth adapter."""
         if getattr(self, "_sf_active", False) and self.sf_engine is not None:
             return self.sf_engine
-        return PLAYER.EngineAdapter(self.synth, self.instrument)
+        return _BuiltinEngine(self.synth, self.instrument, self._layer_voices)
 
     def _stop_session_playback(self):
         """Stop any in-progress score/MIDI/layer/mix playback and silence its
         voices, so a new performance never overlaps an old one. Safe to call when
         nothing is playing. Also clears any loop so a stopped piece stays stopped."""
-        # disarm looping so a finishing player doesn't restart after we stop it
-        prev_loop = getattr(self, "_loop_playback", False)
-        self._loop_playback = False
-        player = getattr(self, "_session_player", None)
-        if player is not None:
-            try:
-                player.on_finished = None
-            except Exception:
-                pass
-            try:
-                player.stop()
-            except Exception:
-                pass
-        self._session_player = None
-        # silence whichever engine could be sounding
-        if getattr(self, "sf_engine", None) is not None:
-            try:
-                self.sf_engine.stop_all()
-            except Exception:
-                pass
-            # leave file mode so live keyboard play returns to low latency
-            try:
-                if hasattr(self.sf_engine, "set_file_mode"):
-                    self.sf_engine.set_file_mode(False)
-            except Exception:
-                pass
+        player, self._session_player = self._session_player, None
+        self._playing_score = None
+        if player is None:
+            return
+        # a finishing player must neither loop nor tidy up after itself now
+        player.on_finished = None
         try:
-            if getattr(self, "mixer", None) is not None:
-                self.mixer.clear_voices()
+            player.stop()
         except Exception:
-            pass
-        # restore the user's loop preference (we only disarmed it for the stop)
-        self._loop_playback = prev_loop
+            _log_failure("the player did not stop")
+        engine = getattr(player, "engine", None)
+        if engine is self.sf_engine and engine is not None:
+            try:
+                engine.stop_all()
+            except Exception:
+                pass
+        self._playback_over(engine)
+
+    def _playback_over(self, engine):
+        """Give the engine back to the live keyboard: its short, quick queue
+        instead of the deep one files use, and the instrument the player chose
+        instead of the last one the file used."""
+        if engine is None:
+            return
+        try:
+            if hasattr(engine, "set_file_mode"):
+                engine.set_file_mode(False)
+            if engine is self.sf_engine:
+                engine.set_program(int(self.sf_program))
+        except Exception:
+            _log_failure("the engine was not handed back")
 
     def _score_is_multitimbral(self, score):
         """True if the score has more than one distinct instrument, or a drum
@@ -4355,12 +4441,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             return False
 
-    def _play_loaded_score(self, score, pan_map=None, prefer_soundfont=False):
+    def _play_loaded_score(self, score, pan_map=None, prefer_soundfont=False,
+                           on_started=None, may_loop=True):
         """Play any Score (a loaded MIDI, a mix, a transform result) through the
         best available player: multi-timbral when the engine can switch programs
         and the music is multi-instrument, otherwise the plain score player. When
         loop playback is on, the player restarts itself at the end. An optional
-        pan_map (program -> pan) places each instrument in the stereo image.
+        pan_map (program -> pan) places instruments whose track has no pan of its
+        own. on_started is called with the moment the music really begins.
 
         When prefer_soundfont is set (MIDI-file playback), the SoundFont engine is
         used so every part sounds with its exact original General MIDI instrument
@@ -4370,22 +4458,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         Any playback already in progress is stopped first, so re-applying an
         effect (or pressing play again) never leaves two performances sounding at
         once over each other."""
+        if PLAYER is None:
+            return
         # stop and silence whatever is currently playing before starting anew
         self._stop_session_playback()
-        # if no explicit pan map was given (e.g. playing a loaded MIDI file
-        # directly), build one from the tracks' own pan (CC10 captured at parse),
-        # so the file plays in the stereo image it was authored with.
-        if pan_map is None:
-            try:
-                pm = {}
-                for tr in score.tracks:
-                    p = float(getattr(tr, "pan", 0.0))
-                    if abs(p) > 0.02:
-                        pm[tr.program] = p
-                if pm:
-                    pan_map = pm
-            except Exception:
-                pass
         try:
             a4 = float(MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR)
         except Exception:
@@ -4414,71 +4490,40 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             pass
         use_mt = (MIDIPLAYER is not None and hasattr(engine, "set_program")
                   and self._score_is_multitimbral(score))
-        try:
-            if use_mt:
-                self._session_player = MIDIPLAYER.MultiTimbralPlayer(engine, a4=a4)
-                if pan_map:
-                    try:
-                        self._session_player.set_pan_map(pan_map)
-                    except Exception:
-                        pass
-            else:
-                self._session_player = PLAYER.ScorePlayer(engine, a4=a4)
-                # single-instrument: apply the one pan directly to the engine
-                if pan_map and hasattr(engine, "set_pan"):
-                    try:
-                        engine.set_pan(list(pan_map.values())[0])
-                    except Exception:
-                        pass
-            if getattr(self, "_loop_playback", False):
-                # when the piece ends, start it again — unless playback was
-                # stopped, in which case the player won't fire on_finished.
-                self._loop_score_ref = score
-                self._session_player.on_finished = self._on_loop_finished
-            self._session_player.play(score)
-        except Exception:
-            # last-resort: plain player
-            try:
-                self._session_player = PLAYER.ScorePlayer(engine, a4=a4)
-                self._session_player.play(score)
-            except Exception:
-                pass
+        if use_mt:
+            player = MIDIPLAYER.MultiTimbralPlayer(engine, a4=a4)
+            if pan_map:
+                player.set_pan_map(pan_map)
+        else:
+            player = PLAYER.ScorePlayer(engine, a4=a4)
 
-    def _on_loop_finished(self):
-        """Restart the loop if loop playback is still on. Runs from the player's
-        finished callback (a background thread); guarded so a stop ends it."""
-        if not getattr(self, "_loop_playback", False):
-            return
-        score = getattr(self, "_loop_score_ref", None)
-        if score is None:
-            return
+        def _finished():
+            # Runs on the player's thread when the end is reached, not on a stop.
+            # The loop setting is read here, so it can change while playing.
+            if self._session_player is not player:
+                return
+            if may_loop and self._loop_playback:
+                player.play(score)
+            else:
+                self._playing_score = None
+                self._playback_over(engine)
+        player.on_finished = _finished
+        if on_started is not None:
+            player.on_started = on_started
+        self._playing_score = score
+        self._session_player = player
         try:
-            # small guard against a tight error loop
-            self._session_player.play(score)
+            player.play(score)
         except Exception:
-            pass
+            _log_failure("playback did not start")
+            self._stop_session_playback()
 
     @script(description=_("MIDI player: turn looping on or off (repeat the file or piece when it ends)"))
     def script_toggleLoop(self, gesture):
         if not V3_FEATURES_ENABLED:
             return
         self._loop_playback = not self._loop_playback
-        if self._loop_playback:
-            # if something is already playing, attach the loop callback now
-            if self._session_player is not None and getattr(self._session_player, "is_playing", False):
-                self._loop_score_ref = self._loaded_score
-                try:
-                    self._session_player.on_finished = self._on_loop_finished
-                except Exception:
-                    pass
-            self._msg(_("Looping on."))
-        else:
-            if self._session_player is not None:
-                try:
-                    self._session_player.on_finished = None
-                except Exception:
-                    pass
-            self._msg(_("Looping off."))
+        self._msg(_("Looping on.") if self._loop_playback else _("Looping off."))
 
     @script(description=_("MIDI player: toggle playing MIDI files through the SoundFont engine (like a normal media player)"))
     def script_toggleSoundfontForMidi(self, gesture):
@@ -4516,21 +4561,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if SCORE is None or MIDIFILE is None:
             self._msg(_("MIDI export isn't available in this copy of the add-on."))
             return
-        if not self.recorded:
+        if self._loaded_score is None and not self.recorded:
             self._msg(_("Nothing to export"))
             return
-        if self.recording:
-            self.recording = False
-        gm = 24
-        try:
-            a4 = float(MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR)
-        except Exception:
-            a4 = 440.0
-        try:
-            score = SCORE.recording_to_score(self.recorded, gm_program=gm,
-                                             tempo_bpm=float(self.bpm), a4=a4)
-        except Exception:
-            self._msg(_("Could not prepare the MIDI data"))
+        # like every studio command: the loaded file if there is one
+        score = self._current_recording_score()
+        if score is None:
             return
         self._export_score_midi(score, "maqam_recording.mid")
 
@@ -4571,7 +4607,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     # ---------- 3.0 studio: a recording as a Score ----------
 
-    def _current_recording_score(self, gm_program=24):
+    def _current_recording_score(self, gm_program=None):
         """Return the Score the studio commands should act on.
 
         If a MIDI file (or other Score) has been loaded, that is used — so any
@@ -4585,10 +4621,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return None
         # prefer a loaded file
         if self._loaded_score is not None:
-            try:
-                return self._copy_score(self._loaded_score)
-            except Exception:
-                return self._loaded_score
+            return self._copy_score(self._loaded_score)
         # else fall back to the live recording
         if not self.recorded:
             self._msg(_("Record something first (NVDA+Control+E) or open a MIDI file (NVDA+Alt+O), then try again."))
@@ -4600,36 +4633,47 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             a4 = 440.0
         try:
-            return SCORE.recording_to_score(self.recorded, gm_program=gm_program,
-                                            tempo_bpm=float(self.bpm), a4=a4)
+            return self._recording_to_score(gm_program, a4)
         except Exception:
+            _log_failure("could not turn the recording into a score")
             self._msg(_("Could not prepare the recording."))
             return None
 
+    def _recording_to_score(self, gm_program, a4):
+        """The recording as a Score: one track per instrument played, and a drum
+        track for hits on the Percussion Kit."""
+        score = SCORE.Score()
+        score.set_tempo(float(self.bpm))
+        parts, drums = {}, []
+        for event in sorted(self.recorded, key=lambda e: e[0]):
+            if isinstance(event[2], (tuple, list)):
+                # a drum's key number travels as a pitch
+                drums.append((event[0], event[1], a4 * 2 ** ((event[2][1] - 69) / 12.0)))
+            else:
+                parts.setdefault(event[1], []).append(event)
+        for inst, events in list(parts.items()) + ([(None, drums)] if drums else []):
+            if inst is None:
+                program = 0
+            elif gm_program is not None:
+                program = gm_program
+            elif getattr(self, "_sf_active", False):
+                program = int(self.sf_program)
+            else:
+                program = _builtin_to_gm(inst)
+                self._layer_voices[program] = inst
+            track = SCORE.recording_to_score(events, gm_program=program,
+                                             tempo_bpm=float(self.bpm), a4=a4).tracks[0]
+            score.add_track(track)
+            if inst is None:
+                track.name, track.is_percussion, track.channel = "Drums", True, 9
+            else:
+                track.channel = min(len(score.tracks) - 1, 8)
+        return score
+
     def _copy_score(self, score):
-        """A deep-enough copy of a Score for transforms to edit safely: copies
-        each track and each note, and the starting tempo. Falls back to the
-        original if anything about the structure is unexpected."""
-        try:
-            new = SCORE.Score(ticks_per_quarter=getattr(score, "ticks_per_quarter", 480))
-            try:
-                # carry the tempo across (Score keeps a list of tempo events;
-                # the first one's bpm is the starting tempo).
-                tempos = getattr(score, "tempos", None)
-                if tempos:
-                    bpm = getattr(tempos[0], "bpm", None)
-                    if bpm:
-                        new.set_tempo(bpm)
-            except Exception:
-                pass
-            for tr in score.tracks:
-                nt = new.new_track(name=getattr(tr, "name", ""),
-                                   program=getattr(tr, "program", 0))
-                for n in tr.notes:
-                    nt.add(n.copy())
-            return new
-        except Exception:
-            return score
+        """A full copy of a Score for transforms to edit safely: every tempo, time
+        signature, channel, pan and drum part comes along."""
+        return copy.deepcopy(score)
 
     def _ask_save_path(self, default_name, wildcard, ext):
         """Ask the user where to save, returning a path (with the right extension)
@@ -4727,14 +4771,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def script_stopStudio(self, gesture):
         if not V3_FEATURES_ENABLED:
             return
-        if self._session_player is not None:
-            try:
-                self._session_player.stop()
-            except Exception:
-                pass
-            self._msg(_("Stopped."))
-        else:
-            self._msg(_("Nothing is playing."))
+        playing = self._session_player is not None and self._session_player.is_playing
+        self._stop_session_playback()
+        self._msg(_("Stopped.") if playing else _("Nothing is playing."))
 
     # ---------- dedicated MIDI player (its own play/stop/browse) ----------
 
@@ -4747,10 +4786,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
         # if something is playing, stop it; otherwise start the loaded file
         if self._session_player is not None and getattr(self._session_player, "is_playing", False):
-            try:
-                self._session_player.stop()
-            except Exception:
-                pass
+            self._stop_session_playback()
             self._msg(_("Stopped."))
         else:
             self._play_loaded_score(self._loaded_score, prefer_soundfont=getattr(self, 'soundfont_for_midi', True))
@@ -4778,21 +4814,27 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
         folder = os.path.dirname(self._midi_file_path)
         try:
-            files = sorted(f for f in os.listdir(folder)
-                           if f.lower().endswith(".mid"))
+            files = sorted((f for f in os.listdir(folder)
+                            if os.path.splitext(f)[1].lower() in self._MUSIC_FILES),
+                           key=lambda f: f.lower())
         except Exception:
             files = []
         if not files:
             self._msg(_("No MIDI files in this folder."))
             return
         cur = os.path.basename(self._midi_file_path)
-        try:
-            idx = files.index(cur)
-        except ValueError:
-            idx = 0
-        idx = (idx + direction) % len(files)
-        new_path = os.path.join(folder, files[idx])
-        self._load_midi_path(new_path, announce=True)
+        if cur in files:
+            idx = files.index(cur) + direction
+        else:   # moved or deleted since: start from the end we are walking from
+            idx = 0 if direction > 0 else -1
+        path = os.path.join(folder, files[idx % len(files)])
+        if not self._load_midi_path(path, announce=True):
+            # step onto it all the same, or this one bad file blocks the way
+            self._midi_file_path = path
+
+    # what the previous / next file keys stop at: all that _read_score_from_path
+    # reads, apart from plain .txt files, which are rarely music
+    _MUSIC_FILES = (".mid", ".midi", ".smf", ".kar", ".xml", ".musicxml", ".mxl", ".abc")
 
     @script(description=_("Studio: export the current recording as a MusicXML score (for notation software)"))
     def script_exportMusicXML(self, gesture):
@@ -4974,17 +5016,70 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             # no GUI: just compare with the next maqam in the list
             do_compare(names[0])
 
+    # ---------- the studio window ----------
+
+    # Translators: input help for the command that opens the studio
+    @script(description=_("Opens the Maqamusic studio: a multitrack recorder and plug-in workstation"))
+    def script_openStudio(self, gesture):
+        try:
+            from .studio import window as studio_window
+            wx.CallAfter(studio_window.open_studio, speak=self._msg,
+                         config_dir=os.path.join(_CONFIG_DIR, "maqamKeyboard"),
+                         play_state=None)
+        except Exception:
+            _log_failure("the studio could not be loaded")
+            # Translators: the studio window could not be opened
+            self._msg(_("The studio is not available."))
+
     # ---------- studio: the effects rack ----------
 
-    def _ensure_rack(self):
-        """The master effects rack, created on first use."""
-        if FX is None:
-            return None
-        r = getattr(self, "_fx_rack", None)
-        if r is None:
-            r = FX.Rack(44100)
-            self._fx_rack = r
-        return r
+    def _use_effects_preset(self, name):
+        """Put a preset (or None for no effects) on the sound. Returns a sentence
+        to add when the sound in use cannot take effects, else ""."""
+        rack = None
+        if name is not None:
+            # a new rack each time: the audio thread may be inside the old one
+            rack = FX.Rack(44100)
+            rack.apply_preset(name)
+        self._fx_rack = rack
+        self._attach_sound_hooks()
+        if (rack is not None and getattr(self, "_sf_active", False)
+                and not getattr(self, "_rack_on_soundfont", True)):
+            # Translators: added after an effects preset is chosen while FluidSynth
+            # plays the SoundFont, because effects cannot reach its sound.
+            return _("These effects do not reach SoundFont sounds while FluidSynth "
+                     "plays them. They work with the built-in instruments.")
+        return ""
+
+    def _attach_sound_hooks(self):
+        """Connect the effects rack and a loaded SFZ instrument to the engines in
+        use now. Called again whenever a SoundFont engine is created."""
+        rack = getattr(self, "_fx_rack", None)
+        if rack is not None and not rack.has_any():
+            rack = None
+        try:
+            self.synth.set_master_rack(rack)
+        except Exception:
+            pass
+        eng = self.sf_engine
+        self._rack_on_soundfont = False
+        if eng is not None:
+            try:
+                self._rack_on_soundfont = bool(eng.set_master_rack(rack))
+            except Exception:
+                pass
+        out = getattr(self, "_sfz_output", None)
+        if out is not None:
+            try:
+                out.set_master_rack(rack)
+            except Exception:
+                pass
+        sfz = getattr(self, "sfz_engine", None)
+        if sfz is not None and eng is not None and out is None:
+            try:
+                eng.set_external_render(sfz.render)
+            except Exception:
+                pass
 
     def describe_rack(self):
         """A spoken summary of the effect chain — what is on, and set how."""
@@ -5025,7 +5120,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if FX is None:
             self._msg(_("The effects rack isn't available in this copy of the add-on."))
             return
-        rack = self._ensure_rack()
         names = FX.preset_names()
         items = [_("No effects (dry)")] + names + [_("Describe the current effects")]
         if not (_HAVE_GUI and wx is not None):
@@ -5033,11 +5127,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             idx = (getattr(self, "_fx_preset_index", -1) + 1) % (len(names) + 1)
             self._fx_preset_index = idx
             if idx == 0:
-                rack.clear()
+                self._use_effects_preset(None)
                 self._msg(_("Effects off."))
             else:
-                rack.apply_preset(names[idx - 1])
-                self._msg(names[idx - 1])
+                note = self._use_effects_preset(names[idx - 1])
+                self._msg((names[idx - 1] + ". " + note).strip())
             return
         try:
             parent = gui.mainFrame
@@ -5051,14 +5145,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 def _done(i):
                     try:
                         if i == 0:
-                            rack.clear()
+                            self._use_effects_preset(None)
                             self._msg(_("Effects off."))
                         elif i == len(items) - 1:
                             self._msg(self.describe_rack())
                         else:
-                            rack.apply_preset(names[i - 1])
-                            self._msg(_("{name}. {chain}").format(
-                                name=names[i - 1], chain=self.describe_rack()))
+                            note = self._use_effects_preset(names[i - 1])
+                            self._msg((_("{name}. {chain}").format(
+                                name=names[i - 1], chain=self.describe_rack())
+                                + " " + note).strip())
                     except Exception:
                         pass
                 dlg.on_choose = _done
@@ -5088,6 +5183,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
           3. A 32-bit python.exe the user pointed us at, as a manual override.
 
         Returns the bridge, or None with self._native32_why set to a reason."""
+        with self._native_lock:
+            return self._start_native32()
+
+    # one starter at a time: two would each launch a helper and lose one
+    _native_lock = threading.Lock()
+
+    def _start_native32(self):
         self._native32_why = ""
         br = getattr(self, "_native_bridge32", None)
         if br is not None and br.is_alive():
@@ -5110,7 +5212,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 return None
         # else NVDA is 32-bit: override stays None, normal launcher finds NVDA's
         # own 32-bit interpreter.
-        br = NATIVE.NativeBridge(python_override=override, label="32-bit")
+        br = NATIVE.NativeBridge(python_override=override, label="32-bit",
+                                 on_exit=self._native_helper_died)
         extra = []
         p = _cfg("nativeDir", "")
         if p:
@@ -5153,75 +5256,219 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 pass
         return ""
 
+    def _start_native(self):
+        """The helper for plug-ins of NVDA's own bitness, started if need be.
+        Slow; for worker threads. Returns the bridge or None."""
+        with self._native_lock:
+            br = self._native()
+            if br is None:
+                br = NATIVE.NativeBridge(on_exit=self._native_helper_died)
+                self._native_bridge = br
+            if br.is_alive():
+                return br
+            p = _cfg("nativeDir", "")
+            return br if br.start(extra_dirs=[p] if p else []) else None
+
+    def _native_running(self):
+        """The plug-in players that are up, Maqamusic's own engine first."""
+        return [b for b in (getattr(self, "_engine_plugins", None), self._native(),
+                            getattr(self, "_native_bridge32", None))
+                if b is not None and b.is_alive()]
+
     def _bridge_for(self, path):
         """Pick the right helper for a plug-in by its bitness. Returns
         (bridge, why): bridge is None when it can't be served, with why set.
-
-        The primary helper runs at NVDA's own bitness. A plug-in of that same
-        bitness uses the primary helper directly; a plug-in of the other bitness
-        needs the secondary helper (which only exists in one direction — see
-        _native32)."""
-        br = self._native()
-        if br is None or not br.is_alive():
-            return None, _("Native audio isn't running.")
-        nvda_bits = (struct.calcsize("P") * 8)
-        bits = 0
-        try:
-            bits = br.bitness(path)
-        except Exception:
-            bits = 0
-        if bits == 0 or bits == nvda_bits:
-            # unknown, or matches NVDA — the primary helper handles it
-            return br, ""
+        Starts the helper if it is not running yet, so call it off the main
+        thread."""
+        if path.lower().rstrip("\\/").endswith((".vst3", ".clap")):
+            return None, _("VST3 and CLAP plug-ins need Maqamusic's own audio "
+                           "engine, and it is not available.")
+        bits = NATIVE.dll_bitness(path)
+        if bits == 0:
+            return None, _("That file is not a plug-in for this kind of computer.")
         if bits == 32:
-            # a 32-bit plug-in on 64-bit NVDA: needs the 32-bit helper
             b32 = self._native32()
             if b32 is None:
                 return None, getattr(self, "_native32_why", "")
             return b32, ""
-        # a 64-bit plug-in on 32-bit NVDA: cannot be loaded by a 32-bit process
-        return None, _(
-            "This plug-in is 64-bit but NVDA is 32-bit, so it can't be loaded. "
-            "Use a 64-bit plug-in, or run Maqamusic on 64-bit NVDA (2026.1+).")
+        if (struct.calcsize("P") * 8) == 32:
+            # a 64-bit plug-in on 32-bit NVDA: a 32-bit process cannot load it
+            return None, _(
+                "This plug-in is 64-bit but NVDA is 32-bit, so it can't be loaded. "
+                "Use a 64-bit plug-in, or run Maqamusic on 64-bit NVDA (2026.1+).")
+        br = self._start_native()
+        if br is None:
+            return None, self._native().last_error or _("Native audio isn't running.")
+        if br.status.get("bits") == 32:
+            return None, _("This plug-in is 64-bit, and the Python found on this "
+                           "computer is 32-bit, so it cannot load it.")
+        return br, ""
+
+    def _native_helper_died(self, bridge):
+        """A helper stopped by itself, usually because a plug-in crashed. Runs on
+        a background thread."""
+        if bridge is None:
+            return
+        self._fx_chain = [f for f in getattr(self, "_fx_chain", [])
+                          if f.get("bridge") is not bridge]
+        if getattr(self, "_vst_bridge", None) is bridge:
+            name = getattr(self, "_vst_loaded_name", "") or _("The plug-in")
+            self._vst_forget()
+            # Translators: spoken when a loaded plug-in crashed.
+            self._msg(_("{name} stopped working and was closed. The keyboard plays "
+                        "the built-in sounds again.").format(name=name))
+
+    def _vst_forget(self):
+        """No plug-in instrument is loaded any more: keys go to our own sounds."""
+        self._vst_as_instrument = False
+        self._vst_loaded = None
+        self._vst_bridge = None
+        self._vst_last_wheel = None
+        self._fx_chain = []
+
+    def _silence_plugins(self):
+        """Stop every plug-in and SFZ note at once. Never waits."""
+        br = getattr(self, "_vst_bridge", None)
+        if br is not None and getattr(self, "_vst_loaded", None) is not None:
+            try:
+                br.all_notes_off(self._vst_loaded)
+            except Exception:
+                pass
+        if getattr(self, "sfz_engine", None) is not None:
+            try:
+                self.sfz_engine.stop_all()
+            except Exception:
+                pass
+
+    def _in_background(self, work, failed=None):
+        """Run work() on its own thread. If it raises, speak `failed`."""
+        def run():
+            try:
+                work()
+            except Exception:
+                if failed:
+                    self._msg(failed)
+        t = threading.Thread(target=run)
+        t.daemon = True
+        t.start()
+
+    def _on_main(self, fn):
+        if wx is not None:
+            wx.CallAfter(fn)
+        else:
+            fn()
+
+    def _choose(self, title, items, pick, failed=None):
+        """Show a list and call pick(index) with the choice. Any thread."""
+        def _open():
+            try:
+                d = MaqamInstrumentDialog(gui.mainFrame, title, items, 0)
+                d.on_choose = pick
+                self._run_tracked_dialog(d)
+            except Exception:
+                if failed:
+                    self._msg(failed)
+        self._on_main(_open)
+
+    def _ask_text(self, prompt, title, value=""):
+        """A one-line question. The answer, or None. Main thread only."""
+        dlg = wx.TextEntryDialog(gui.mainFrame, prompt, title, value)
+        self._dialog_open = True
+        try:
+            return dlg.GetValue() if dlg.ShowModal() == wx.ID_OK else None
+        finally:
+            self._dialog_open = False
+            dlg.Destroy()
+
+    def _ask_folder(self, message, start=""):
+        """A folder, or None. Main thread only."""
+        return self._run_file_dialog(
+            wx.DirDialog(gui.mainFrame, message, defaultPath=start or ""))
 
     @script(description=_("Studio: VST plug-ins and native audio"))
     def script_nativePlugins(self, gesture):
         """Start native support, report it, scan for plug-ins, or load one.
 
-        Native support is entirely optional: it needs the BASS libraries, which
-        the user installs themselves. Without them this simply explains how to
-        set it up and changes nothing else."""
+        Native support is entirely optional. When it cannot start, the second
+        press opens the setup menu, which says what is missing."""
         if NATIVE is None:
             self._msg(_("Native plug-in support isn't available in this copy of the add-on."))
             return
-        br = self._native()
-        if br is None:
-            br = NATIVE.NativeBridge()
-            self._native_bridge = br
-        if not br.is_alive():
-            self._msg(_("Starting native audio support..."))
-
-            def _boot():
-                extra = []
-                p = _cfg("nativeDir", "")
-                if p:
-                    extra.append(p)
-                ok = br.start(extra_dirs=extra)
-                msg = br.describe() if ok else _(
-                    "Native audio is not set up. {why} Press NVDA+Alt+Shift+V "
-                    "again for setup instructions.").format(
-                        why=(br.last_error or ""))
-                try:
-                    self._msg(msg)
-                except Exception:
-                    pass
-                self._native_tried = True
-            t = threading.Thread(target=_boot)
-            t.daemon = True
-            t.start()
+        running = self._native_running()
+        if running:
+            self._native_menu(running[0])
             return
-        # already running: offer what we can do
-        self._native_menu(br)
+        if getattr(self, "_native_booting", False):
+            self._msg(_("Starting native audio support..."))
+            return
+        if getattr(self, "_native_tried", False):
+            self._native_tried = False      # the press after this tries again
+            self._native_setup_menu()
+            return
+        self._native_booting = True
+        self._msg(_("Starting native audio support..."))
+
+        def _boot():
+            try:
+                up = self._start_engine_plugins() or self._start_native()
+                # NVDA brings no 64-bit Python, so often only this one can start
+                if up is None:
+                    up = self._native32()
+                if up is None:
+                    self._native_tried = True
+                    self._msg(_("Native audio is not set up. {why} Press NVDA+Alt+Shift+V "
+                                "again for setup instructions.").format(
+                                    why=self._native().last_error or ""))
+                else:
+                    self._msg(self._native_description())
+            finally:
+                self._native_booting = False
+        self._in_background(_boot)
+
+    def _start_engine_plugins(self):
+        """Maqamusic's own engine as a plug-in player, or None. Worker thread."""
+        try:
+            from . import enginelink
+            if enginelink.engine_path() is None:
+                return None
+            link = enginelink.get_link()
+            if not link.ready:
+                done = threading.Event()
+                link.ensure_started(lambda ok, message: done.set())
+                done.wait(20.0)
+            if not link.ready:
+                return None
+            eng = getattr(self, "_engine_plugins", None)
+            if eng is None or eng.link is not link:
+                eng = self._engine_plugins = NATIVE.EngineInstrument(link)
+                link.add_listener(self._engine_event)
+            return eng
+        except Exception:
+            return None
+
+    def _engine_event(self, name, data):
+        if name in ("engine.down", "engine.failed") or (
+                name == "fx.crashed"
+                and (data or {}).get("fx") == getattr(self, "_vst_loaded", None)):
+            self._native_helper_died(getattr(self, "_engine_plugins", None))
+
+    def _native_description(self):
+        """What can be loaded right now, in a sentence or two."""
+        parts = []
+        bits = set()
+        for b in self._native_running():
+            if b.label == "engine":
+                bits.add(64)
+                # Translators: Maqamusic's own audio engine is running.
+                parts.append(_("Maqamusic's audio engine is ready for VST3, CLAP and "
+                               "VST2 plug-ins."))
+            else:
+                bits.add(b.status.get("bits"))
+                parts.append(b.describe())
+        if bits == {32}:
+            # Translators: added when only 32-bit plug-ins can be loaded.
+            parts.append(_("Only 32-bit plug-ins can be loaded."))
+        return " ".join(parts) or _("Native audio isn't running.")
 
     def _start_fluidsynth(self):
         """Bring up FluidSynth and hand it the current soundfont.
@@ -5281,7 +5528,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if getattr(self, "_vst_loaded", None):
             extra.append(_("Loaded instrument controls"))
             extra.append(_("Instrument presets"))
+            # Translators: menu items for a loaded plug-in instrument.
+            extra.append(_("Save this instrument's sound..."))
+            extra.append(_("Load a saved sound..."))
             extra.append(_("Reverb and mix..."))
+            if getattr(getattr(self, "_vst_bridge", None), "has_bend_range", False):
+                # Translators: menu item. Quarter tones are played with pitch bend,
+                # so they are only right when this matches the plug-in's setting.
+                extra.append(_("Pitch bend range of this instrument..."))
             if getattr(self, "_vst_as_instrument", False):
                 extra.append(_("Play the built-in engine instead of the VST"))
             else:
@@ -5289,7 +5543,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         for i, lbl in enumerate(extra):
             items.insert(1 + i, lbl)
         if not (_HAVE_GUI and wx is not None):
-            self._msg(br.describe())
+            self._msg(self._native_description())
             return
         try:
             parent = gui.mainFrame
@@ -5303,7 +5557,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 def _done(i):
                     label = items[i]
                     if label == _("What is available"):
-                        self._msg(br.describe())
+                        self._msg(self._native_description())
+                    elif label == _("Save this instrument's sound..."):
+                        self._vst_save_sound()
+                    elif label == _("Load a saved sound..."):
+                        self._vst_load_sound()
+                    elif label == _("Pitch bend range of this instrument..."):
+                        self._vst_bend_range_menu()
                     elif label == _("Open a VST plug-in file..."):
                         self._vst_browse_file(br)
                     elif label == _("Loaded instrument controls"):
@@ -5313,9 +5573,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     elif label == _("Reverb and mix..."):
                         self._vst_mix_menu(br)
                     elif label == _("Play the built-in engine instead of the VST"):
+                        self._release_all_held()
                         self._vst_as_instrument = False
+                        self._sfz_active = False
                         self._msg(_("The keyboard now plays the built-in engine."))
                     elif label == _("Play the loaded VST from the keyboard"):
+                        self._release_all_held()
                         self._vst_as_instrument = True
                         self._msg(_("The keyboard now plays the loaded VST "
                                     "instrument."))
@@ -5335,16 +5598,28 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     elif label == _("Set up the native libraries (FluidSynth and BASS)"):
                         self._native_setup_menu()
                     else:
-                        br.stop()
+                        self._stop_native_audio()
                         self._msg(_("Native audio stopped."))
                 dlg.on_choose = _done
                 self._run_tracked_dialog(dlg)
             except Exception:
-                self._msg(br.describe())
+                self._msg(self._native_description())
         try:
             wx.CallAfter(_open)
         except Exception:
             _open()
+
+    def _stop_native_audio(self):
+        self._release_all_held()
+        self._silence_plugins()
+        br, vid = getattr(self, "_vst_bridge", None), getattr(self, "_vst_loaded", None)
+        if br is not None and br is getattr(self, "_engine_plugins", None):
+            br.free(vid)            # the studio may be using the engine: keep it
+        self._vst_forget()
+        self._engine_plugins = None
+        for b in (self._native(), getattr(self, "_native_bridge32", None)):
+            if b is not None:
+                b.stop()
 
     # ---------- native setup / provisioning ----------
 
@@ -5428,12 +5703,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     gui.mainFrame, _("Choose a 32-bit python.exe"),
                     wildcard=wildcard,
                     style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
-                if dlg.ShowModal() != wx.ID_OK:
-                    dlg.Destroy()
-                    return
-                path = dlg.GetPath()
-                dlg.Destroy()
+                path = self._run_file_dialog(dlg)
             except Exception:
+                return
+            if not path:
                 return
             self._msg(_("Checking that Python..."))
 
@@ -5515,16 +5788,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
 
         def _ask():
-            try:
-                dlg = wx.DirDialog(gui.mainFrame,
-                                   _("Choose the folder with the downloaded "
-                                     "files"))
-                if dlg.ShowModal() != wx.ID_OK:
-                    dlg.Destroy()
-                    return
-                folder = dlg.GetPath()
-                dlg.Destroy()
-            except Exception:
+            folder = self._ask_folder(_("Choose the folder with the downloaded "
+                                        "files"))
+            if not folder:
                 return
             self._msg(_("Installing..."))
 
@@ -5589,16 +5855,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
 
         def _ask():
-            try:
-                dlg = wx.DirDialog(gui.mainFrame,
-                                   _("Choose the folder with your downloaded "
-                                     "plug-ins"))
-                if dlg.ShowModal() != wx.ID_OK:
-                    dlg.Destroy()
-                    return
-                folder = dlg.GetPath()
-                dlg.Destroy()
-            except Exception:
+            folder = self._ask_folder(_("Choose the folder with your downloaded "
+                                        "plug-ins"))
+            if not folder:
                 return
             self._msg(_("Installing plug-ins..."))
 
@@ -5619,104 +5878,123 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             _ask()
 
-    def _vst_browse_file(self, br):
-        """Open a file dialog to pick ONE plug-in DLL and load it.
+    @staticmethod
+    def _vst_folder():
+        if VSTLIBRARY is None:
+            return ""
+        try:
+            return VSTLIBRARY.default_vst_dir(create=True)
+        except Exception:
+            return ""
 
-        This is the quick path the user asked for: rather than scanning a whole
-        folder, choose a single .dll (or .vst3) and Maqamusic loads it straight
-        away — deciding for you whether it is an instrument (played from the
-        keyboard) or an effect (added to the effects chain)."""
+    def _vst_browse_file(self, br):
+        """Open a file dialog to pick ONE plug-in and load it, deciding for the
+        user whether it is an instrument (played from the keyboard) or an effect
+        (added to the effects chain)."""
         if not (_HAVE_GUI and wx is not None):
             return
 
         def _ask():
-            try:
-                start = ""
-                if VSTLIBRARY is not None:
-                    try:
-                        start = VSTLIBRARY.default_vst_dir(create=True)
-                    except Exception:
-                        start = ""
-                wildcard = _("VST plug-ins (*.dll;*.vst3)|*.dll;*.vst3|"
-                             "All files (*.*)|*.*")
-                dlg = wx.FileDialog(
-                    gui.mainFrame, _("Choose a VST plug-in file"),
-                    defaultDir=start or "", wildcard=wildcard,
-                    style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
-                if dlg.ShowModal() != wx.ID_OK:
-                    dlg.Destroy()
-                    return
-                path = dlg.GetPath()
-                dlg.Destroy()
-            except Exception:
-                return
-            self._vst_do_load(br, path)
-        try:
-            wx.CallAfter(_ask)
-        except Exception:
-            _ask()
+            path = self._run_file_dialog(wx.FileDialog(
+                gui.mainFrame, _("Choose a VST plug-in file"),
+                defaultDir=self._vst_folder(),
+                wildcard=_("Plug-ins (*.dll;*.vst3;*.clap)|*.dll;*.vst3;*.clap|"
+                           "All files (*.*)|*.*"),
+                style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST))
+            if path:
+                self._vst_do_load(br, path)
+        self._on_main(_ask)
 
     def _vst_do_load(self, br, path):
-        """Probe a plug-in, then load it as an instrument or add it as an effect.
-        Runs the slow native calls off the UI thread. Automatically routes 32-bit
-        plug-ins to the 32-bit helper so they actually load."""
+        """Find out what a plug-in is, then load it as an instrument or add it as
+        an effect. All of it off the main thread: a large instrument can take many
+        seconds, and NVDA must keep talking."""
         name = os.path.basename(path)
         self._msg(_("Examining {name}...").format(name=name))
 
         def _work():
-            # choose the helper that matches the plug-in's bitness
-            use_br, why = self._bridge_for(path)
-            if use_br is None:
-                self._msg(why or _("That plug-in can't be loaded."))
-                return
-            info = use_br.probe(path) or {}
+            why = ""
+            info = {}
+            use_br = self._start_engine_plugins()
+            if use_br is not None:
+                info = use_br.probe(path) or {}
+                why = info.get("error", "")
             if not info.get("ok"):
-                self._msg(_("That file is not a usable VST plug-in: {why}")
-                          .format(why=info.get("error", "")))
-                return
+                # our engine is missing or cannot use it: the BASS helper next
+                use_br, bass_why = self._bridge_for(path)
+                if use_br is None:
+                    self._msg(why or bass_why or _("That plug-in can't be loaded."))
+                    return
+                info = use_br.probe(path) or {}
+                if not info.get("ok"):
+                    self._msg(_("That file is not a usable VST plug-in: {why}").format(
+                        why=info.get("error") or use_br.last_error or why))
+                    return
             nice = info.get("name") or name
             if info.get("instrument"):
-                self._msg(_("Loading instrument {name}...").format(name=nice))
-                r = use_br.load_instrument(path)
-                if not r:
-                    self._msg(_("Could not load that instrument: {why}").format(
-                        why=use_br.last_error or ""))
-                    return
-                self._vst_loaded = r.get("id")
-                self._vst_loaded_name = nice
-                self._vst_bridge = use_br   # notes go to this helper
-                # from now, keyboard notes play on this instrument; the user can
-                # switch back to the built-in engine from the native-audio menu
-                self._vst_as_instrument = True
-                progs = r.get("programs") or []
-                nctl = len(r.get("params") or [])
-                self._msg(_("{name} loaded as a playable instrument: {n} "
-                            "controls, {p} presets. Play it from the maqam "
-                            "keyboard.").format(name=nice, n=nctl,
-                                                p=len(progs)))
+                self._vst_use_instrument(use_br, path, nice, info.get("desc"))
             else:
-                # an effect: add it to the chain (on the loaded instrument if any).
-                # An effect must live in the same helper as its host instrument.
-                host = getattr(self, "_vst_loaded", 0) or 0
-                fx_br = getattr(self, "_vst_bridge", use_br) if host else use_br
-                self._msg(_("Adding effect {name}...").format(name=nice))
-                r = fx_br.fx_add(path, host=host)
-                if not r:
-                    self._msg(_("Could not add that effect: {why}").format(
-                        why=fx_br.last_error or ""))
-                    return
-                self._fx_chain = getattr(self, "_fx_chain", [])
-                self._fx_chain.append({"id": r.get("id"), "name": nice,
-                                       "bridge": fx_br})
-                self._msg(_("{name} added to the effects chain ({n} in the "
-                            "chain).").format(name=nice, n=len(self._fx_chain)))
-        t = threading.Thread(target=_work)
-        t.daemon = True
-        t.start()
+                self._vst_use_effect(use_br, path, nice, info.get("desc"))
+        self._in_background(_work, _("That plug-in can't be loaded."))
+
+    def _vst_use_instrument(self, use_br, path, nice, desc=None):
+        self._msg(_("Loading instrument {name}...").format(name=nice))
+        old_br = getattr(self, "_vst_bridge", None)
+        old = getattr(self, "_vst_loaded", None)
+        same = old_br is use_br
+        args = {"replace": old if same else None}
+        if desc is not None:
+            args["desc"] = desc
+        r = use_br.load_instrument(path, **args)
+        if not r:
+            if same and use_br.label == "engine":
+                self._vst_forget()      # the engine had to drop the old one first
+            self._msg(_("Could not load that instrument: {why}").format(
+                why=use_br.last_error or ""))
+            return
+        if old is not None and old_br is not None and not same:
+            old_br.free(old)
+        self._vst_forget()              # effects belonged to the old instrument
+        self._sfz_active = False
+        self._vst_loaded = r.get("id")
+        self._vst_loaded_name = nice
+        self._vst_bridge = use_br       # notes go to this helper
+        # from now, keyboard notes play on this instrument; the user can switch
+        # back to the built-in engine from the native-audio menu
+        self._vst_as_instrument = True
+        self._msg(_("{name} loaded as a playable instrument: {n} "
+                    "controls, {p} presets. Play it from the maqam "
+                    "keyboard.").format(name=nice, n=len(r.get("params") or []),
+                                        p=len(r.get("programs") or [])))
+
+    def _vst_use_effect(self, use_br, path, nice, desc=None):
+        host = getattr(self, "_vst_loaded", None)
+        fx_br = getattr(self, "_vst_bridge", None)
+        if host is None or fx_br is None:
+            # Translators: an effect plug-in was chosen before any instrument.
+            self._msg(_("{name} is an effect. Load a plug-in instrument first; the "
+                        "effect then works on its sound.").format(name=nice))
+            return
+        if fx_br is not use_br:
+            # Translators: for example a 32-bit effect and a 64-bit instrument.
+            self._msg(_("{name} cannot be added: it is a different kind of plug-in "
+                        "from the loaded instrument (32-bit and 64-bit plug-ins "
+                        "cannot be mixed here).").format(name=nice))
+            return
+        self._msg(_("Adding effect {name}...").format(name=nice))
+        r = fx_br.fx_add(path, host=host, **({"desc": desc} if desc else {}))
+        if not r:
+            self._msg(_("Could not add that effect: {why}").format(
+                why=fx_br.last_error or ""))
+            return
+        self._fx_chain = getattr(self, "_fx_chain", []) + [
+            {"id": r.get("id"), "name": nice, "bridge": fx_br}]
+        self._msg(_("{name} added to the effects chain ({n} in the "
+                    "chain).").format(name=nice, n=len(self._fx_chain)))
 
     def _vst_effects_menu(self, br):
         """List the effects in the chain; open one's controls, bypass or remove."""
-        chain = getattr(self, "_fx_chain", [])
+        chain = list(getattr(self, "_fx_chain", []))
         if not chain:
             self._msg(_("The effects chain is empty. Load an effect plug-in to "
                         "add one."))
@@ -5724,267 +6002,91 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if not (_HAVE_GUI and wx is not None):
             self._msg(_("{n} effects in the chain.").format(n=len(chain)))
             return
-        items = [fx["name"] for fx in chain]
-
-        def _open():
-            try:
-                d = MaqamInstrumentDialog(gui.mainFrame, _("Effects chain"),
-                                          items, 0)
-
-                def _pick(i):
-                    fx = chain[i]
-                    self._fx_actions_menu(br, fx)
-                d.on_choose = _pick
-                self._run_tracked_dialog(d)
-            except Exception:
-                self._msg(_("Could not show the effects chain."))
-        try:
-            wx.CallAfter(_open)
-        except Exception:
-            _open()
+        self._choose(_("Effects chain"), [fx["name"] for fx in chain],
+                     lambda i: self._fx_actions_menu(br, chain[i]),
+                     _("Could not show the effects chain."))
 
     def _fx_actions_menu(self, br, fx):
         br = fx.get("bridge") or br
-        actions = [_("Edit controls"), _("Bypass on/off"), _("Remove from chain")]
 
-        def _open():
-            try:
-                d = MaqamInstrumentDialog(gui.mainFrame, fx["name"], actions, 0)
+        def _pick(i):
+            if i == 0:
+                self._fx_param_list(br, fx)
+            elif i == 1:
+                st = not fx.get("bypassed", False)
+                if br.fx_bypass(fx["id"], st):
+                    fx["bypassed"] = st
+                    self._msg(_("Bypassed.") if st else _("Active."))
+            elif br.fx_remove(fx["id"]):
+                self._fx_chain = [x for x in getattr(self, "_fx_chain", [])
+                                  if x is not fx]
+                self._msg(_("{name} removed.").format(name=fx["name"]))
+        self._choose(fx["name"], [_("Edit controls"), _("Bypass on/off"),
+                                  _("Remove from chain")], _pick)
 
-                def _pick(i):
-                    if i == 0:
-                        self._fx_param_list(br, fx)
-                    elif i == 1:
-                        st = not fx.get("bypassed", False)
-                        if br.fx_bypass(fx["id"], st):
-                            fx["bypassed"] = st
-                            self._msg(_("Bypassed.") if st else _("Active."))
-                    else:
-                        if br.fx_remove(fx["id"]):
-                            self._fx_chain = [x for x in
-                                              getattr(self, "_fx_chain", [])
-                                              if x is not fx]
-                            self._msg(_("{name} removed.").format(
-                                name=fx["name"]))
-                d.on_choose = _pick
-                self._run_tracked_dialog(d)
-            except Exception:
-                pass
-        try:
-            wx.CallAfter(_open)
-        except Exception:
-            _open()
+    @staticmethod
+    def _param_text(p):
+        """A control's value the way the plug-in words it, else in percent."""
+        shown = (p.get("display") or "").strip()
+        if shown:
+            unit = (p.get("unit") or "").strip()
+            return shown if not unit or shown.endswith(unit) else shown + " " + unit
+        return "%d%%" % int(round(100.0 * float(p.get("value", 0.0))))
 
-    def _fx_param_list(self, br, fx):
-        br = fx.get("bridge") or br
-        params = br.fx_params(fx["id"])
-        if not params:
-            self._msg(_("That effect reports no controls."))
-            return
-        items = ["%s: %s" % (p.get("name", "?"),
-                             p.get("display") or ("%d%%" % int(round(
-                                 100.0 * float(p.get("value", 0.0))))))
-                 for p in params]
+    def _show_params(self, title, read, change, none, failed):
+        """A plug-in's controls as a list of names and values. read() and
+        change(index, value) ask the helper, so both run in the background."""
+        def _work():
+            params = read()
+            if not params:
+                self._msg(none)
+                return
+            items = ["%s: %s" % (p.get("name", "?"), self._param_text(p))
+                     for p in params]
+            self._choose(title, items, lambda i: _edit(params[i]), failed)
 
-        def _open():
-            try:
-                d = MaqamInstrumentDialog(gui.mainFrame,
-                                          _("{name} controls").format(
-                                              name=fx["name"]), items, 0)
-
-                def _pick(i):
-                    cur = int(round(100.0 * float(params[i].get("value", 0.0))))
-                    name = params[i].get("name", _("Control"))
-                    dlg2 = wx.TextEntryDialog(
-                        gui.mainFrame, _("Value, 0 to 100 percent:"),
-                        name, str(cur))
-                    val = None
-                    self._dialog_open = True
-                    try:
-                        if dlg2.ShowModal() == wx.ID_OK:
-                            val = dlg2.GetValue()
-                    finally:
-                        self._dialog_open = False
-                        dlg2.Destroy()
-                    if val is None:
-                        return
-                    try:
-                        v = max(0, min(100, int(float(val))))
-                    except Exception:
-                        self._msg(_("Please type a number from 0 to 100."))
-                        return
-                    if br.fx_set_param(fx["id"], params[i]["index"], v / 100.0):
-                        self._msg(_("{name} set to {v} percent").format(
-                            name=name, v=v))
-                d.on_choose = _pick
-                self._run_tracked_dialog(d)
-            except Exception:
-                self._msg(_("Could not show the effect controls."))
-        try:
-            wx.CallAfter(_open)
-        except Exception:
-            _open()
-
-    def _vst_mix_menu(self, br):
-        """Reverb, volume and pan for the loaded VST instrument. Reverb is a real
-        reverb on the instrument's output (via BASS), so it works even when the
-        plug-in itself has none."""
-        br = getattr(self, "_vst_bridge", None) or br
-        vid = getattr(self, "_vst_loaded", None)
-        if vid is None:
-            self._msg(_("No instrument is loaded."))
-            return
-        if not (_HAVE_GUI and wx is not None):
-            return
-        items = [_("Reverb amount"), _("Volume"), _("Pan")]
-
-        def _ask_percent(title, lo, hi, default, apply_fn):
-            dlg2 = wx.TextEntryDialog(
-                gui.mainFrame,
-                _("Value from {lo} to {hi}:").format(lo=lo, hi=hi),
-                title, str(default))
-            val = None
-            self._dialog_open = True
-            try:
-                if dlg2.ShowModal() == wx.ID_OK:
-                    val = dlg2.GetValue()
-            finally:
-                self._dialog_open = False
-                dlg2.Destroy()
+        def _edit(p):
+            name = p.get("name", _("Control"))
+            val = self._ask_text(_("Value, 0 to 100 percent:"), name, str(
+                int(round(100.0 * float(p.get("value", 0.0))))))
             if val is None:
                 return
             try:
-                v = max(lo, min(hi, int(float(val))))
+                v = max(0.0, min(100.0, float(val.strip().rstrip("%").replace(",", "."))))
             except Exception:
-                self._msg(_("Please type a number."))
+                self._msg(_("Please type a number from 0 to 100."))
                 return
-            apply_fn(v)
 
-        def _open():
-            try:
-                d = MaqamInstrumentDialog(gui.mainFrame, _("Reverb and mix"),
-                                          items, 0)
+            def _set():
+                now = change(p["index"], v / 100.0)
+                if now is None:
+                    # Translators: a plug-in control could not be changed.
+                    self._msg(_("Could not change {name}.").format(name=name))
+                elif (now.get("display") or "").strip():
+                    self._msg("%s: %s" % (name, self._param_text(now)))
+                else:
+                    self._msg(_("{name} set to {v} percent").format(name=name, v="%g" % v))
+            self._in_background(_set, failed)
+        self._in_background(_work, failed)
 
-                def _pick(i):
-                    if i == 0:   # reverb 0..100
-                        def _apply(v):
-                            r = br.set_reverb(vid, v / 100.0)
-                            if r and r.get("ok"):
-                                self._msg(_("Reverb {v} percent").format(v=v))
-                            else:
-                                self._msg(_("Could not set reverb."))
-                        _ask_percent(_("Reverb amount"), 0, 100, 30, _apply)
-                    elif i == 1:   # volume 0..100
-                        def _apply(v):
-                            if br.set_volume(vid, v / 100.0):
-                                self._msg(_("Volume {v} percent").format(v=v))
-                        _ask_percent(_("Volume"), 0, 100, 100, _apply)
-                    else:          # pan -100..100
-                        def _apply(v):
-                            if br.set_pan(vid, v / 100.0):
-                                self._msg(_("Pan {v}").format(v=v))
-                        _ask_percent(_("Pan (left -100 to right 100)"),
-                                     -100, 100, 0, _apply)
-                d.on_choose = _pick
-                self._run_tracked_dialog(d)
-            except Exception:
-                self._msg(_("Could not open the mix controls."))
-        try:
-            wx.CallAfter(_open)
-        except Exception:
-            _open()
+    def _fx_param_list(self, br, fx):
+        br = fx.get("bridge") or br
+        self._show_params(
+            _("{name} controls").format(name=fx["name"]),
+            lambda: br.fx_params(fx["id"]),
+            lambda index, value: br.fx_change_param(fx["id"], index, value),
+            _("That effect reports no controls."),
+            _("Could not show the effect controls."))
 
-    def _vst_presets_menu(self, br):
-        br = getattr(self, "_vst_bridge", None) or br
-        """Browse and select the loaded instrument's presets (programs)."""
+    def _vst_current(self):
+        """(bridge, id) of the loaded instrument, or (None, None) after saying
+        that there is none."""
+        br = getattr(self, "_vst_bridge", None)
         vid = getattr(self, "_vst_loaded", None)
-        if vid is None:
+        if br is None or vid is None:
             self._msg(_("No instrument is loaded."))
-            return
-        progs = br.programs(vid)
-        if not progs:
-            self._msg(_("This instrument has no selectable presets."))
-            return
-        if not (_HAVE_GUI and wx is not None):
-            self._msg(_("{n} presets.").format(n=len(progs)))
-            return
-        # Some plug-ins pack many instruments in one file, each as a program —
-        # this list shows every one, so all the instruments in a multi-instrument
-        # plug-in are reachable here.
-
-        def _open():
-            try:
-                d = MaqamInstrumentDialog(gui.mainFrame, _("Presets"), progs, 0)
-
-                def _pick(i):
-                    r = br.set_program(vid, i)
-                    if r and r.get("ok"):
-                        self._msg(_("Preset: {name}").format(name=progs[i]))
-                    else:
-                        self._msg(_("Could not select that preset."))
-                d.on_choose = _pick
-                self._run_tracked_dialog(d)
-            except Exception:
-                pass
-        try:
-            wx.CallAfter(_open)
-        except Exception:
-            _open()
-
-    def _vst_scan(self, br):
-        """Ask for a folder, list the plug-ins in it, and load the chosen one."""
-        if not (_HAVE_GUI and wx is not None):
-            return
-
-        def _ask():
-            try:
-                # default to Maqamusic's own VST folder, where the "install
-                # plug-ins" action puts everything, so the common case is one click
-                start = ""
-                if VSTLIBRARY is not None:
-                    try:
-                        start = VSTLIBRARY.default_vst_dir(create=True)
-                    except Exception:
-                        start = ""
-                dlg = wx.DirDialog(gui.mainFrame,
-                                   _("Choose your VST plug-in folder"),
-                                   defaultPath=start or "")
-                if dlg.ShowModal() != wx.ID_OK:
-                    dlg.Destroy()
-                    return
-                folder = dlg.GetPath()
-                dlg.Destroy()
-            except Exception:
-                return
-            self._msg(_("Scanning..."))
-
-            def _work():
-                plugs = br.scan_vst(folder)
-                if not plugs:
-                    self._msg(_("No plug-ins found in that folder."))
-                    return
-                names = [os.path.basename(p) for p in plugs]
-
-                def _show():
-                    d = MaqamInstrumentDialog(
-                        gui.mainFrame, _("VST plug-ins"), names, 0)
-
-                    def _pick(i):
-                        # probe + load (instrument or effect) off the UI thread
-                        self._vst_do_load(br, plugs[i])
-                    d.on_choose = _pick
-                    self._run_tracked_dialog(d)
-                try:
-                    wx.CallAfter(_show)
-                except Exception:
-                    pass
-            t = threading.Thread(target=_work)
-            t.daemon = True
-            t.start()
-        try:
-            wx.CallAfter(_ask)
-        except Exception:
-            _ask()
+            return None, None
+        return br, vid
 
     def _vst_param_list(self, br):
         """Show a plug-in's parameters as readable text.
@@ -5993,56 +6095,202 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         musician: a VST's own editor is drawn graphics that a screen reader
         cannot read at all. Presented as a list of names and values, the same
         controls become completely usable."""
-        vid = getattr(self, "_vst_loaded", None)
-        if vid is None:
-            self._msg(_("No plug-in is loaded."))
+        br, vid = self._vst_current()
+        if br is None:
             return
-        br = getattr(self, "_vst_bridge", None) or br
-        params = br.params(vid)
-        if not params:
-            self._msg(_("That plug-in reports no controls."))
-            return
-        items = ["%s: %d%%" % (p.get("name", "?"),
-                               int(round(100.0 * float(p.get("value", 0.0)))))
-                 for p in params]
+        self._show_params(
+            _("Plug-in controls"), lambda: br.params(vid),
+            lambda index, value: br.change_param(vid, index, value),
+            _("That plug-in reports no controls."),
+            _("Could not show the plug-in controls."))
 
-        def _open():
+    def _vst_mix_menu(self, br):
+        """Reverb, volume and pan for the loaded VST instrument. Reverb is a real
+        reverb on the instrument's output (via BASS), so it works even when the
+        plug-in itself has none."""
+        br, vid = self._vst_current()
+        if br is None or not (_HAVE_GUI and wx is not None):
+            return
+        # remember what was typed for this instrument, so the box shows it
+        if getattr(self, "_vst_mix_for", None) != (br, vid):
+            self._vst_mix_for, self._vst_mix = (br, vid), {}
+        mix = self._vst_mix
+
+        def _reverb(v):
+            def _set():
+                if br.set_reverb(vid, v / 100.0).get("ok"):
+                    self._msg(_("Reverb {v} percent").format(v=v))
+                else:
+                    self._msg(_("Could not set reverb."))
+            self._in_background(_set, _("Could not set reverb."))
+
+        def _volume(v):
+            if br.set_volume(vid, v / 100.0):
+                self._msg(_("Volume {v} percent").format(v=v))
+
+        def _pan(v):
+            if br.set_pan(vid, v / 100.0):
+                self._msg(_("Pan {v}").format(v=v))
+
+        rows = []
+        if br.has_reverb:
+            rows.append((_("Reverb amount"), _("Reverb amount"), 0, 100, 0, _reverb))
+        rows.append((_("Volume"), _("Volume"), 0, 100, 100, _volume))
+        rows.append((_("Pan"), _("Pan (left -100 to right 100)"), -100, 100, 0, _pan))
+
+        def _pick(i):
+            _label, title, lo, hi, default, apply_fn = rows[i]
+            val = self._ask_text(_("Value from {lo} to {hi}:").format(lo=lo, hi=hi),
+                                 title, str(mix.get(title, default)))
+            if val is None:
+                return
             try:
-                d = MaqamInstrumentDialog(gui.mainFrame,
-                                          _("Plug-in controls"), items, 0)
-
-                def _pick(i):
-                    cur = int(round(100.0 * float(params[i].get("value", 0.0))))
-                    name = params[i].get("name", _("Control"))
-                    dlg2 = wx.TextEntryDialog(
-                        gui.mainFrame, _("Value, 0 to 100 percent:"),
-                        name, str(cur))
-                    val = None
-                    self._dialog_open = True
-                    try:
-                        if dlg2.ShowModal() == wx.ID_OK:
-                            val = dlg2.GetValue()
-                    finally:
-                        self._dialog_open = False
-                        dlg2.Destroy()
-                    if val is None:
-                        return
-                    try:
-                        v = max(0, min(100, int(float(val))))
-                    except Exception:
-                        self._msg(_("Please type a number from 0 to 100."))
-                        return
-                    if br.set_param(vid, params[i]["index"], v / 100.0):
-                        self._msg(_("{name} set to {v} percent").format(
-                            name=name, v=v))
-                d.on_choose = _pick
-                self._run_tracked_dialog(d)
+                v = max(lo, min(hi, int(float(val))))
             except Exception:
-                self._msg(_("Could not show the plug-in controls."))
+                self._msg(_("Please type a number."))
+                return
+            mix[title] = v
+            apply_fn(v)
+        self._choose(_("Reverb and mix"), [r[0] for r in rows], _pick,
+                     _("Could not open the mix controls."))
+
+    def _vst_bend_range_menu(self):
+        br, vid = self._vst_current()
+        if br is None:
+            return
+        steps = [2, 12, 24, 48]
+        # Translators: a pitch bend range.
+        items = [_("{n} semitones").format(n=n) for n in steps]
+        # Translators: the pitch bend range that most plug-ins use.
+        items[0] = _("{n} semitones (usual)").format(n=2)
+
+        def _pick(i):
+            if br.set_bend_range(vid, steps[i]):
+                # Translators: spoken after choosing the pitch bend range.
+                self._msg(_("Bend range {n} semitones. Set the same range in the "
+                            "plug-in, or quarter tones will be out of tune.").format(
+                                n=steps[i]))
+        # Translators: title of a list of pitch bend ranges.
+        self._choose(_("Pitch bend range"), items, _pick)
+
+    def _vst_presets_menu(self, br):
+        """Browse and select the loaded instrument's presets (programs). Some
+        plug-ins pack many instruments in one file, each as a program, so this is
+        also how all of those are reached."""
+        br, vid = self._vst_current()
+        if br is None:
+            return
+
+        def _work():
+            progs = br.programs(vid)
+            if not progs:
+                self._msg(_("This instrument has no selectable presets."))
+                return
+            if not (_HAVE_GUI and wx is not None):
+                self._msg(_("{n} presets.").format(n=len(progs)))
+                return
+
+            def _set(i):
+                r = br.set_program(vid, i)
+                if r and r.get("ok"):
+                    self._msg(_("Preset: {name}").format(name=progs[i]))
+                else:
+                    self._msg(_("Could not select that preset."))
+            self._choose(_("Presets"), progs, lambda i: self._in_background(
+                lambda: _set(i), _("Could not select that preset.")))
+        self._in_background(_work, _("This instrument has no selectable presets."))
+
+    # -- an instrument's whole sound, kept in a file --
+    def _vst_sounds_dir(self):
+        """Saved sounds are kept per plug-in, by its name."""
+        name = getattr(self, "_vst_loaded_name", "") or "plug-in"
+        safe = "".join(c if c.isalnum() or c in " -_" else "_" for c in name).strip()
+        d = os.path.join(_CONFIG_DIR, "maqamKeyboard", "plugin sounds", safe or "plug-in")
+        os.makedirs(d, exist_ok=True)
+        return d
+
+    def _vst_save_sound(self):
+        br, vid = self._vst_current()
+        if br is None or not (_HAVE_GUI and wx is not None):
+            return
+
+        def _ask():
+            # Translators: asks for a name to keep a plug-in's current sound under.
+            name = self._ask_text(_("Name for this sound:"), _("Save sound"))
+            if name is None:
+                return
+            safe = "".join(c if c.isalnum() or c in " -_" else "_" for c in name).strip()
+            if not safe:
+                self._msg(_("Please type a name."))
+                return
+
+            def _work():
+                state = br.get_state(vid)
+                if state is None:
+                    # Translators: a plug-in's sound could not be saved.
+                    self._msg(_("Could not save the sound: {why}").format(
+                        why=br.last_error or ""))
+                    return
+                path = os.path.join(self._vst_sounds_dir(), safe + ".json")
+                with open(path + ".tmp", "w", encoding="utf-8") as f:
+                    json.dump(state, f)
+                os.replace(path + ".tmp", path)
+                self._msg(_("Saved {name}.").format(name=safe))
+            # Translators: a plug-in's sound could not be saved.
+            self._in_background(_work, _("Could not save the sound."))
+        self._on_main(_ask)
+
+    def _vst_load_sound(self):
+        br, vid = self._vst_current()
+        if br is None:
+            return
         try:
-            wx.CallAfter(_open)
+            d = self._vst_sounds_dir()
+            names = sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json"))
         except Exception:
-            _open()
+            names = []
+        if not names:
+            # Translators: no saved sounds exist for the loaded plug-in.
+            self._msg(_("No sounds are saved for this instrument yet."))
+            return
+
+        def _load(i):
+            with open(os.path.join(d, names[i] + ".json"), encoding="utf-8") as f:
+                state = json.load(f)
+            if br.set_state(vid, state):
+                # Translators: a saved plug-in sound was loaded.
+                self._msg(_("Loaded {name}.").format(name=names[i]))
+            else:
+                # Translators: a saved plug-in sound could not be loaded.
+                self._msg(_("Could not load the sound: {why}").format(
+                    why=br.last_error or ""))
+        # Translators: title of the list of saved plug-in sounds.
+        self._choose(_("Saved sounds"), names, lambda i: self._in_background(
+            lambda: _load(i), _("Could not load the sound.")))
+
+    def _vst_scan(self, br):
+        """Ask for a folder, list the plug-ins in it, and load the chosen one."""
+        if not (_HAVE_GUI and wx is not None) or VSTLIBRARY is None:
+            return
+
+        def _ask():
+            # start in Maqamusic's own VST folder, where the "install plug-ins"
+            # action puts everything, so the common case is one click
+            folder = self._ask_folder(_("Choose your VST plug-in folder"),
+                                      self._vst_folder())
+            if not folder:
+                return
+            self._msg(_("Scanning..."))
+
+            def _work():
+                plugs = VSTLIBRARY.find_plugins(folder)
+                if not plugs:
+                    self._msg(_("No plug-ins found in that folder."))
+                    return
+                self._choose(_("VST plug-ins"), [os.path.basename(p) for p in plugs],
+                             lambda i: self._vst_do_load(br, plugs[i]))
+            self._in_background(_work, _("No plug-ins found in that folder."))
+        self._on_main(_ask)
 
     @script(description=_("Theory: play a characteristic phrase (sayr) of the current maqam"))
     def script_playSayrPhrase(self, gesture):
@@ -6111,15 +6359,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             except Exception:
                 pass
 
+        stop = self._new_phrase()
+
         def run():
             for f, secs in seq:
+                if stop.is_set():
+                    break
                 try:
                     h = None
                     if getattr(self, "_sf_active", False) and self.sf_engine is not None:
                         h = self.sf_engine.note_on(f, velocity=90)
                     else:
                         h = self.synth.play(self.instrument, f, short=False, loop=True)
-                    time.sleep(secs)
+                    stop.wait(secs)
                     if h is not None:
                         try:
                             if getattr(self, "_sf_active", False) and self.sf_engine is not None:
@@ -6145,16 +6397,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
         def _ask():
             try:
-                dlg = wx.FileDialog(
+                path = self._run_file_dialog(wx.FileDialog(
                     gui.mainFrame, _("Choose an SFZ instrument file"),
                     wildcard=_("Sample instruments (*.sfz;*.dspreset)|*.sfz;*.dspreset|All files (*.*)|*.*"),
-                    style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
-                if dlg.ShowModal() != wx.ID_OK:
-                    dlg.Destroy()
-                    return
-                path = dlg.GetPath()
-                dlg.Destroy()
+                    style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST))
             except Exception:
+                return
+            if not path:
                 return
             self._msg(_("Loading {name}...").format(name=os.path.basename(path)))
 
@@ -6172,14 +6421,27 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 # SoundFont engine must be running to pump its audio.
                 if self.sf_engine is None:
                     self._ensure_sf_engine()
+                self._release_all_held()
+                old_out = getattr(self, "_sfz_output", None)
+                self._sfz_output = None
                 self.sfz_engine = eng
-                if self.sf_engine is not None:
-                    try:
-                        self.sf_engine.set_external_render(eng.render)
-                    except Exception:
-                        pass
+                if old_out is not None:
+                    old_out.close()
+                if self.sf_engine is None:
+                    # no SoundFont engine to share: open an output of its own
+                    out = SFZ_ENGINE.SFZOutput(eng)
+                    if not out.start():
+                        self.sfz_engine = None
+                        self._sfz_active = False
+                        self._msg(_("Could not load that SFZ: {why}").format(
+                            why=out.last_error or _("unknown error")))
+                        return
+                    out.set_master(getattr(self, "master_volume", 0.8))
+                    self._sfz_output = out
+                self._attach_sound_hooks()
                 self._sfz_active = True
                 self._sf_active = False   # SFZ takes over the keyboard
+                self._vst_as_instrument = False
                 self._msg(_("Loaded SFZ instrument {name} with {n} regions. Play "
                             "it from the maqam keyboard.").format(
                             name=eng.inst.name, n=eng.inst.region_count()))
@@ -6309,13 +6571,25 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._play_freq_sequence(freqs, note_seconds=note_seconds, gap=0.02)
 
     def _current_tonic_for_maqam(self, maqam):
-        """A reasonable MIDI tonic for demonstrating a maqam: the maqam's named
-        tonic note in octave 4, adjusted by the keyboard's octave shift."""
+        """The maqam's tonic as the keyboard plays it now, as a MIDI number that
+        may have a fraction: Sikah stands on E half-flat, 63.5. Follows the
+        transposition and the octave shift."""
         tonic_name = maqam.get("tonic", "C")
         base = {"C": 60, "C#": 61, "Db": 61, "D": 62, "D#": 63, "Eb": 63,
                 "E": 64, "F": 65, "F#": 66, "Gb": 66, "G": 67, "G#": 68,
                 "Ab": 68, "A": 69, "A#": 70, "Bb": 70, "B": 71}.get(tonic_name, 60)
-        return base + 12 * getattr(self, "octave_shift", 0)
+        return (base + maqam.get("tonicCents", 0) / 100.0
+                + getattr(self, "transpose", 0)
+                + 12 * getattr(self, "octave_shift", 0))
+
+    def _new_phrase(self):
+        """The stop signal for a phrase that is about to start. Setting the last
+        one first ends whatever phrase was still playing, so two never overlap."""
+        old = getattr(self, "_phrase_stop", None)
+        if old is not None:
+            old.set()
+        self._phrase_stop = threading.Event()
+        return self._phrase_stop
 
     def _play_freq_sequence(self, freqs, note_seconds=0.34, gap=0.02):
         """Play a list of frequencies as a short melodic phrase on a background
@@ -6341,7 +6615,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
         def run():
             for f in seq:
-                if getattr(self, "_phrase_stop", None) and self._phrase_stop.is_set():
+                if stop.is_set():
                     break
                 hold = max(0.05, note_seconds)
                 handle = None
@@ -6361,13 +6635,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 except Exception:
                     handle = None
                 # wait out the note's duration, checking for a stop request
-                slept = 0.0
-                step = 0.02
-                while slept < hold:
-                    if getattr(self, "_phrase_stop", None) and self._phrase_stop.is_set():
-                        break
-                    time.sleep(step)
-                    slept += step
+                stop.wait(hold)
                 # end this note before the next one starts, so notes never pile up
                 if handle is not None:
                     try:
@@ -6380,8 +6648,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 if gap:
                     time.sleep(gap)
 
-        import threading
-        self._phrase_stop = threading.Event()
+        stop = self._new_phrase()
         th = threading.Thread(target=run)
         th.daemon = True
         th.start()
@@ -6397,10 +6664,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 tf = float(getattr(MAQ, "_TUNING_FACTOR", 1.0))
             except Exception:
                 a4, tf = 440.0, 1.0
-            arabic = self._is_arabic_ui()
             self._trainer = TRAINER.Trainer(MAQ.MAQAMS, theory=THEORY,
-                                            arabic=arabic, a4=a4 * tf,
                                             tuning_factor=tf)
+        # the concert pitch and the language can change between sessions
+        try:
+            self._trainer.arabic = self._is_arabic_ui()
+            self._trainer._a4 = float(MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR)
+        except Exception:
+            pass
         return self._trainer
 
     def _is_arabic_ui(self):
@@ -6446,6 +6717,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if not hasattr(EDITORWINDOW, "MqmEditorWindow"):
             self._msg(_("The layer editor isn't available in this copy of the add-on."))
             return
+        open_win = getattr(getattr(self, "_mqm_editor_host", None), "window", None)
+        try:
+            if open_win:            # false once wx has destroyed the window
+                open_win.Raise()
+                open_win.SetFocus()
+                return
+        except Exception:
+            pass
         # start from whatever is already loaded (a MIDI file or the current
         # recording), else an empty piece.
         start_score = None
@@ -6547,8 +6826,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # --- drone track (tonic + fifth), held under the whole loop ---
         drone = score.new_track(program=48, channel=0)  # string ensemble
         drone.name = "Drone"
-        drone.add(SCORE.Note(tonic, 0, total, 50))
-        drone.add(SCORE.Note(tonic + 7, 0, total, 42))
+        for pitch, vel in ((tonic, 50), (tonic + 7, 42)):
+            key = int(round(pitch))
+            drone.add(SCORE.Note(max(0, min(127, key)), 0, total, vel,
+                                 (pitch - key) * 100.0))
         return score
 
     @script(description=_("Jam along: loop the current rhythm and a drone in this maqam so you can improvise over it (press again to stop)"))
@@ -6556,11 +6837,17 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if not V3_FEATURES_ENABLED or PLAYER is None:
             return
         # toggle off if already jamming
-        if getattr(self, "_jamming", False):
-            self._jamming = False
-            self._stop_session_playback()
-            self._msg(_("Jam stopped."))
-            return
+        jam = getattr(self, "_jamming", None)
+        self._jamming = None
+        if jam is not None:
+            player, loop_before = jam
+            # give back the looping choice the user made for their own files
+            self._loop_playback = loop_before
+            # something else may have replaced the jam, or silenced it
+            if player is self._session_player and getattr(player, "is_playing", True):
+                self._stop_session_playback()
+                self._msg(_("Jam stopped."))
+                return
         score = self._build_backing_score(bars=8)
         if score is None or not score.all_notes():
             self._msg(_("Could not build a backing track."))
@@ -6568,10 +6855,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # loop it so the user can keep playing over it
         prev_loop = getattr(self, "_loop_playback", False)
         self._loop_playback = True
-        self._jamming = True
         self._play_loaded_score(score, prefer_soundfont=getattr(self, 'soundfont_for_midi', True))
-        # restore the loop flag's "ownership": jamming manages its own stop
-        self._loop_playback = True
+        self._jamming = (self._session_player, prev_loop)
         try:
             maqam = self._current_maqam_dict()
             name = maqam.get("n") if maqam else _("the maqam")
@@ -6901,7 +7186,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._msg(_("The note editor isn't available in this copy of the add-on."))
             return None
         score = self._editor_source_score()
-        if score is None or not score.all_notes():
+        # deleting the only note must leave Undo within reach
+        bound = (self._editor is not None and score is not None
+                 and getattr(self._editor, "score", None) is score)
+        if score is None or not (bound or score.all_notes()):
             self._msg(_("There are no notes to edit yet. Record something or open a MIDI file."))
             return None
         # rebuild the editor if it isn't bound to the current score
@@ -7000,16 +7288,17 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if note is None:
             self._msg(_("No notes."))
             return
+        self._sound_note(note)
+        self._speak_note(note)
+
+    def _sound_note(self, note):
+        """Let a note sound for a moment, then end it."""
         try:
             freq = self._note_to_freq(note)
             if freq:
-                if getattr(self, "_sf_active", False) and self.sf_engine is not None:
-                    h = self.sf_engine.note_on(freq, velocity=note.velocity)
-                else:
-                    self.synth.play(self.instrument, freq, short=True)
+                self._play_freq_sequence([freq], note_seconds=0.5, gap=0.0)
         except Exception:
             pass
-        self._speak_note(note)
 
     def _note_to_freq(self, note):
         try:
@@ -7341,6 +7630,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             if score is not None:
                 lowest = None
                 for tr in score.tracks:
+                    if getattr(tr, "is_percussion", False):
+                        continue        # drum numbers are not pitches
                     for n in tr.notes:
                         if lowest is None or n.pitch_midi < lowest:
                             lowest = n.pitch_midi
@@ -7402,6 +7693,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.maqam = 0
         self.instrument = 0
         self.transpose = 0
+        self.octave_shift = 0
         self.cur_lower = self.cur_upper = self.cur_join = None
         self.no_sustain = False
         self.hold_pedal = False
@@ -7460,27 +7752,32 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._msg(_("Preset {n} is empty").format(n=slot))
             return
         try:
-            data = json.loads(raw)
+            data = dict(json.loads(raw))
         except Exception:
             self._msg(_("Preset {n} is empty").format(n=slot))
             return
+        def number(key, default, lo, hi):
+            try:
+                return max(lo, min(hi, int(data.get(key, default))))
+            except (TypeError, ValueError):
+                return default
         self._stop_everything()
-        self.maqam = data.get("maqam", 0) % len(MAQ.MAQAMS)
-        self.transpose = data.get("transpose", 0)
+        self.maqam = number("maqam", 0, 0, len(MAQ.MAQAMS) - 1)
+        self.transpose = number("transpose", 0, -24, 24)
         self.cur_lower = data.get("lower")
         self.cur_upper = data.get("upper")
         self.cur_join = data.get("join")
-        self.bpm = data.get("bpm", 100)
-        self.iqa_index = data.get("iqa", 0)
+        self.bpm = number("bpm", 100, 20, 300)
+        self.iqa_index = number("iqa", 0, 0, len(IQ.IQAAT) - 1)
         # instrument depends on engine
         if getattr(self, "_sf_active", False):
-            self.sf_program = data.get("sf_program", 0)
+            self.sf_program = number("sf_program", 0, 0, 127)
             try:
                 self.sf_engine.set_program(self.sf_program)
             except Exception:
                 pass
         else:
-            self.instrument = data.get("instrument", 0) % len(SYNTH.INSTRUMENTS)
+            self.instrument = number("instrument", 0, 0, len(SYNTH.INSTRUMENTS) - 1)
         name = MAQ.MAQAMS[self.maqam]["n"]
         self._msg(_("Preset {n}: {maqam}").format(n=slot, maqam=name))
 
@@ -7519,15 +7816,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         for sc, handle in list(self._active_voices.items()):
             if handle is None:
                 continue
-            if isinstance(handle, tuple) and len(handle) == 2 and handle[0] == "sf":
-                if handle[1] is not None and self.sf_engine is not None:
-                    try:
-                        self.sf_engine.note_off(handle[1])
-                    except Exception:
-                        pass
-                continue
+            tag = handle[0] if isinstance(handle, tuple) and handle else None
             try:
-                self.synth.release(handle)
+                if tag == "vst":
+                    handle[3].note_off(handle[1], handle[2],
+                                       voice=handle[4] if len(handle) > 4 else None)
+                elif tag == "sfz":
+                    if handle[1] is not None and self.sfz_engine is not None:
+                        self.sfz_engine.note_off(handle[1])
+                elif tag == "sf":
+                    if handle[1] is not None and self.sf_engine is not None:
+                        self.sf_engine.note_off(handle[1])
+                else:
+                    self.synth.release(handle)
             except Exception:
                 pass
         self._active_voices.clear()
@@ -7573,6 +7874,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     def _select_instrument(self, i):
         self._release_all_held()
+        # choosing one of our instruments means playing it: a loaded SFZ or VST
+        # would otherwise keep the keys while another name is announced
+        self._sfz_active = False
+        self._vst_as_instrument = False
         if getattr(self, "_sf_active", False) and self.sf_engine is not None and SF_ENGINE is not None:
             # SoundFont engine: cycle all 128 General MIDI instruments.
             prog = i % 128
@@ -7681,19 +7986,38 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self.iqa_stop.set()
             self._msg(_("Rhythm off"))
 
+    @staticmethod
+    def _wait_beat(stop, due, interval):
+        """Wait until `due` (time.perf_counter), or until stop. Returns when the
+        next beat is due. Counting from the plan and not from now is what keeps
+        the tempo: the time spent playing a hit must not lengthen the beat."""
+        while not stop.is_set():
+            left = due - time.perf_counter()
+            if left <= 0:
+                break
+            if left > 0.03:
+                stop.wait(left - 0.02)
+            else:
+                time.sleep(min(left, 0.002))
+        now = time.perf_counter()
+        # after a long pause (the computer slept) start afresh instead of racing
+        return due + interval if now - due < interval else now + interval
+
     def _start_iqa(self):
-        self.iqa_stop.clear()
-        self.iqa_thread = threading.Thread(target=self._iqa_loop)
+        # each thread gets its own stop signal, so an old one can never be
+        # brought back to life by the new one's start
+        self.iqa_stop.set()
+        self.iqa_stop = stop = threading.Event()
+        self.iqa_thread = threading.Thread(target=self._iqa_loop, args=(stop,))
         self.iqa_thread.daemon = True
         self.iqa_thread.start()
 
     def _restart_iqa(self):
-        self.iqa_stop.set()
-        time.sleep(0.05)
         self._start_iqa()
 
-    def _iqa_loop(self):
+    def _iqa_loop(self, stop):
         step = 0
+        due = time.perf_counter()
         # GM percussion KEYS for the Dum (deep bass drum) and the Tak (a crisp
         # rim/woodblock). On the SoundFont engine these play the real drum kit
         # (bank 128) via play_drum; on the built-in engine they use the same
@@ -7715,7 +8039,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             except Exception:
                 pass
 
-        while not self.iqa_stop.is_set():
+        while not stop.is_set():
             iq = IQ.IQAAT[self.iqa_index]
             # use the ornamented (filled) pattern when the user has turned
             # ornaments on; it keeps every Dum and Tak but adds soft taps, so the
@@ -7755,10 +8079,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             res = iq.get("res", 8)
             per_beat = max(1, int(res) // 4)
             interval = (60.0 / max(50, self.bpm)) / per_beat
-            slept = 0.0
-            while slept < interval and not self.iqa_stop.is_set():
-                time.sleep(0.01)
-                slept += 0.01
+            if step == 1:
+                due += interval
+            due = self._wait_beat(stop, due, interval)
 
     # ---------- drone (ison) ----------
 
@@ -7827,8 +8150,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # if the mixer isn't available (fallback player), fall back to the old
         # re-strike thread so the drone still sounds
         if not self._drone_voices:
-            self.drone_stop.clear()
-            self.drone_thread = threading.Thread(target=self._drone_loop)
+            self.drone_stop = stop = threading.Event()
+            self.drone_thread = threading.Thread(target=self._drone_loop, args=(stop,))
             self.drone_thread.daemon = True
             self.drone_thread.start()
 
@@ -7847,27 +8170,25 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # stop the fallback thread if it was used
         self.drone_stop.set()
 
-    def _drone_loop(self):
+    def _drone_loop(self, stop):
         # fallback only (no mixer): re-strike a long sustained tonic so it
         # sounds roughly continuous.
-        while not self.drone_stop.is_set():
+        while not stop.is_set():
             f = self._tonic_freq()
             self.synth.play_tone(f, partials=[1, 0.5, 0.33, 0.2], decay=2.2,
                                  sustain=True, amp=0.16)
             self.synth.play_tone(f * 1.5, partials=[1, 0.4, 0.2], decay=2.2,
                                  sustain=True, amp=0.10)
-            slept = 0.0
-            while slept < 1.8 and not self.drone_stop.is_set():
-                time.sleep(0.05)
-                slept += 0.05
+            stop.wait(1.8)
 
     # ---------- metronome ----------
 
     def _toggle_metro(self):
         self.metro_on = not self.metro_on
         if self.metro_on:
-            self.metro_stop.clear()
-            self.metro_thread = threading.Thread(target=self._metro_loop)
+            self.metro_stop.set()
+            self.metro_stop = stop = threading.Event()
+            self.metro_thread = threading.Thread(target=self._metro_loop, args=(stop,))
             self.metro_thread.daemon = True
             self.metro_thread.start()
             self._msg(_("Metronome on"))
@@ -7875,10 +8196,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self.metro_stop.set()
             self._msg(_("Metronome off"))
 
-    def _metro_loop(self):
+    def _metro_loop(self, stop):
         beat = 0
+        due = time.perf_counter()
         GM_CLICK = 115  # Woodblock for the metronome through the SoundFont engine
-        while not self.metro_stop.is_set():
+        while not stop.is_set():
             cvol = int(_cfg("clickVolume", 60)) / 100.0
             use_sf = getattr(self, "_sf_active", False) and self.sf_engine is not None
             accent = (beat % 4 == 0)
@@ -7895,10 +8217,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     self.synth.play_tone(880.0, partials=[1], decay=0.05, amp=0.18 * cvol)
             beat += 1
             interval = 60.0 / max(50, self.bpm)
-            slept = 0.0
-            while slept < interval and not self.metro_stop.is_set():
-                time.sleep(0.01)
-                slept += 0.01
+            if beat == 1:
+                due += interval
+            due = self._wait_beat(stop, due, interval)
 
     # ---------- scale announcer ----------
 
@@ -7984,7 +8305,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             if wait > 0:
                 time.sleep(min(wait, 5.0))
             last = t_off
-            self.synth.play(inst, freq)
+            if isinstance(freq, (tuple, list)):     # a Percussion Kit hit
+                self.synth.play_drum(freq[1])
+            else:
+                self.synth.play(inst, freq)
         # done
 
     # ---------- saved recordings ----------
@@ -8008,11 +8332,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         path = os.path.join(d, fname)
         data = {
             "maqam": MAQ.MAQAMS[self.maqam]["n"],
-            "notes": [[round(t, 3), i, round(f, 2)] for (t, i, f) in self.recorded],
+            # a Percussion Kit hit is ("drum", key) where a note has a frequency
+            "notes": [[round(t, 3), i,
+                       list(f) if isinstance(f, (tuple, list)) else round(f, 3)]
+                      for (t, i, f) in self.recorded],
         }
         try:
-            with open(path, "w") as fp:
+            with open(path + ".tmp", "w") as fp:
                 json.dump(data, fp)
+            os.replace(path + ".tmp", path)
         except Exception:
             return None
         # refresh browse list and point at the new file
@@ -8029,7 +8357,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             files = [f for f in os.listdir(d) if f.endswith(".json")]
         except Exception:
             files = []
-        files.sort()
+
+        def order(fn):
+            # recording 10 comes after recording 9, not after recording 1
+            digits = "".join(c for c in fn if c.isdigit())
+            return (int(digits) if digits else 0, fn)
+        files.sort(key=order)
         return files
 
     def _browse_saved(self, direction):
@@ -8062,7 +8395,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         try:
             with open(os.path.join(_recordings_dir(), fname)) as fp:
                 data = json.load(fp)
-            self.recorded = [(float(t), int(i), float(f)) for (t, i, f) in data.get("notes", [])]
+            self.recorded = [
+                (float(t), int(i),
+                 ("drum", int(f[1])) if isinstance(f, list) else float(f))
+                for (t, i, f) in data.get("notes", [])]
         except Exception:
             self._msg(_("Could not load the recording"))
             return
@@ -8103,8 +8439,9 @@ class _NoteEditorHost(object):
         self._p = plugin
 
     def preview(self, note):
+        # only the sound: the window says the note itself
         try:
-            self._p._preview_and_speak(note)
+            self._p._sound_note(note)
         except Exception:
             pass
 
@@ -8145,77 +8482,85 @@ class _MidiToolsHost(object):
             pass
 
     def toggle_loop(self):
-        self._p._loop_playback = not self._p._loop_playback
-        return self._p._loop_playback
+        p = self._p
+        p._loop_playback = not p._loop_playback
+        player = p._session_player
+        if player is not None:
+            # a piece that is already playing has to hear about it too
+            if p._loop_playback:
+                p._loop_score_ref = (self._solo_score if self._solo_index is not None
+                                     else None) or p._loaded_score
+            try:
+                player.on_finished = p._on_loop_finished if p._loop_playback else None
+            except Exception:
+                pass
+        return p._loop_playback
 
     def _score(self):
         return self._p._current_recording_score()
 
     def _run(self, fn):
+        """Change the loaded music and play it. False if that did not work, so the
+        window never claims a change that was not made."""
+        if TRANSFORMS is None:
+            return False
         score = self._score()
         if score is None:
-            return
+            return False
         try:
             fn(score)
-            if TRANSFORMS is not None and hasattr(TRANSFORMS, "clamp_all"):
+            if hasattr(TRANSFORMS, "clamp_all"):
                 TRANSFORMS.clamp_all(score)
             self._p._persist_edit(score)
             self._p._play_score_now(score)
+            return True
         except Exception:
-            pass
+            return False
 
     def transpose(self):
         # in the window, transpose up a fifth by default (a quick, common move);
         # the chord-driven command still offers the ask-for-amount dialog.
-        self._run(lambda s: TRANSFORMS.transpose(s, 7) if TRANSFORMS else None)
+        return self._run(lambda s: TRANSFORMS.transpose(s, 7))
 
     def retune(self):
-        if TRANSFORMS is None:
-            return
         def fn(s):
             name = MAQ.MAQAMS[self._p.maqam]["n"]
             tonic = self._p._current_tonic_midi(s)
             TRANSFORMS.retune_to_maqam(s, name, tonic)
-        self._run(fn)
+        return self._run(fn)
 
     def quantize(self):
-        self._run(lambda s: TRANSFORMS.quantize(s, max(1, int(s.ticks_per_quarter // 4)), 1.0) if TRANSFORMS else None)
+        return self._run(lambda s: TRANSFORMS.quantize(
+            s, max(1, int(s.ticks_per_quarter // 4)), 1.0))
 
     def swing(self):
-        self._run(lambda s: TRANSFORMS.swing(s, max(1, int(s.ticks_per_quarter // 2)), 0.33) if TRANSFORMS else None)
+        return self._run(lambda s: TRANSFORMS.swing(
+            s, max(1, int(s.ticks_per_quarter // 2)), 0.33))
 
     def humanize(self):
-        self._run(lambda s: TRANSFORMS.humanize(s, 10, 6) if TRANSFORMS else None)
+        return self._run(lambda s: TRANSFORMS.humanize(s, 10, 6))
 
     def drone(self):
-        if TRANSFORMS is None:
-            return
-        score = self._score()
-        if score is None:
-            return
         # toggle: if a drone is already present, remove it; otherwise add one.
-        has_drone = any(getattr(t, "name", "") == "Drone" for t in score.tracks)
-        if has_drone:
-            try:
-                if hasattr(TRANSFORMS, "_remove_tracks_named"):
-                    TRANSFORMS._remove_tracks_named(score, "Drone")
-                self._p._persist_edit(score)
-                self._p._play_score_now(score)
-            except Exception:
-                pass
-        else:
-            self._run(lambda s: TRANSFORMS.add_drone(s, self._p._current_tonic_midi(s), True, 50))
+        def fn(s):
+            if any(getattr(t, "name", "") == "Drone" for t in s.tracks):
+                TRANSFORMS._remove_tracks_named(s, "Drone")
+            else:
+                TRANSFORMS.add_drone(s, self._p._current_tonic_midi(s), True, 50)
+        return self._run(fn)
 
     def reverse(self):
-        self._run(lambda s: TRANSFORMS.reverse(s) if TRANSFORMS else None)
+        return self._run(lambda s: TRANSFORMS.reverse(s))
 
     def export_midi(self):
         score = self._score()
-        if score is not None:
-            try:
-                self._p._export_score_midi(score, "maqam_export.mid")
-            except Exception:
-                pass
+        if score is None:
+            return False
+        try:
+            self._p._export_score_midi(score, "maqam_export.mid")
+            return True
+        except Exception:
+            return False
 
     def describe(self):
         score = self._score()
@@ -8242,57 +8587,55 @@ class _MidiToolsHost(object):
         single-track copy. Works for every track — melodic and percussion alike."""
         score = self._p._loaded_score
         if score is None or MIDTOOLS is None:
-            return
+            return False
         if not (0 <= index < len(score.tracks)):
-            return
+            return False
+        if self._solo_index == index and self._solo_of is score:
+            # second press on the same track: back to the whole piece
+            return self.play_all_tracks()
         try:
-            # remember what we soloed, so toggling the same track plays all again
-            cur = getattr(self, "_solo_index", None)
-            if cur == index:
-                # second press on the same track: back to the whole piece
-                self._solo_index = None
-                self._p._play_loaded_score(
-                    score, prefer_soundfont=getattr(self._p, "soundfont_for_midi", True))
-                return
-            self._solo_index = index
             solo = MIDTOOLS.isolate_track(score, index)   # a NEW single-track score
             # DO NOT overwrite _loaded_score — keep the full piece for next time
             self._p._play_loaded_score(
                 solo, prefer_soundfont=getattr(self._p, "soundfont_for_midi", True))
         except Exception:
-            pass
+            return False
+        self._solo_index, self._solo_of, self._solo_score = index, score, solo
+        return True
+
+    # which track is soloed, of which piece: opening another file ends a solo
+    _solo_index = None
+    _solo_of = None
+    _solo_score = None
 
     def play_all_tracks(self):
         """Play the whole loaded piece again (undo any solo)."""
         score = self._p._loaded_score
         if score is None:
-            return
-        self._solo_index = None
+            return False
+        self._solo_index = self._solo_of = self._solo_score = None
         try:
             self._p._play_loaded_score(
                 score, prefer_soundfont=getattr(self._p, "soundfont_for_midi", True))
+            return True
         except Exception:
-            pass
+            return False
 
     def split_channels(self):
-        score = self._p._loaded_score
-        if score is None or MIDTOOLS is None:
-            return
-        try:
-            new = MIDTOOLS.split_by_channel(score)
-            self._p._loaded_score = new
-        except Exception:
-            pass
+        return self._replace(lambda s: MIDTOOLS.split_by_channel(s))
 
     def merge_all(self):
+        return self._replace(lambda s: MIDTOOLS.merge_tracks(s))
+
+    def _replace(self, fn):
         score = self._p._loaded_score
         if score is None or MIDTOOLS is None:
-            return
+            return False
         try:
-            new = MIDTOOLS.merge_tracks(score)
-            self._p._loaded_score = new
+            self._p._loaded_score = fn(score)
+            return True
         except Exception:
-            pass
+            return False
 
 
 class _PracticeHost(object):
@@ -8530,15 +8873,19 @@ class _MqmEditorHost(object):
         except Exception as e:
             # report the error with its line so the user can fix it
             return False, _("Could not apply: {err}").format(err=str(e))
-        # keep the channel/percussion flag consistent and replace the track
+        # typed numbers can be anything; the players need sane ones
+        for n in new_track.notes:
+            n.clamp()
         self.score.tracks[index] = new_track
         return True, _("Applied {n} notes to layer {i}.").format(
             n=len(new_track.notes), i=index + 1)
 
     def set_layer_name(self, index, name):
         if 0 <= index < len(self.score.tracks):
-            self.score.tracks[index].name = name.strip()
-            return _("Renamed to {name}.").format(name=name.strip() or _("unnamed"))
+            # a double quote or a line break would end the name in the text format
+            name = " ".join(name.replace('"', "'").split())
+            self.score.tracks[index].name = name
+            return _("Renamed to {name}.").format(name=name or _("unnamed"))
         return ""
 
     def delete_layer(self, index):
@@ -8667,7 +9014,8 @@ class _MqmEditorHost(object):
             return _("No note on this line.")
         if line.strip().startswith("[track") or line.strip().startswith("@"):
             return _("This line is a heading, not a note.")
-        toks = line.split("#")[0].split()
+        # not a plain split at "#": C#4 is a note, not a C and a comment
+        toks = MQM._strip_comment(line).split()
         if len(toks) < 3:
             return _("This line is not a note.")
         start, dur, pitch = toks[0], toks[1], toks[2]
@@ -8705,6 +9053,8 @@ class _MqmEditorHost(object):
                     continue
                 if self._muted.get(i) and not self._soloed.get(i):
                     continue
+                if self._volume.get(i, 100) == 0:
+                    continue        # the quietest note is still a note
             nt = out.new_track(name=tr.name, program=tr.program, channel=tr.channel)
             nt.is_percussion = getattr(tr, "is_percussion", False)
             nt.pan = getattr(tr, "pan", 0.0)
@@ -8715,6 +9065,36 @@ class _MqmEditorHost(object):
                     c.velocity = max(1, min(127, int(round(c.velocity * vol))))
                 nt.add(c)
         return out
+
+    def _score_for_file(self):
+        """The whole piece as it should be saved: every layer, muted ones too,
+        with the volumes set here worked into the notes, since a file has no other
+        place for them."""
+        if all(v == 100 for v in self._volume.values()):
+            return self.score
+        import copy
+        out = copy.copy(self.score)
+        out.tracks = copy.deepcopy(self.score.tracks)
+        for i, tr in enumerate(out.tracks):
+            vol = self._volume.get(i, 100) / 100.0
+            for n in tr.notes:
+                n.velocity = max(1, min(127, int(round(n.velocity * vol))))
+        return out
+
+    @staticmethod
+    def _write_safely(path, write):
+        """write(temporary path), then put it in place, so a failure half way
+        leaves the user's old file whole."""
+        tmp = path + ".tmp"
+        try:
+            write(tmp)
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
 
     def play_layer(self, index):
         sc = self._score_for_play(only_index=index)
@@ -8746,7 +9126,6 @@ class _MqmEditorHost(object):
             return _("Could not open that MIDI file: {err}").format(err=str(e))
         self.score = sc
         self._muted.clear(); self._soloed.clear(); self._volume.clear()
-        import os
         self.source_name = os.path.basename(path)
         return _("Opened {name}: {n} layers.").format(
             name=self.source_name, n=len(sc.tracks))
@@ -8760,27 +9139,28 @@ class _MqmEditorHost(object):
             return _("Could not open that Maqamusic file: {err}").format(err=str(e))
         self.score = sc
         self._muted.clear(); self._soloed.clear(); self._volume.clear()
-        import os
         self.source_name = os.path.basename(path)
         return _("Opened {name}: {n} layers.").format(
             name=self.source_name, n=len(sc.tracks))
 
     def save_mqm(self, path):
         try:
-            text = MQM.dumps(self.score)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(text)
+            text = MQM.dumps(self._score_for_file())
+
+            def write(tmp):
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write(text)
+            self._write_safely(path, write)
         except Exception as e:
             return _("Could not save: {err}").format(err=str(e))
-        import os
         return _("Saved {name}.").format(name=os.path.basename(path))
 
     def export_midi(self, path):
         try:
-            MIDIFILE.write_midi(self.score, path)
+            score = self._score_for_file()
+            self._write_safely(path, lambda tmp: MIDIFILE.write_midi(score, tmp))
         except Exception as e:
             return _("Could not export: {err}").format(err=str(e))
-        import os
         return _("Exported {name}.").format(name=os.path.basename(path))
 
     def editor_closed(self):
@@ -8839,6 +9219,7 @@ if _HAVE_GUI:
                     html = fp.read()
                 if lang.lower().startswith("ar"):
                     html = html.replace('<html lang="en">', '<html lang="ar">', 1)
+                os.makedirs(os.path.join(_CONFIG_DIR, "maqamKeyboard"), exist_ok=True)
                 tmp = os.path.join(_CONFIG_DIR, "maqamKeyboard", "_maqam_run.html")
                 with open(tmp, "w", encoding="utf-8") as fp:
                     fp.write(html)
@@ -8869,6 +9250,9 @@ if _HAVE_GUI:
             self.on_choose = None
             self._items = items
             mainSizer = wx.BoxSizer(wx.VERTICAL)
+            # NVDA names a list after the text created just before it
+            mainSizer.Add(wx.StaticText(self, label=title), flag=wx.LEFT | wx.TOP,
+                          border=8)
             self.listBox = wx.ListBox(self, choices=items, style=wx.LB_SINGLE)
             self.listBox.SetMinSize((520, 460))
             if 0 <= current < len(items):
@@ -8909,7 +9293,8 @@ if _HAVE_GUI:
             key = evt.GetKeyCode()
             if key == wx.WXK_ESCAPE:
                 self.EndModal(wx.ID_CANCEL)
-            elif key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            elif key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) \
+                    and not self.cancelButton.HasFocus():
                 self.onOk(evt)
             else:
                 evt.Skip()
