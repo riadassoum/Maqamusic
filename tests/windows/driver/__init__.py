@@ -67,11 +67,14 @@ def _run(code):
     NAMESPACE["addon"] = _addon()
     try:
         try:
-            return {"ok": True, "r": eval(compile(code, "<test>", "eval"), NAMESPACE)}
+            expression = compile(code, "<test>", "eval")
         except SyntaxError:
-            NAMESPACE.pop("result", None)
-            exec(compile(code, "<test>", "exec"), NAMESPACE)
-            return {"ok": True, "r": NAMESPACE.get("result")}
+            expression = None
+        if expression is not None:
+            return {"ok": True, "r": eval(expression, NAMESPACE)}
+        NAMESPACE.pop("result", None)
+        exec(compile(code, "<test>", "exec"), NAMESPACE)
+        return {"ok": True, "r": NAMESPACE.get("result")}
     except Exception:
         return {"ok": False, "e": traceback.format_exc()}
 

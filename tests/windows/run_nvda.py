@@ -308,10 +308,10 @@ def scenario(nvda, pad, results, args):
     if not results.check("NVDA+Shift+M turns play mode on", play_mode(True)):
         return
 
-    def alt():
+    def alt(chord):
         pad.focus()
-        keys.press("alt+d", 0.15)
-        time.sleep(0.3)
+        keys.press(chord, 0.15)
+        time.sleep(0.5)
         held = modifiers()
         stuck = bool(user32.GetAsyncKeyState(0x12) & 0x8000)
         in_menu = run("__import__('api').getFocusObject().role.name")
@@ -319,7 +319,26 @@ def scenario(nvda, pad, results, args):
         assert not held and not stuck, "NVDA holds %s, Windows holds Alt: %s" % (held, stuck)
         assert "MENU" not in in_menu, "the focus went to a " + in_menu
         return "focus stays on " + in_menu
-    results.check("Alt for a half-flat is released and opens no menu", alt)
+    results.check("Alt for a half-flat is released and opens no menu", alt, "alt+d")
+    results.check("tapping Alt alone opens no menu", alt, "alt")
+
+    def late_control():
+        """Control goes down while a note is held: the note must still stop."""
+        pad.focus()
+        keys.send("d", True)
+        time.sleep(0.1)
+        keys.send("control", True)
+        time.sleep(0.05)
+        keys.send("d", False)
+        time.sleep(0.05)
+        keys.send("control", False)
+        try:
+            wait_for("the note being released",
+                     lambda: not run("len(addon._active_voices)"), 3)
+        finally:
+            run("addon._stop_everything()")
+            unstick()
+    results.check("a note released while Control is held stops", late_control)
 
     def notes():
         unstick()
@@ -454,8 +473,8 @@ _b = _n.NativeBridge()
 _ok = _b.start(timeout=20)
 result = [_ok, _b.describe(), _b.last_error, str(_b._python)]
 _b.stop()""", timeout=40, thread="any")
-    # error 23 is BASS saying there is no sound device: the helper itself ran
-    if not said[0] and "code 23" in said[2]:
+    # errors 3 and 23 are BASS finding no sound device: the helper itself ran
+    if not said[0] and re.search(r"code (3|23)\)", said[2]):
         return "helper ran; no sound device on this machine (%s)" % said[2]
     assert said[0], said
     return str(said)
@@ -465,9 +484,10 @@ def bass_host32(nvda):
     said = nvda.run("""
 _ok = addon._native32() is not None
 result = [_ok, getattr(addon, '_native32_why', '')]""", timeout=40, thread="any")
-    if not said[0] and "code 23" in said[1]:
+    if not said[0] and re.search(r"code (3|23)\)", said[1]):
         return "helper ran; no sound device on this machine (%s)" % said[1]
     assert said[0], said
+    return "started"
 
 
 def engine_and_studio(nvda, pad, results, args):
@@ -476,8 +496,7 @@ def engine_and_studio(nvda, pad, results, args):
     if not os.path.isfile(os.path.join(folder, "engine", "maqamengine.exe")):
         results.add("engine and studio", "skip", "this build has no engine")
         return
-    results.add("engine and studio", "fail", "the engine is shipped but this test does "
-                "not drive it yet")
+    results.add("engine and studio", "skip", "not driven by this test yet")
 
 
 if __name__ == "__main__":

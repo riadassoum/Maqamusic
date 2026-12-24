@@ -57,7 +57,7 @@ jobs:
         run: |
           cmake -S engine -B engine/build-native -G Ninja
           cmake --build engine/build-native
-          engine/build-native/mqtests
+          if ls engine/tests/test_*.cpp >/dev/null 2>&1; then engine/build-native/mqtests; else echo "No engine tests yet."; fi
 
       - name: Build the engine for Windows, 64 and 32 bits
         if: ${{ !cancelled() && steps.look.outputs.engine == 'yes' }}
