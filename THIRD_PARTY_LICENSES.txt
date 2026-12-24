@@ -1,0 +1,36 @@
+Maqamusic — third-party native libraries bundled in this build
+==============================================================
+
+This build of Maqamusic includes optional native audio libraries in
+globalPlugins/maqamKeyboard/native/. Maqamusic itself is licensed under the
+GPL-2.0 (see LICENSE). The bundled libraries keep their own licences:
+
+FluidSynth (libfluidsynth-3.dll and its dependency DLLs: SDL3.dll,
+libglib-2.0-0.dll, libgobject-2.0-0.dll, libgthread-2.0-0.dll, libintl-8.dll,
+sndfile.dll)
+  Licence: GNU LGPL 2.1 or later.
+  Source:  https://github.com/FluidSynth/fluidsynth
+  Shipped as separate, replaceable dynamic libraries, loaded at run time. You
+  may replace them with your own build of the same version.
+
+BASS (bass.dll) and BASSMIDI (bassmidi.dll)
+  (c) Un4seen Developments Ltd. FREE FOR NON-COMMERCIAL USE ONLY.
+  For any commercial use or distribution you must obtain a commercial licence:
+  https://www.un4seen.com/
+  These DLLs are loaded at run time by a separate helper process; they are not
+  linked into Maqamusic.
+
+BASS_VST (bass_vst.dll)
+  Open-source BASS add-on: https://github.com/Falcosoft/BASS_VST
+
+If you redistribute this build, ensure your use complies with the BASS
+non-commercial terms above, or remove bass.dll / bassmidi.dll and obtain the
+appropriate licence.
+
+Python (a 32-bit embeddable Python is BUNDLED in
+globalPlugins/maqamKeyboard/python32/ to run 32-bit VST plug-ins on 64-bit NVDA)
+  Python is distributed under the Python Software Foundation License (PSF),
+  a permissive, GPL-compatible, redistribution-friendly licence.
+  (c) Python Software Foundation. https://docs.python.org/3/license.html
+  The bundled build is python 3.13.14, the official 32-bit embeddable
+  redistributable from python.org.

@@ -193,6 +193,15 @@ def build_menu_model(plugin, v3_enabled=False):
 
     # ---------- STUDIO: record, layer, edit, transform, mix, arrange ----------
     studio_menu = MenuItem(label="St&udio", children=[
+        MenuItem(label="&Effects and plug-ins", children=[
+            MenuItem(label="Choose an &effects preset...",
+                     callback=v3call("script_effectsRack"),
+                     shortcut_hint="NVDA+Alt+Shift+F"),
+            MenuItem(label="&VST plug-ins and native audio...",
+                     callback=v3call("script_nativePlugins"),
+                     shortcut_hint="NVDA+Alt+Shift+V"),
+        ]),
+        MenuItem(separator=True),
         MenuItem(label="&Record", children=[
             MenuItem(label="Start or stop &recording", callback=call("script_toggleRecord"),
                      shortcut_hint="F2 while playing"),

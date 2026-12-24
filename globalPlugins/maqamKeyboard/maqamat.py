@@ -101,6 +101,36 @@ MAQAMS = [
     # Rast has 900 and 1050. Tonic C, like Rast.
     {"n": "Nayruz", "ar": u"نيروز", "tonic": "C", "q": True,
      "deg": [0, 200, 350, 500, 700, 850, 1000], "lower": "Rast", "upper": "Bayati", "join": 700},
+    # --- Regional / classical additions (3.9.2) ---
+    # Yakah: Rast transposed to the low G register (Yakah = the low G tonic in the
+    # Arabic tone system). Same interval structure as Rast, deeper tessitura.
+    {"n": "Yakah", "ar": u"يكاه", "tonic": "G", "q": True,
+     "deg": [0, 200, 350, 500, 700, 900, 1050], "lower": "Rast", "upper": "Rast", "join": 700},
+    # Awj Iraq: the Iraq family on A-half-flat (Awj). A Sikah-type tonic a
+    # half-flat above A, with a Bayati/Iraq colour above. Tonic A, -50 cents.
+    {"n": "Awj Iraq", "ar": u"أوج عراق", "tonic": "A", "tonicCents": -50, "q": True,
+     "deg": [0, 150, 300, 500, 700, 850, 1000], "lower": "Bayati", "upper": "Bayati", "join": 500},
+    # Shadd Araban: Yakah (low G) tonic with a Hijaz jins on the tonic AND a Hijaz
+    # above — the "double Hijaz" colour. Cents from G: Hijaz (0,100,400,500) then
+    # Hijaz on the fifth (700,800,1100).
+    {"n": "Shadd Araban", "ar": u"شد عربان", "tonic": "G", "q": False,
+     "deg": [0, 100, 400, 500, 700, 800, 1100], "lower": "Hijaz", "upper": "Hijaz", "join": 700},
+    # Suzidil: the Hijazkar family transposed to A — a Hijaz jins on the tonic and
+    # a Hijaz jins on the fifth (Hijazkar = symmetric double Hijaz). Tonic A.
+    {"n": "Suzidil", "ar": u"سوزديل", "tonic": "A", "q": False,
+     "deg": [0, 100, 400, 500, 700, 800, 1100], "lower": "Hijaz", "upper": "Hijaz", "join": 700},
+    # Hijazkar Kurd: a Kurd jins on the tonic (G) with chromatic tension above —
+    # Kurd below (0,100,300,500) joined to a Kurd/Hijaz upper for the "kar" tension.
+    {"n": "Hijazkar Kurd", "ar": u"حجازكار كرد", "tonic": "G", "q": False,
+     "deg": [0, 100, 300, 500, 700, 800, 1100], "lower": "Kurd", "upper": "Hijaz", "join": 700},
+    # Bastanigar: a Sikah base (E-half-flat tonic) with an upper Saba colour — the
+    # 4th is lowered (Saba's diminished character) above the Sikah trichord.
+    {"n": "Bastanigar", "ar": u"بستنكار", "tonic": "E", "tonicCents": -50, "q": True,
+     "deg": [0, 150, 350, 450, 700, 850, 1050], "lower": "Rast", "upper": "Saba", "join": 700},
+    # Rahat al-Arwah: Sikah family on E-half-flat with a Huzam (Hijaz-on-3rd)
+    # upper structure — the "comfort of souls", a plaintive Sikah/Huzam colour.
+    {"n": "Rahat al-Arwah", "ar": u"راحة الأرواح", "tonic": "E", "tonicCents": -50, "q": True,
+     "deg": [0, 150, 350, 500, 800, 850, 1050], "lower": "Rast", "upper": "Hijaz", "join": 500},
 ]
 
 # Family (the jins on the first degree groups maqamat into families) and a short
@@ -131,6 +161,13 @@ MAQAM_INFO = {
     "Saba Zamzam": ("Saba", "a brighter cousin of Saba, less severe"),
     "Bayati Husseini": ("Bayati", "Bayati doubled at the fifth; the classic Husseini colour, noble and serene"),
     "Nayruz": ("Rast", "Rast below, Bayati above the fifth; a gentle, pastoral shading of Rast"),
+    "Yakah": ("Rast", "Rast in the deep low-G register; grave, grounded and resonant"),
+    "Awj Iraq": ("Sikah", "the Iraq family voiced from Awj (A-half-flat); plaintive and searching"),
+    "Shadd Araban": ("Hijaz", "a double-Hijaz colour from the low Yakah G; ceremonial and stern"),
+    "Suzidil": ("Hijaz", "the Hijazkar symmetry (Hijaz on tonic and fifth) voiced from A; ornate and tense"),
+    "Hijazkar Kurd": ("Kurd", "a Kurd tonic with chromatic Hijaz tension above; dark and dramatic"),
+    "Bastanigar": ("Sikah", "a Sikah base with an upper Saba colour; melancholic and inward"),
+    "Rahat al-Arwah": ("Sikah", "Sikah with a Huzam upper structure; the 'comfort of souls', tender and consoling"),
 }
 
 # Ajnas as cents-from-root. Tetrachords span to the 4th (500) or 5th-extended

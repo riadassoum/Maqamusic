@@ -5,10 +5,11 @@ Maqamusic-source.zip
 
 # Python
 __pycache__/
-*.py[cod]
+*.py[co]
 *.egg-info/
 .eggs/
 build/
+engine/build*/
 dist/
 
 # NVDA add-on template / SCons artifacts

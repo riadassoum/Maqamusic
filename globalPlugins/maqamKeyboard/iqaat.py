@@ -148,6 +148,26 @@ IQAAT = [
     {"n": "Mukhammas", "ar": u"\u0645\u062e\u0645\u0633", "beats": 16, "res": 8,
      "pat": ["D", "-", "-", "-", "T", "-", "D", "-", "T", "-", "-", "-", "D", "-", "T", "-",
              "D", "-", "-", "-", "T", "-", "-", "-", "D", "-", "T", "-", "T", "-", "-", "-"]},
+    # ---- Turkish / Ottoman and Andalusian additions (3.9.2) --------------
+    # Aksak Semai, 10/8 grouped 3+2+2+3 (the classical alternate grouping). One
+    # cell per 8th (res 8 -> 2 cells per beat is wrong here; these are 8th pulses,
+    # so res 8 and 10 cells). We write 10 eighth-cells: dums start each group.
+    {"n": "Aksak Semai", "ar": u"\u0623\u0642\u0635\u0627\u0642 \u0633\u0645\u0627\u0639\u064a", "beats": 5, "res": 4,
+     "pat": ["D", "-", "-", "T", "-", "D", "-", "T", "-", "-"]},
+    # Zarafat, 13/8: a long Ottoman cycle. 13 eighth-cells.
+    {"n": "Zarafat", "ar": u"\u0638\u0631\u0627\u0641\u0629", "beats": 13, "res": 8,
+     "pat": ["D", "-", "-", "T", "-", "D", "-", "-", "T", "-", "D", "-", "T",
+             "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]},
+    # Muhajjar, 14/4: a stately Andalusian muwashah cycle. 14 quarter-beats.
+    {"n": "Muhajjar", "ar": u"\u0645\u0647\u062c\u0631", "beats": 14, "res": 4,
+     "pat": ["D", "-", "-", "-", "T", "-", "D", "-", "-", "-", "T", "-", "D", "-",
+             "T", "-", "-", "-", "D", "-", "-", "-", "T", "-", "T", "-", "-", "-"]},
+    # Shanbar Kabir, 24/4: one of the longest classical cycles. 24 quarter-beats.
+    {"n": "Shanbar Kabir", "ar": u"\u0634\u0646\u0628\u0631 \u0643\u0628\u064a\u0631", "beats": 24, "res": 4,
+     "pat": ["D", "-", "-", "-", "T", "-", "D", "-", "T", "-", "-", "-",
+             "D", "-", "-", "-", "T", "-", "D", "-", "T", "-", "-", "-",
+             "D", "-", "T", "-", "D", "-", "-", "-", "T", "-", "D", "-",
+             "T", "-", "-", "-", "D", "-", "T", "-", "T", "-", "-", "-"]},
 ]
 
 # Percussion voices, rendered by the synth's play_tone(). Dum = low pitched

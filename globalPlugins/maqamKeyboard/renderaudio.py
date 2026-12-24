@@ -299,7 +299,7 @@ def _note_freq(midi, cents, a4):
 
 def render_score(score, out_path, backend="builtin", sf_engine=None,
                  a4=440.0, tail_seconds=1.0, bitrate="192k", progress=None,
-                 should_cancel=None, stereo_width=True):
+                 should_cancel=None, stereo_width=True, master_fx=None):
     """Render a Score to an audio file.
 
     backend: "builtin" (real built-in instrument timbres) or "soundfont" (uses the
@@ -428,6 +428,30 @@ def render_score(score, out_path, backend="builtin", sf_engine=None,
             progress(0.75)
         except Exception:
             pass
+
+    # ---- master effects rack -------------------------------------------
+    # This is where an EQ, compressor, delay and so on are finally APPLIED to
+    # real samples. The mixer has always been able to store an EQ curve, but
+    # nothing ever filtered a single sample with it, because the note/velocity
+    # path simply cannot express per-band filtering. Here we have audio, so we
+    # can. De-interleave, run the rack on each side, interleave back.
+    if master_fx is not None and getattr(master_fx, "has_any", lambda: False)():
+        try:
+            npair = len(buf) // 2
+            L = [0.0] * npair
+            R = [0.0] * npair
+            for i in range(npair):
+                L[i] = buf[2 * i]
+                R[i] = buf[2 * i + 1]
+            master_fx.process_stereo(L, R)
+            for i in range(npair):
+                buf[2 * i] = L[i]
+                buf[2 * i + 1] = R[i]
+            del L, R
+        except Exception:
+            # an effect must never be able to lose the user's render
+            pass
+
     # normalise to avoid clipping (leave a little headroom). max/min over the
     # array use fast C-level builtins instead of a Python loop.
     try:

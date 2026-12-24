@@ -633,6 +633,236 @@ applied where the engine supports it.</div>
 
 <h2>Changelog</h2>
 
+<h3>Version 3.9.3</h3>
+<ul>
+<li><strong>SFZ sample instruments.</strong> Load a free SFZ instrument (oud,
+qanun, ney and many others ship in this format) and play it straight from the
+maqam keyboard, with exact quarter tones. Press NVDA+Alt+Shift+Z to choose a file.
+Velocity layers, key ranges, tuning, looping and panning are all honoured, and the
+pitch wheel works. DecentSampler (.dspreset) instruments load the same way.</li>
+</ul>
+
+<h3>Version 3.9.2</h3>
+<ul>
+<li><strong>The SoundFont drone stays steady under fast playing.</strong> The ison
+is now protected from voice-stealing, so playing quarter-tones (or busy passages)
+no longer makes the drone flutter or drop out.</li>
+<li><strong>NVDA+Alt command chords work again.</strong> NVDA+Alt+M, +O, +L, +N and
+the other NVDA+Alt shortcuts now fire cleanly while the musical keyboard is on;
+capturing bare Alt for the half-flat accidental no longer swallows them.</li>
+<li><strong>Seven more maqamat and new rhythmic cycles</strong> — see below.</li>
+<li><strong>Export the current maqam as a Scala tuning</strong> (.scl / .kbm) to
+use it in other synths and DAWs.</li>
+<li><strong>A taqsim outline generator</strong> that sketches an improvisation
+path through the current maqam's resting notes and range.</li>
+</ul>
+
+<h3>Version 3.9.1</h3>
+<ul>
+<li><strong>Held notes and the drone stay in tune.</strong> A new note is now
+placed on a free voice, so it can never re-tune a note that is still sounding —
+the drone (and any sustained note) no longer drifts in pitch while you play.</li>
+<li><strong>Half-flat after a flat is reliable.</strong> If a Shift (flat) key
+release is missed while you then hold Alt (half-flat), the accidental now follows
+whichever you pressed most recently, so a half-flat no longer occasionally sounds
+as a flat.</li>
+<li><strong>All instruments in a multi-instrument plug-in are listed</strong>
+under Instrument presets, so you can reach every sound a plug-in contains.</li>
+</ul>
+
+<h3>Version 3.9</h3>
+<p>A round of fixes to VST instruments and the playing keys, from real use.</p>
+<ul>
+<li><strong>Correct microtones on VST instruments.</strong> Each note now plays on
+its own voice, so a quarter tone (like Rast's half-flat third) is held
+independently of the other notes and no longer collapses to the plain pitch.</li>
+<li><strong>Much lower latency.</strong> The audio buffers are now set small, so
+VST notes sound promptly instead of lagging.</li>
+<li><strong>Reverb that actually works.</strong> A real reverb is applied to the
+instrument's output (through BASS), so it works even when the plug-in has no reverb
+of its own. Find it under Native audio, "Reverb and mix", along with volume and
+pan.</li>
+<li><strong>The pitch wheel reaches VST instruments</strong> now too, combined
+correctly with each note's own tuning, and the bend amount in semitones is
+announced again when you start a bend.</li>
+<li><strong>Playing keys no longer leak to Windows.</strong> The arrow keys and the
+bare Alt (half-flat) key are fully captured while the keyboard is on, so they no
+longer move items on the desktop or open the menu bar of the focused window.</li>
+</ul>
+
+<h3>Version 3.8</h3>
+<p>The 32-bit pieces are now bundled, so 32-bit VST instruments work out of the
+box on both 32-bit and 64-bit NVDA &mdash; nothing to download or install.</p>
+<ul>
+<li><strong>32-bit BASS libraries bundled</strong> in the <code>native32</code>
+folder (bass, bassmidi, bass_vst), all verified 32-bit with matching symbols.</li>
+<li><strong>32-bit embeddable Python 3.13 bundled</strong> in the
+<code>python32</code> folder, so on 64-bit NVDA the 32-bit helper runs without any
+Python installation. On 32-bit NVDA it isn't needed.</li>
+<li>Load a 32-bit instrument (like an oud plug-in) and it plays straight from the
+maqam keyboard, with exact quarter tones, the same as a 64-bit one.</li>
+</ul>
+
+<h3>Version 3.7</h3>
+<p>32-bit VST plug-ins can now work on 64-bit NVDA too, with nothing for the user
+to install beyond dropping in a small free download.</p>
+<ul>
+<li><strong>Bundled 32-bit Python option.</strong> Place the official 32-bit
+"Windows embeddable package" from python.org into the add-on's <code>python32</code>
+folder, and Maqamusic uses it to run the 32-bit helper &mdash; so 32-bit plug-ins
+load on 64-bit NVDA 2026.1+ without installing Python anywhere. On 32-bit NVDA
+(2025.x) this isn't needed at all; NVDA's own Python already serves. See the
+readme in the python32 folder for the one download to drop in.</li>
+<li>The interpreter is discovered automatically whether you unzip it directly into
+python32 or into a subfolder there.</li>
+<li>Python's licence (PSF, permissive) is noted in THIRD_PARTY_LICENSES.txt.</li>
+</ul>
+
+<h3>Version 3.6</h3>
+<p>32-bit VST plug-ins now work &mdash; the large world of older oriental-instrument
+plug-ins that only ship as 32-bit.</p>
+<ul>
+<li><strong>32-bit plug-ins load through a 32-bit helper.</strong> A 64-bit program
+cannot load a 32-bit plug-in, so Maqamusic detects each plug-in's architecture and
+runs 32-bit ones in a separate 32-bit helper process. Everything &mdash; playing,
+presets, controls, effects &mdash; works the same way, whichever architecture the
+plug-in is.</li>
+<li><strong>No separate Python needed on 32-bit NVDA.</strong> On NVDA 2025.x (which
+is 32-bit), NVDA's own bundled Python is already 32-bit, so once the 32-bit BASS
+libraries are in place, 32-bit plug-ins simply work &mdash; nothing else to install.
+On 64-bit NVDA 2026.1+, you can either run Maqamusic on 32-bit NVDA for those
+plug-ins, or point Maqamusic at a 32-bit python.exe.</li>
+<li><strong>Automatic routing.</strong> Load any plug-in and Maqamusic works out
+its architecture and sends it to the right helper, telling you plainly if it can't
+(for example a 64-bit plug-in on 32-bit NVDA).</li>
+<li>The 32-bit BASS libraries live in a <code>native32</code> folder and install
+the same easy way as the 64-bit ones, from the setup menu.</li>
+<li>All new text is available in Arabic as well as English.</li>
+</ul>
+
+<h3>Version 3.5</h3>
+<p>The native audio side is now a first-class part of Maqamusic: real VST
+instruments and effects work end to end, and MIDI playback through FluidSynth is
+properly balanced.</p>
+<ul>
+<li><strong>VST instruments really play now.</strong> The VST engine was rewritten
+against the real BASS_VST interface. Load an instrument and play it straight from
+the maqam keyboard &mdash; with exact quarter tones, because each note carries its
+own micro-tuning. Presets, per-plugin controls (as readable text, never a mouse-only
+window), volume and pan are all exposed.</li>
+<li><strong>Open a single plug-in file.</strong> Alongside scanning a whole folder,
+you can now browse to and open exactly one <code>.dll</code> or <code>.vst3</code>.
+Maqamusic works out whether it is an instrument or an effect and does the right
+thing with it.</li>
+<li><strong>An effects chain, like a DAW.</strong> Add VST effects in front of the
+sound &mdash; EQ, reverb, compressor, whatever you have &mdash; then edit, bypass
+or remove each one from a simple list. Every control is readable text.</li>
+<li><strong>Balanced MIDI through FluidSynth.</strong> Previously every instrument
+in a MIDI file came out at the same level. Now each General MIDI instrument is
+balanced the way a mixing engineer would &mdash; a flute sits above a trumpet in
+level, velocity still shapes every note &mdash; using the same table the built-in
+engine uses, so both engines sound consistent.</li>
+<li><strong>The libraries travel with the add-on.</strong> FluidSynth and BASS ship
+inside Maqamusic, so nothing needs downloading. See the licence notes below and in
+THIRD_PARTY_LICENSES.txt.</li>
+<li><strong>Licence updated.</strong> Because the bundled BASS libraries are free for
+non-commercial use, the packaged add-on as a whole is offered on those terms; the
+author's own code remains his to license otherwise. Full details in LICENSE.</li>
+<li>Everything new is available in Arabic as well as English.</li>
+</ul>
+
+<h3>Version 3.4</h3>
+<p>This release turns the optional native libraries from a side feature into
+something that quietly improves everything, and makes installing them and finding
+VST instruments genuinely easy.</p>
+<ul>
+<li><strong>FluidSynth now powers ordinary SoundFont playback.</strong> When
+FluidSynth is installed, Maqamusic uses it as the engine behind the normal
+SoundFont path &mdash; play mode, the mixer and MIDI-file playback all gain
+FluidSynth's correct sample looping (goodbye loop-point click) and its instant,
+synth-applied master volume. Nothing changes in how you play; it simply sounds
+better and more stable. You can turn this off in settings to force the built-in
+engine.</li>
+<li><strong>One-step setup for the native libraries.</strong> A new
+&ldquo;Set up the native libraries&rdquo; menu shows what is installed, opens the
+correct download pages, and &mdash; once you have downloaded the files &mdash;
+puts the DLLs in place for you, straight from your Downloads folder or a folder
+you choose. FluidSynth and BASS both install this way.</li>
+<li><strong>Browse free VST instruments.</strong> A new
+&ldquo;Browse free VST instruments to download&rdquo; menu lists good, free
+instruments (Decent Sampler, Sforzando/SFZ, Spitfire LABS, Vital, Surge XT and
+more) with a plain description of each, and opens the download page you pick.</li>
+<li><strong>A tidy VST folder.</strong> Downloaded plug-ins can be installed into
+Maqamusic's own <code>vst</code> folder, which the scanner now opens by default,
+so loading an instrument is usually one click.</li>
+<li><strong>Why the libraries are not bundled.</strong> Maqamusic is GPL; BASS is
+proprietary and cannot be redistributed inside it, and FluidSynth's LGPL terms are
+met precisely by loading a DLL you can replace yourself. So Maqamusic makes
+installing them effortless instead of shipping them &mdash; and a distributor with
+the right to redistribute can simply drop the DLLs into the <code>native</code>
+folder.</li>
+</ul>
+
+<h3>Version 3.3</h3>
+<p>Maqamusic is now a 64-bit add-on for NVDA 2026.1 and later, and can use real
+external audio libraries.</p>
+<ul>
+<li><strong>64-bit NVDA 2026.1 or later is now required.</strong> Dropping the
+32-bit case is what makes everything below possible: modern audio libraries can
+be used directly, without maintaining a second path for everything.</li>
+<li><strong>FluidSynth support.</strong> If you install the free, open-source
+FluidSynth library, Maqamusic will use it for SoundFont playback. FluidSynth has
+been the reference SoundFont synthesizer for twenty years, and it brings
+correct, well-tested sample looping, a master volume that reliably affects
+everything, and enough speed that polyphony stops being a concern.</li>
+<li><strong>Quarter tones through FluidSynth are exact.</strong> Each note is
+placed by pitch bend computed in cents; across the whole bend range the worst
+error is about one hundredth of a cent, which is far below anything audible.</li>
+<li><strong>A guide to free SoundFonts</strong>, including Arabic and Turkish
+instrument sets with oud, qanun, ney and saz - so the add-on can sound like real
+instruments rather than synthesised approximations. Maqamusic downloads and
+bundles nothing; it tells you where to look and what each licence allows.</li>
+<li><strong>Everything remains optional.</strong> Without FluidSynth or the BASS
+libraries, Maqamusic works exactly as before with its own built-in engine.</li>
+</ul>
+
+<h3>Version 3.2</h3>
+<p>The studio release: a real effects rack, and optional support for VST
+plug-ins.</p>
+<ul>
+<li><strong>A proper effects rack.</strong> Maqamusic now has real studio
+effects, written as honest signal processing rather than labels on a volume
+knob: a parametric equaliser (low shelf, two sweepable bells, high shelf, plus
+high-pass and low-pass), a compressor with attack, release and a soft knee, a
+true brickwall limiter, a noise gate, a delay whose repeats darken as they fade,
+chorus, flanger, phaser, saturation (warm, hard, wave-folding or bit-crushed),
+tremolo, auto-pan and a stereo widener.</li>
+<li><strong>The equaliser is finally applied.</strong> The mixer has always been
+able to store an EQ curve, but until now nothing ever filtered a single sample
+with it — the setting was remembered and then ignored. It now shapes the sound
+for real, on playback and on export.</li>
+<li><strong>Ten ready-made effect presets</strong>, named for what they do rather
+than for the knobs they move: Warm oud, Breathy ney, Big qanun, Takht ensemble,
+Tight percussion, Old radio, Cassette, Cavern, Psychedelic and Master polish.
+Press <kbd>NVDA+Alt+Shift+F</kbd>, or use Studio, Effects and plug-ins.</li>
+<li><strong>The effect chain can be read out.</strong> Rather than reciting
+numbers, Maqamusic describes the sound: "Equaliser: bass up 3, treble down 2;
+Compressor: 3 to 1 over minus 18 dB; Delay: 180 milliseconds."</li>
+<li><strong>Optional VST plug-in support.</strong> If you install the free BASS
+libraries, Maqamusic can load VST instruments and effects. Press
+<kbd>NVDA+Alt+Shift+V</kbd> for setup instructions and to scan your plug-in
+folder. This is entirely optional — nothing else changes if you don't.</li>
+<li><strong>Plug-in controls are readable.</strong> A VST's own window is drawn
+graphics and is usually invisible to a screen reader. Maqamusic lists the
+plug-in's controls as ordinary text with their values, so you can read them and
+type new ones — the parts of a plug-in that are normally unreachable become
+completely usable.</li>
+<li><strong>Plug-ins cannot crash NVDA.</strong> Native code runs in a separate
+process, so a badly behaved plug-in takes down only that helper — never the
+screen reader. If it crashes or hangs, Maqamusic notices, says so, and carries on
+with its own engine. This also means 32-bit plug-ins work under 64-bit NVDA.</li>
+</ul>
+
 <h3>Version 3.1</h3>
 <p>A correctness release: the Arabic interface, the hardware MIDI keyboard, and
 several points of maqam and rhythm theory.</p>

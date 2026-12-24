@@ -18,6 +18,7 @@
 
 import os
 import sys
+import struct
 import threading
 import time
 import json
@@ -111,12 +112,28 @@ import maqamat as MAQ
 import synth as SYNTH
 import iqaat as IQ
 
+# Scala tuning export and the taqsim outline generator (pure Python, optional).
+try:
+    import scala as SCALA
+except Exception:
+    SCALA = None
+try:
+    import taqsim as TAQSIM
+except Exception:
+    TAQSIM = None
+
 # The SoundFont (sample-playback) engine is optional; importing it must never
 # break the add-on if something about it is unavailable.
 try:
     import sfengine as SF_ENGINE
 except Exception:
     SF_ENGINE = None
+
+# SFZ multisample engine (pure Python, reuses the SoundFont voice renderer).
+try:
+    import sfzengine as SFZ_ENGINE
+except Exception:
+    SFZ_ENGINE = None
 
 try:
     import midiinput as MIDI_IN
@@ -136,6 +153,66 @@ try:
     import audiodsp as AUDIODSP
 except Exception:
     AUDIODSP = None
+
+# The studio effects rack (real biquad EQ, compressor, delay, modulation...).
+# Pure Python, no dependencies — this is what finally APPLIES an EQ curve to
+# actual samples instead of merely storing it.
+try:
+    import fx as FX
+except Exception:
+    FX = None
+
+# Optional native audio: VST plug-ins and low-latency SoundFont playback through
+# the BASS libraries, IF the user has installed them. Runs in a separate process
+# so a misbehaving plug-in can never take NVDA down with it. Entirely optional —
+# everything works without it.
+try:
+    import nativebridge as NATIVE
+except Exception:
+    NATIVE = None
+
+# FluidSynth: a real, mature LGPL SoundFont synthesizer. Optional — the add-on's
+# own engines work without it — but when the DLL is present it gives markedly
+# better SoundFont sound, correct sample looping, and a master volume that
+# actually takes effect everywhere.
+try:
+    import fluidsynth as FLUID
+except Exception:
+    FLUID = None
+
+# FluidSynth-backed SoundFont engine. A drop-in for the pure-Python SFEngine that
+# plays through FluidSynth when it is installed, giving the ORDINARY SoundFont
+# path (play mode, mixer, MIDI files) correct sample looping and an instant
+# master volume — the two rough edges of the pure-Python engine. Optional in
+# every direction: if FluidSynth or this module is missing, the built-in engine
+# is used exactly as before.
+try:
+    import fluidengine as FLUIDENGINE
+except Exception:
+    FLUIDENGINE = None
+
+# Provisioning for the optional native libraries (FluidSynth, BASS): checks what
+# is installed and installs downloaded DLLs into place for the user.
+try:
+    import nativeprovision as NATIVEPROVISION
+except Exception:
+    NATIVEPROVISION = None
+
+# A browsable library of free VST instruments to download and use.
+try:
+    import vstlibrary as VSTLIBRARY
+except Exception:
+    VSTLIBRARY = None
+
+# From 3.3 Maqamusic targets 64-bit NVDA (2026.1 and later) only. That is what
+# lets us use modern 64-bit libraries without maintaining a parallel 32-bit path
+# for everything. The manifest already refuses to install on older NVDA; this is
+# a second, clearer check in case the add-on is run some other way.
+try:
+    import ctypes as _ct
+    IS_64BIT = (_ct.sizeof(_ct.c_void_p) == 8)
+except Exception:
+    IS_64BIT = True
 
 # 3.0 foundations (music model, MIDI files, player, menu bar). Imported
 # defensively so they never break the running add-on while they mature.
@@ -239,6 +316,12 @@ CONFIG_SPEC = {
     # safe and stops this class of bug recurring.
     "defaultMaqam": "integer(default=0,min=0,max=99)",
     "defaultInstrument": "integer(default=0,min=0,max=99)",
+    # optional folder holding the user's BASS DLLs for native/VST support
+    "nativeDir": "string(default='')",
+    # Path to a 32-bit python.exe, used to run a second helper for 32-bit VST
+    # plug-ins (most VST2 instruments are 32-bit and cannot load in the 64-bit
+    # host). Empty means 32-bit plug-ins are unsupported until the user sets it.
+    "python32": "string(default='')",
     "defaultRhythm": "integer(default=5,min=0,max=99)",
     "speakNotes": "boolean(default=False)",
     "speakNoteNames": "boolean(default=True)",   # speak note name vs. degree only
@@ -254,6 +337,11 @@ CONFIG_SPEC = {
     "rhythmOrnaments": "boolean(default=False)",  # play ornamented (filled) iqa' patterns
     "stereoWidth": "boolean(default=True)",       # widen the built-in engine's output to true stereo
     "soundfontWasapi": "boolean(default=False)",  # SoundFont engine outputs via NVDA's WASAPI (nvwave)
+    # When FluidSynth is installed, use it as the engine BEHIND ordinary SoundFont
+    # playback (stable looping, instant master volume). On by default so the user
+    # simply benefits once they install it; set False to force the pure-Python
+    # engine even when FluidSynth is present.
+    "preferFluidSynth": "boolean(default=True)",
     "scaleSpeak": "boolean(default=True)",      # speak degree names during play-scale
     "announceAccidentals": "boolean(default=True)",   # say "flat"/"half-flat" with notes
     "startDroneOn": "boolean(default=False)",   # turn drone on automatically with play mode
@@ -399,6 +487,14 @@ VK_NVDA = (0x2D, 0x14, 0x60)
 # "open enhanced engine" button can reach it.
 _ACTIVE_PLUGIN = [None]
 
+
+def _time_now():
+    """Monotonic seconds, for ordering key presses. Never raises."""
+    try:
+        return time.perf_counter()
+    except Exception:
+        return time.time()
+
 # Version 3.0 is being built up gradually in the codebase: the music model
 # (score), MIDI file read/write (midifile), the multi-engine player (player),
 # the multi-track overdub session (session), and the menu bar (menubar) all
@@ -527,6 +623,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         'kb:NVDA+alt+v': 'script_describeIntervals',
         'kb:NVDA+alt+w': 'script_suggestModulations',
         'kb:NVDA+alt+y': 'script_playSayrPhrase',
+        'kb:NVDA+control+shift+t': 'script_generateTaqsim',
+        'kb:NVDA+alt+shift+s': 'script_exportScala',
+        'kb:NVDA+alt+shift+z': 'script_loadSFZ',
+        # ---- studio: effects rack and native plug-ins ----
+        'kb:NVDA+alt+shift+f': 'script_effectsRack',
+        'kb:NVDA+alt+shift+v': 'script_nativePlugins',
         'kb:NVDA+alt+h': 'script_maqamCharacter',
         'kb:NVDA+alt+f': 'script_maqamFamily',
         'kb:NVDA+alt+b': 'script_openPractice',
@@ -827,6 +929,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             except Exception:
                 pass
             self._session_player = None
+        for _attr in ("_native_bridge", "_native_bridge32"):
+            _b = getattr(self, _attr, None)
+            if _b is not None:
+                try:
+                    _b.stop()
+                except Exception:
+                    pass
+                setattr(self, _attr, None)
         _ACTIVE_PLUGIN[0] = None
         super(GlobalPlugin, self).terminate()
 
@@ -981,12 +1091,42 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         NVDA from processing or speaking keystrokes — that was a reported failure
         mode and this guard makes it impossible."""
         try:
-            return self._handle_raw_key_inner(vkCode, scanCode, extended, pressed)
+            result = self._handle_raw_key_inner(vkCode, scanCode, extended, pressed)
         except Exception:
             # On ANY error, defer to NVDA: never swallow or block the key.
             return True
+        # ---- KEY-UP LEAK GUARD -------------------------------------------
+        # NVDA's raw-key extension point blocks a key from the OS when we return
+        # False. But a key we blocked on its way DOWN must also be blocked on its
+        # way UP, or Windows sees an orphaned key-release: a bare Alt-up opens the
+        # menu bar, an arrow-up completes a selection/move in the focused window,
+        # and so on. So we remember every scan code we blocked on press and block
+        # its matching release too, exactly once.
+        try:
+            consumed = self._consumed_keys
+        except AttributeError:
+            consumed = self._consumed_keys = set()
+        if pressed:
+            if result is False:
+                consumed.add(scanCode)
+            else:
+                consumed.discard(scanCode)
+                # If a non-Alt key was PASSED THROUGH while Alt is held, Alt is
+                # part of a real chord/command the OS or NVDA needs — so the Alt-up
+                # must be released later, not blocked (which would break the menu
+                # command or eat a system Alt+key).
+                if vkCode not in (0x12, 0xA4, 0xA5) and self._alt:
+                    self._alt_passthrough = True
+        else:  # key up
+            if scanCode in consumed:
+                consumed.discard(scanCode)
+                return False   # block the release too
+        return result
 
     def _handle_raw_key_inner(self, vkCode, scanCode, extended, pressed):
+        return self._handle_raw_key_body(vkCode, scanCode, extended, pressed)
+
+    def _handle_raw_key_body(self, vkCode, scanCode, extended, pressed):
         # Track this key's down/up in _mod_down keyed by its ACTUAL vkCode, so
         # left and right modifier variants (and the NVDA key) are each tracked
         # exactly as delivered. This dict is the single source of truth for which
@@ -999,6 +1139,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if vkCode in _MOD_VKS:
             if pressed:
                 self._mod_down[vkCode] = True
+                # remember WHEN shift and alt were pressed, so if both end up
+                # tracked (a missed key-up), the accidental can honour the one
+                # the player pressed most recently instead of always favouring
+                # flat over half-flat.
+                if vkCode in (0x10, 0xA0, 0xA1):
+                    self._shift_press_t = _time_now()
+                elif vkCode in (0x12, 0xA4, 0xA5):
+                    self._alt_press_t = _time_now()
             else:
                 self._mod_down.pop(vkCode, None)
         # Also track the NVDA key by SCAN CODE for the Insert / Numpad-0 key,
@@ -1014,6 +1162,28 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
         if not self.play_mode:
             return True
+
+        # BARE ALT is the half-flat accidental while play mode is on. Windows
+        # opens the menu bar of the focused window when Alt is pressed and released
+        # and WINDOWS SAW NOTHING ELSE in between. Two cases must be told apart:
+        #   * Alt alone, or Alt + a note letter we CAPTURE (return False): Windows
+        #     sees nothing, so it would pop the menu — we must block the Alt-up.
+        #   * NVDA+Alt+<key> command, or Alt+<key> we PASS THROUGH: Windows/NVDA
+        #     need the Alt, so we must let the Alt-up through.
+        # So we don't track "was any key pressed", we track "did any key we PASSED
+        # THROUGH to NVDA/Windows happen while Alt was down". Only then is the Alt
+        # up released. This is set at the bottom of this handler for every key we
+        # return True on while Alt is held.
+        if vkCode in (0x12, 0xA4, 0xA5):   # alt, lalt, ralt
+            if pressed:
+                self._alt_passthrough = False   # nothing passed through yet
+                return True                       # Alt down always reaches NVDA
+            else:
+                passthrough = getattr(self, "_alt_passthrough", False)
+                self._alt_passthrough = False
+                if self.play_mode and not passthrough:
+                    return False   # Alt stayed effectively bare → block up, no menu
+                return True
 
         # While one of our own dialogs (help window, instrument/maqam picker) is
         # open, do NOT capture anything — let the dialog handle every key (arrows,
@@ -1304,7 +1474,20 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     self._msg(SYNTH.drum_name(drum) if hasattr(SYNTH, "drum_name") else _("drum"))
             self._active_voices[scanCode] = None
             return
-        accidental = -100 if self._shift else (-50 if self._alt else 0)
+        # Which accidental: Shift = flat (-100c), Alt = half-flat (-50c). If BOTH
+        # are somehow held (e.g. a Shift key-up was missed while Alt is now down),
+        # honour whichever was pressed MORE RECENTLY, so "release Shift, press Alt"
+        # reliably gives a half-flat instead of sticking on flat.
+        if self._shift and self._alt:
+            st = getattr(self, "_shift_press_t", 0.0)
+            at = getattr(self, "_alt_press_t", 0.0)
+            accidental = -50 if at >= st else -100
+        elif self._shift:
+            accidental = -100
+        elif self._alt:
+            accidental = -50
+        else:
+            accidental = 0
         m = MAQ.MAQAMS[self.maqam]
         f = MAQ.freq_for(m, col, row_oct, self.transpose, accidental,
                          self.cur_lower, self.cur_upper, self.cur_join)
@@ -1329,7 +1512,27 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 pass
         inst = SYNTH.INSTRUMENTS[self.instrument]
         is_continuous = inst.get("sustain", False) and not self.no_sustain
-        if getattr(self, "_sf_active", False) and self.sf_engine is not None:
+        # If a VST instrument is loaded and selected as the sound source, play
+        # the note on it — with the exact quarter-tone as a cents offset — so a
+        # real third-party instrument sounds straight from the maqam keyboard.
+        if (getattr(self, "_vst_as_instrument", False)
+                and getattr(self, "_vst_loaded", None) is not None
+                and getattr(self, "_vst_bridge", None) is not None):
+            key, cents = self._freq_to_key_cents(f)
+            vid = self._vst_loaded
+            vbr = self._vst_bridge
+            try:
+                vbr.note_on(vid, key, self._cur_velocity, ch=0, cents=cents)
+                self._active_voices[scanCode] = ("vst", vid, key, vbr)
+            except Exception:
+                self._active_voices[scanCode] = None
+        elif getattr(self, "_sfz_active", False) and getattr(self, "sfz_engine", None) is not None:
+            # SFZ multisample engine: exact frequency in, so quarter tones are
+            # correct; returns a handle we can release like the SoundFont engine.
+            key, _cents = self._freq_to_key_cents(f)
+            handle = self.sfz_engine.note_on(f, velocity=self._cur_velocity, key=key)
+            self._active_voices[scanCode] = ("sfz", handle)
+        elif getattr(self, "_sf_active", False) and self.sf_engine is not None:
             # SoundFont engine: every note is a sample voice we can release.
             # When sustain is on (the normal case) use a longer, smoother release
             # so letting go of a key fades the note instead of chopping it; when
@@ -1425,6 +1628,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         handle = self._active_voices.pop(scanCode, "missing")
         if handle in (None, "missing"):
             return
+        # VST instrument voices are tagged ("vst", vid, key, bridge)
+        if isinstance(handle, tuple) and len(handle) >= 3 and handle[0] == "vst":
+            br = handle[3] if len(handle) >= 4 else self._native()
+            if br is not None:
+                try:
+                    br.note_off(handle[1], handle[2], ch=0)
+                except Exception:
+                    pass
+            return
         # SoundFont voices are tagged ("sf", voice); release them on the SF engine
         if isinstance(handle, tuple) and len(handle) == 2 and handle[0] == "sf":
             if handle[1] is not None and self.sf_engine is not None:
@@ -1433,10 +1645,29 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 except Exception:
                     pass
             return
+        if isinstance(handle, tuple) and len(handle) == 2 and handle[0] == "sfz":
+            if handle[1] is not None and getattr(self, "sfz_engine", None) is not None:
+                try:
+                    self.sfz_engine.note_off(handle[1])
+                except Exception:
+                    pass
+            return
         try:
             self.synth.release(handle)
         except Exception:
             pass
+
+    @staticmethod
+    def _freq_to_key_cents(freq):
+        """Split a frequency into the nearest MIDI key and leftover cents, so a
+        maqam quarter tone can be played on a VST as key + a small pitch bend."""
+        import math
+        if not freq or freq <= 0:
+            return 60, 0.0
+        midi = 69.0 + 12.0 * math.log(freq / 440.0, 2)
+        key = int(round(midi))
+        key = max(0, min(127, key))
+        return key, (midi - key) * 100.0
 
     # ---------- NVDA commands ----------
 
@@ -2394,6 +2625,18 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._pitch_press_time = now
             self._pitch_target = direction * self.bend_range
             self._ensure_glide()
+            # Announce how far this bend reaches, in semitones — the feedback the
+            # player relies on to know the current pitch-wheel amount. Spoken as a
+            # signed value so up/down is clear.
+            try:
+                semis = direction * self.bend_range
+                if abs(semis) == int(abs(semis)):
+                    amount = "%+d" % int(semis)
+                else:
+                    amount = "%+.1f" % semis
+                self._msg(_("Bend {amount} semitones").format(amount=amount))
+            except Exception:
+                pass
         else:
             held = now - getattr(self, "_pitch_press_time", now)
             self._pitch_dir = 0
@@ -2442,10 +2685,40 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     self.sf_engine.set_pitch_bend(out)
                 except Exception:
                     pass
+            if getattr(self, "sfz_engine", None) is not None:
+                try:
+                    self.sfz_engine.set_pitch_bend(out)
+                except Exception:
+                    pass
+            # drive a loaded VST instrument's pitch wheel too, but THROTTLED: only
+            # send when the value has moved enough to matter (~1 cent), so we don't
+            # flood the helper process with IPC and add latency.
+            if (getattr(self, "_vst_as_instrument", False)
+                    and getattr(self, "_vst_loaded", None) is not None
+                    and getattr(self, "_vst_bridge", None) is not None):
+                last = getattr(self, "_vst_last_wheel", None)
+                if last is None or abs(out - last) >= 0.01:
+                    self._vst_last_wheel = out
+                    try:
+                        self._vst_bridge.pitch_wheel(self._vst_loaded, out)
+                    except Exception:
+                        pass
             # stop the thread once settled at centre with no vibrato pending
             if abs(diff) < 0.005 and abs(vib) < 0.001 and not self._vibrato_active():
                 settle_frames += 1
                 if settle_frames > 6:
+                    # make sure the VST wheel lands exactly on the final value
+                    # (usually 0 after a spring-back), not a near-miss the throttle
+                    # skipped
+                    if (getattr(self, "_vst_as_instrument", False)
+                            and getattr(self, "_vst_loaded", None) is not None
+                            and getattr(self, "_vst_bridge", None) is not None
+                            and getattr(self, "_vst_last_wheel", None) != target):
+                        try:
+                            self._vst_bridge.pitch_wheel(self._vst_loaded, target)
+                            self._vst_last_wheel = target
+                        except Exception:
+                            pass
                     break
             else:
                 settle_frames = 0
@@ -2879,15 +3152,44 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._msg(_("No SoundFont file was found. Choose one in the add-on settings, "
                          "or reinstall to restore the bundled SoundFont."))
             return False
-        try:
-            use_wasapi = bool(_cfg("soundfontWasapi", False))
+        eng = None
+        # Prefer the FluidSynth-backed engine when FluidSynth is installed and the
+        # user hasn't opted out. It presents the same interface as SFEngine, so
+        # every SoundFont feature (play mode, mixer, MIDI files) transparently
+        # gains FluidSynth's correct sample looping and instant master volume.
+        if (FLUIDENGINE is not None and FLUID is not None and IS_64BIT
+                and _cfg("preferFluidSynth", True)):
             try:
-                eng = SF_ENGINE.SFEngine(path, use_wasapi=use_wasapi)
-            except TypeError:
-                # older engine without the use_wasapi parameter
-                eng = SF_ENGINE.SFEngine(path)
-        except Exception:
-            eng = None
+                extra = []
+                nd = _cfg("nativeDir", "")
+                if nd:
+                    extra.append(nd)
+                fe = FLUIDENGINE.FluidEngine(
+                    FLUID, path,
+                    gain=float(getattr(self, "master_volume", 0.9)),
+                    extra_dirs=extra)
+                if getattr(fe, "available", False):
+                    eng = fe
+                else:
+                    # FluidSynth not actually present/loadable: fall through to
+                    # the pure-Python engine silently. This is the normal case
+                    # for users who simply haven't installed the DLL.
+                    try:
+                        fe.close()
+                    except Exception:
+                        pass
+            except Exception:
+                eng = None
+        if eng is None:
+            try:
+                use_wasapi = bool(_cfg("soundfontWasapi", False))
+                try:
+                    eng = SF_ENGINE.SFEngine(path, use_wasapi=use_wasapi)
+                except TypeError:
+                    # older engine without the use_wasapi parameter
+                    eng = SF_ENGINE.SFEngine(path)
+            except Exception:
+                eng = None
         if eng is None or not eng.available:
             reason = getattr(eng, "last_error", "") if eng else "load failed"
             self._msg(_("The SoundFont engine could not start ({why}). Using the built-in engine.").format(why=reason))
@@ -4655,6 +4957,1076 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             # no GUI: just compare with the next maqam in the list
             do_compare(names[0])
 
+    # ---------- studio: the effects rack ----------
+
+    def _ensure_rack(self):
+        """The master effects rack, created on first use."""
+        if FX is None:
+            return None
+        r = getattr(self, "_fx_rack", None)
+        if r is None:
+            r = FX.Rack(44100)
+            self._fx_rack = r
+        return r
+
+    def describe_rack(self):
+        """A spoken summary of the effect chain — what is on, and set how."""
+        r = getattr(self, "_fx_rack", None)
+        if r is None or not r.has_any():
+            return _("No effects. Press NVDA+Alt+Shift+F to choose some.")
+        bits = []
+        for name in FX.EFFECT_ORDER + ["limiter"]:
+            u = r.units.get(name)
+            if u is None or not getattr(u, "enabled", False):
+                continue
+            label = FX.EFFECT_NAMES.get(name, name)
+            if name == "eq":
+                # say the shape of the curve, not raw numbers
+                shape = []
+                for f, word in ((80.0, _("bass")), (1000.0, _("middle")),
+                                (8000.0, _("treble"))):
+                    d = u.response_db(f)
+                    if d > 1.0:
+                        shape.append(_("{band} up {n}").format(band=word, n=int(round(d))))
+                    elif d < -1.0:
+                        shape.append(_("{band} down {n}").format(band=word, n=int(round(-d))))
+                bits.append("%s: %s" % (label, ", ".join(shape) if shape else _("flat")))
+            elif name == "compressor":
+                bits.append(_("{label}: {ratio} to 1 over {thr} dB").format(
+                    label=label, ratio=int(round(u.ratio)),
+                    thr=int(round(u.threshold_db))))
+            elif name == "delay":
+                bits.append(_("{label}: {ms} milliseconds").format(
+                    label=label, ms=int(round(u.time_ms))))
+            else:
+                bits.append(label)
+        return _("Effects: ") + "; ".join(bits) + "."
+
+    @script(description=_("Studio: choose an effects preset for the sound"))
+    def script_effectsRack(self, gesture):
+        """Pick a rack preset from a list, or clear the effects entirely."""
+        if FX is None:
+            self._msg(_("The effects rack isn't available in this copy of the add-on."))
+            return
+        rack = self._ensure_rack()
+        names = FX.preset_names()
+        items = [_("No effects (dry)")] + names + [_("Describe the current effects")]
+        if not (_HAVE_GUI and wx is not None):
+            # no GUI: cycle through the presets from the keyboard instead
+            idx = (getattr(self, "_fx_preset_index", -1) + 1) % (len(names) + 1)
+            self._fx_preset_index = idx
+            if idx == 0:
+                rack.clear()
+                self._msg(_("Effects off."))
+            else:
+                rack.apply_preset(names[idx - 1])
+                self._msg(names[idx - 1])
+            return
+        try:
+            parent = gui.mainFrame
+        except Exception:
+            parent = None
+
+        def _open():
+            try:
+                dlg = MaqamInstrumentDialog(parent, _("Effects"), items, 0)
+
+                def _done(i):
+                    try:
+                        if i == 0:
+                            rack.clear()
+                            self._msg(_("Effects off."))
+                        elif i == len(items) - 1:
+                            self._msg(self.describe_rack())
+                        else:
+                            rack.apply_preset(names[i - 1])
+                            self._msg(_("{name}. {chain}").format(
+                                name=names[i - 1], chain=self.describe_rack()))
+                    except Exception:
+                        pass
+                dlg.on_choose = _done
+                self._run_tracked_dialog(dlg)
+            except Exception:
+                self._msg(_("Could not open the effects list."))
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    # ---------- studio: native plug-ins (VST) ----------
+
+    def _native(self):
+        return getattr(self, "_native_bridge", None)
+
+    def _native32(self):
+        """The 32-bit VST helper. Created lazily the first time a 32-bit plug-in
+        is loaded. Three ways to get a 32-bit interpreter, in order:
+
+          1. NVDA itself is 32-bit (NVDA 2025.x): its OWN bundled interpreter is
+             32-bit — reuse the normal launcher, nothing to install.
+          2. A 32-bit embeddable Python bundled inside the add-on, in the
+             "python32" folder. This is what makes 32-bit plug-ins work on
+             64-bit NVDA 2026.1+ with NOTHING for the user to install — the
+             interpreter is just files sitting in the add-on, like the DLLs.
+          3. A 32-bit python.exe the user pointed us at, as a manual override.
+
+        Returns the bridge, or None with self._native32_why set to a reason."""
+        self._native32_why = ""
+        br = getattr(self, "_native_bridge32", None)
+        if br is not None and br.is_alive():
+            return br
+        if NATIVE is None:
+            self._native32_why = _("Native support isn't available in this copy.")
+            return None
+        nvda_is_32 = (struct.calcsize("P") * 8) == 32
+        override = None
+        if not nvda_is_32:
+            # 64-bit NVDA: we need a 32-bit interpreter from somewhere.
+            override = self._find_bundled_python32() or _cfg("python32", "")
+            if not override:
+                self._native32_why = _(
+                    "This plug-in is 32-bit. To use it on 64-bit NVDA, put a "
+                    "32-bit embeddable Python in the add-on's python32 folder "
+                    "(see its readme), or set a 32-bit python.exe under Set up "
+                    "native libraries. Alternatively run Maqamusic on 32-bit "
+                    "NVDA (2025.x).")
+                return None
+        # else NVDA is 32-bit: override stays None, normal launcher finds NVDA's
+        # own 32-bit interpreter.
+        br = NATIVE.NativeBridge(python_override=override, label="32-bit")
+        extra = []
+        p = _cfg("nativeDir", "")
+        if p:
+            extra.append(p)
+        if not br.start(extra_dirs=extra):
+            self._native32_why = br.last_error or _(
+                "The 32-bit audio helper could not start.")
+            return None
+        self._native_bridge32 = br
+        return br
+
+    def _find_bundled_python32(self):
+        """Look for a 32-bit embeddable Python shipped inside the add-on. Returns
+        the path to its python.exe (pythonw.exe preferred, to avoid a console
+        window), or "" if none is present. We do NOT verify bitness here — the
+        folder is documented as the place for a 32-bit build, and a wrong build
+        simply fails to load the 32-bit DLLs, which is reported normally."""
+        here = os.path.dirname(os.path.abspath(__file__))
+        base = os.path.join(here, "python32")
+        if not os.path.isdir(base):
+            return ""
+        # accept either the files directly in python32/ or one level down
+        # (some embeddable zips extract into a versioned subfolder)
+        cands = []
+        for name in ("pythonw.exe", "python.exe"):
+            cands.append(os.path.join(base, name))
+        try:
+            for sub in os.listdir(base):
+                d = os.path.join(base, sub)
+                if os.path.isdir(d):
+                    for name in ("pythonw.exe", "python.exe"):
+                        cands.append(os.path.join(d, name))
+        except Exception:
+            pass
+        for c in cands:
+            try:
+                if os.path.isfile(c):
+                    return c
+            except Exception:
+                pass
+        return ""
+
+    def _bridge_for(self, path):
+        """Pick the right helper for a plug-in by its bitness. Returns
+        (bridge, why): bridge is None when it can't be served, with why set.
+
+        The primary helper runs at NVDA's own bitness. A plug-in of that same
+        bitness uses the primary helper directly; a plug-in of the other bitness
+        needs the secondary helper (which only exists in one direction — see
+        _native32)."""
+        br = self._native()
+        if br is None or not br.is_alive():
+            return None, _("Native audio isn't running.")
+        nvda_bits = (struct.calcsize("P") * 8)
+        bits = 0
+        try:
+            bits = br.bitness(path)
+        except Exception:
+            bits = 0
+        if bits == 0 or bits == nvda_bits:
+            # unknown, or matches NVDA — the primary helper handles it
+            return br, ""
+        if bits == 32:
+            # a 32-bit plug-in on 64-bit NVDA: needs the 32-bit helper
+            b32 = self._native32()
+            if b32 is None:
+                return None, getattr(self, "_native32_why", "")
+            return b32, ""
+        # a 64-bit plug-in on 32-bit NVDA: cannot be loaded by a 32-bit process
+        return None, _(
+            "This plug-in is 64-bit but NVDA is 32-bit, so it can't be loaded. "
+            "Use a 64-bit plug-in, or run Maqamusic on 64-bit NVDA (2026.1+).")
+
+    @script(description=_("Studio: VST plug-ins and native audio"))
+    def script_nativePlugins(self, gesture):
+        """Start native support, report it, scan for plug-ins, or load one.
+
+        Native support is entirely optional: it needs the BASS libraries, which
+        the user installs themselves. Without them this simply explains how to
+        set it up and changes nothing else."""
+        if NATIVE is None:
+            self._msg(_("Native plug-in support isn't available in this copy of the add-on."))
+            return
+        br = self._native()
+        if br is None:
+            br = NATIVE.NativeBridge()
+            self._native_bridge = br
+        if not br.is_alive():
+            self._msg(_("Starting native audio support..."))
+
+            def _boot():
+                extra = []
+                p = _cfg("nativeDir", "")
+                if p:
+                    extra.append(p)
+                ok = br.start(extra_dirs=extra)
+                msg = br.describe() if ok else _(
+                    "Native audio is not set up. {why} Press NVDA+Alt+Shift+V "
+                    "again for setup instructions.").format(
+                        why=(br.last_error or ""))
+                try:
+                    self._msg(msg)
+                except Exception:
+                    pass
+                self._native_tried = True
+            t = threading.Thread(target=_boot)
+            t.daemon = True
+            t.start()
+            return
+        # already running: offer what we can do
+        self._native_menu(br)
+
+    def _start_fluidsynth(self):
+        """Bring up FluidSynth and hand it the current soundfont.
+
+        Deliberately non-fatal in every direction: if the DLL isn't there, or the
+        audio device won't open, we say so plainly and everything carries on with
+        the add-on's own engine."""
+        if FLUID is None:
+            self._msg(_("FluidSynth support isn't available in this copy of the add-on."))
+            return
+        if not IS_64BIT:
+            self._msg(_("FluidSynth needs 64-bit NVDA, version 2026.1 or later."))
+            return
+        fs = getattr(self, "_fluid", None)
+        if fs is not None and fs.available:
+            self._msg(fs.describe())
+            return
+        self._msg(_("Starting FluidSynth..."))
+
+        def _boot():
+            f = FLUID.FluidSynth()
+            extra = []
+            p = _cfg("nativeDir", "")
+            if p:
+                extra.append(p)
+            sf = getattr(self, "_sf_engine_path", "") or ""
+            ok = f.start(soundfont_path=sf or None,
+                         gain=float(getattr(self, "master_volume", 0.8)),
+                         extra_dirs=extra)
+            if ok:
+                self._fluid = f
+                # give every channel a wide bend range so quarter tones have
+                # plenty of resolution (the SF2 default of 2 semitones is coarse)
+                for ch in range(16):
+                    f.set_bend_range(ch, 2)
+                self._msg(f.describe())
+            else:
+                self._msg(_("FluidSynth did not start: {why}").format(
+                    why=f.last_error or ""))
+        t = threading.Thread(target=_boot)
+        t.daemon = True
+        t.start()
+
+    def _native_menu(self, br):
+        items = [_("What is available"),
+                 _("Open a VST plug-in file..."),
+                 _("Scan a folder for VST plug-ins"),
+                 _("Browse free VST instruments to download"),
+                 _("Install VST plug-ins from a folder"),
+                 _("Effects chain..."),
+                 _("Turn on FluidSynth for SoundFonts"),
+                 _("Where to get free SoundFonts"),
+                 _("Set up the native libraries (FluidSynth and BASS)"),
+                 _("Stop native audio")]
+        # contextual entries appear only when relevant
+        extra = []
+        if getattr(self, "_vst_loaded", None):
+            extra.append(_("Loaded instrument controls"))
+            extra.append(_("Instrument presets"))
+            extra.append(_("Reverb and mix..."))
+            if getattr(self, "_vst_as_instrument", False):
+                extra.append(_("Play the built-in engine instead of the VST"))
+            else:
+                extra.append(_("Play the loaded VST from the keyboard"))
+        for i, lbl in enumerate(extra):
+            items.insert(1 + i, lbl)
+        if not (_HAVE_GUI and wx is not None):
+            self._msg(br.describe())
+            return
+        try:
+            parent = gui.mainFrame
+        except Exception:
+            parent = None
+
+        def _open():
+            try:
+                dlg = MaqamInstrumentDialog(parent, _("Native audio"), items, 0)
+
+                def _done(i):
+                    label = items[i]
+                    if label == _("What is available"):
+                        self._msg(br.describe())
+                    elif label == _("Open a VST plug-in file..."):
+                        self._vst_browse_file(br)
+                    elif label == _("Loaded instrument controls"):
+                        self._vst_param_list(br)
+                    elif label == _("Instrument presets"):
+                        self._vst_presets_menu(br)
+                    elif label == _("Reverb and mix..."):
+                        self._vst_mix_menu(br)
+                    elif label == _("Play the built-in engine instead of the VST"):
+                        self._vst_as_instrument = False
+                        self._msg(_("The keyboard now plays the built-in engine."))
+                    elif label == _("Play the loaded VST from the keyboard"):
+                        self._vst_as_instrument = True
+                        self._msg(_("The keyboard now plays the loaded VST "
+                                    "instrument."))
+                    elif label == _("Effects chain..."):
+                        self._vst_effects_menu(br)
+                    elif label == _("Browse free VST instruments to download"):
+                        self._vst_browse_library()
+                    elif label == _("Scan a folder for VST plug-ins"):
+                        self._vst_scan(br)
+                    elif label == _("Install VST plug-ins from a folder"):
+                        self._vst_install_folder()
+                    elif label == _("Turn on FluidSynth for SoundFonts"):
+                        self._start_fluidsynth()
+                    elif label == _("Where to get free SoundFonts"):
+                        if FLUID is not None:
+                            self._show_help_window(FLUID.sources_text())
+                    elif label == _("Set up the native libraries (FluidSynth and BASS)"):
+                        self._native_setup_menu()
+                    else:
+                        br.stop()
+                        self._msg(_("Native audio stopped."))
+                dlg.on_choose = _done
+                self._run_tracked_dialog(dlg)
+            except Exception:
+                self._msg(br.describe())
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    # ---------- native setup / provisioning ----------
+
+    def _native_setup_menu(self):
+        """Guide the user through installing FluidSynth and/or BASS: show what's
+        installed, open the download pages, and put downloaded DLLs in place."""
+        if not (_HAVE_GUI and wx is not None):
+            if NATIVEPROVISION is not None:
+                self._show_help_window(NATIVEPROVISION.status_lines())
+            return
+        items = [_("What is installed"),
+                 _("Install FluidSynth from my Downloads folder"),
+                 _("Install FluidSynth from a folder I choose"),
+                 _("Install BASS (64-bit) from my Downloads folder"),
+                 _("Install BASS (64-bit) from a folder I choose"),
+                 _("Install BASS (32-bit) for 32-bit plug-ins from my Downloads folder"),
+                 _("Install BASS (32-bit) for 32-bit plug-ins from a folder I choose"),
+                 _("Set the 32-bit Python for 32-bit plug-ins..."),
+                 _("Open the FluidSynth download page"),
+                 _("Open the BASS download pages"),
+                 _("Full setup instructions")]
+
+        def _open():
+            try:
+                dlg = MaqamInstrumentDialog(gui.mainFrame,
+                                            _("Set up native libraries"),
+                                            items, 0)
+
+                def _pick(i):
+                    label = items[i]
+                    if label == _("What is installed"):
+                        if NATIVEPROVISION is not None:
+                            self._show_help_window(
+                                NATIVEPROVISION.status_lines(
+                                    extra_dirs=[_cfg("nativeDir", "")]))
+                    elif label == _("Install FluidSynth from my Downloads folder"):
+                        self._native_auto_install("fluidsynth")
+                    elif label == _("Install FluidSynth from a folder I choose"):
+                        self._native_install_pick("fluidsynth")
+                    elif label == _("Install BASS (64-bit) from my Downloads folder"):
+                        self._native_auto_install("bass", subdir="native")
+                    elif label == _("Install BASS (64-bit) from a folder I choose"):
+                        self._native_install_pick("bass", subdir="native")
+                    elif label == _("Install BASS (32-bit) for 32-bit plug-ins from my Downloads folder"):
+                        self._native_auto_install("bass", subdir="native32")
+                    elif label == _("Install BASS (32-bit) for 32-bit plug-ins from a folder I choose"):
+                        self._native_install_pick("bass", subdir="native32")
+                    elif label == _("Set the 32-bit Python for 32-bit plug-ins..."):
+                        self._pick_python32()
+                    elif label == _("Open the FluidSynth download page"):
+                        self._open_url(
+                            "https://github.com/FluidSynth/fluidsynth/releases")
+                    elif label == _("Open the BASS download pages"):
+                        for _lbl, url in (NATIVEPROVISION.CAPABILITIES["bass"]
+                                          ["pages"] if NATIVEPROVISION else []):
+                            self._open_url(url)
+                    else:
+                        if NATIVE is not None:
+                            self._show_help_window(NATIVE.SETUP_HELP.split("\n"))
+                dlg.on_choose = _pick
+                self._run_tracked_dialog(dlg)
+            except Exception:
+                if NATIVEPROVISION is not None:
+                    self._show_help_window(NATIVEPROVISION.status_lines())
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    def _pick_python32(self):
+        """Let the user point Maqamusic at a 32-bit python.exe, used to run the
+        helper for 32-bit VST plug-ins. We verify the chosen interpreter really
+        is 32-bit before saving it, so a wrong pick fails loudly, not silently."""
+        if not (_HAVE_GUI and wx is not None):
+            return
+
+        def _ask():
+            try:
+                wildcard = _("python.exe|python*.exe|All files (*.*)|*.*")
+                dlg = wx.FileDialog(
+                    gui.mainFrame, _("Choose a 32-bit python.exe"),
+                    wildcard=wildcard,
+                    style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+                if dlg.ShowModal() != wx.ID_OK:
+                    dlg.Destroy()
+                    return
+                path = dlg.GetPath()
+                dlg.Destroy()
+            except Exception:
+                return
+            self._msg(_("Checking that Python..."))
+
+            def _work():
+                bits = self._python_bitness(path)
+                if bits == 64:
+                    self._msg(_("That Python is 64-bit. For 32-bit plug-ins you "
+                                "need a 32-bit Python. Nothing was changed."))
+                    return
+                if bits == 0:
+                    self._msg(_("Maqamusic could not confirm that is a working "
+                                "Python. Nothing was changed."))
+                    return
+                try:
+                    config.conf["maqamKeyboard"]["python32"] = path
+                except Exception:
+                    pass
+                # drop any stale 32-bit host so it restarts with the new python
+                b = getattr(self, "_native_bridge32", None)
+                if b is not None:
+                    try:
+                        b.stop()
+                    except Exception:
+                        pass
+                    self._native_bridge32 = None
+                self._msg(_("Saved. 32-bit plug-ins will now load through this "
+                            "Python."))
+            t = threading.Thread(target=_work)
+            t.daemon = True
+            t.start()
+        try:
+            wx.CallAfter(_ask)
+        except Exception:
+            _ask()
+
+    @staticmethod
+    def _python_bitness(python_exe):
+        """Run the interpreter briefly to learn its pointer size: 32, 64, or 0."""
+        try:
+            import subprocess
+            kwargs = dict(stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          universal_newlines=True, timeout=8)
+            if os.name == "nt":
+                si = subprocess.STARTUPINFO()
+                si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                kwargs["startupinfo"] = si
+                kwargs["creationflags"] = 0x08000000
+            out = subprocess.check_output(
+                [python_exe, "-c",
+                 "import struct;print(struct.calcsize('P')*8)"], **kwargs)
+            n = int((out or "").strip() or "0")
+            return n if n in (32, 64) else 0
+        except Exception:
+            return 0
+
+    def _native_auto_install(self, want, subdir="native"):
+        if NATIVEPROVISION is None:
+            self._msg(_("Setup support isn't available in this copy of the add-on."))
+            return
+        self._msg(_("Looking in your Downloads folder..."))
+
+        def _work():
+            try:
+                r = NATIVEPROVISION.auto_install(want=want, subdir=subdir)
+            except TypeError:
+                r = NATIVEPROVISION.auto_install(want=want)
+            if r.get("installed"):
+                self._msg(_("Installed {n} file(s): {names}. Restart NVDA to use "
+                            "them.").format(n=len(r["installed"]),
+                                            names=", ".join(r["installed"])))
+            else:
+                self._msg(r.get("error") or _("Nothing was installed."))
+        t = threading.Thread(target=_work)
+        t.daemon = True
+        t.start()
+
+    def _native_install_pick(self, want, subdir="native"):
+        if NATIVEPROVISION is None or not (_HAVE_GUI and wx is not None):
+            return
+
+        def _ask():
+            try:
+                dlg = wx.DirDialog(gui.mainFrame,
+                                   _("Choose the folder with the downloaded "
+                                     "files"))
+                if dlg.ShowModal() != wx.ID_OK:
+                    dlg.Destroy()
+                    return
+                folder = dlg.GetPath()
+                dlg.Destroy()
+            except Exception:
+                return
+            self._msg(_("Installing..."))
+
+            def _work():
+                try:
+                    r = NATIVEPROVISION.install_from(folder, want=want,
+                                                     subdir=subdir)
+                except TypeError:
+                    r = NATIVEPROVISION.install_from(folder, want=want)
+                if r.get("installed"):
+                    self._msg(_("Installed {n} file(s). Restart NVDA to use "
+                                "them.").format(n=len(r["installed"])))
+                else:
+                    self._msg(r.get("error") or _("Nothing was installed."))
+            t = threading.Thread(target=_work)
+            t.daemon = True
+            t.start()
+        try:
+            wx.CallAfter(_ask)
+        except Exception:
+            _ask()
+
+    # ---------- VST instrument library (browse + download) ----------
+
+    def _vst_browse_library(self):
+        """Show the curated list of free VST instruments; open a chosen one's
+        download page in the browser."""
+        if VSTLIBRARY is None:
+            self._msg(_("The VST library isn't available in this copy of the add-on."))
+            return
+        if not (_HAVE_GUI and wx is not None):
+            self._show_help_window(VSTLIBRARY.library_lines())
+            return
+        names = VSTLIBRARY.names()
+
+        def _open():
+            try:
+                dlg = MaqamInstrumentDialog(
+                    gui.mainFrame, _("Free VST instruments"), names, 0)
+
+                def _pick(i):
+                    ent = VSTLIBRARY.entry(i)
+                    if not ent:
+                        return
+                    name, url, note, _tags = ent
+                    # read the description, then open the page
+                    self._msg(_("{name}. {note}").format(name=name, note=note))
+                    self._open_url(url)
+                dlg.on_choose = _pick
+                self._run_tracked_dialog(dlg)
+            except Exception:
+                self._show_help_window(VSTLIBRARY.library_lines())
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    def _vst_install_folder(self):
+        """Copy plug-ins the user downloaded into Maqamusic's own VST folder, so
+        they all live in one place the scanner already knows."""
+        if VSTLIBRARY is None or not (_HAVE_GUI and wx is not None):
+            return
+
+        def _ask():
+            try:
+                dlg = wx.DirDialog(gui.mainFrame,
+                                   _("Choose the folder with your downloaded "
+                                     "plug-ins"))
+                if dlg.ShowModal() != wx.ID_OK:
+                    dlg.Destroy()
+                    return
+                folder = dlg.GetPath()
+                dlg.Destroy()
+            except Exception:
+                return
+            self._msg(_("Installing plug-ins..."))
+
+            def _work():
+                r = VSTLIBRARY.install_plugins_from(folder)
+                if r.get("installed"):
+                    self._msg(_("Installed {n} plug-in(s) into your Maqamusic "
+                                "VST folder: {names}.").format(
+                                    n=len(r["installed"]),
+                                    names=", ".join(r["installed"])))
+                else:
+                    self._msg(r.get("error") or _("Nothing was installed."))
+            t = threading.Thread(target=_work)
+            t.daemon = True
+            t.start()
+        try:
+            wx.CallAfter(_ask)
+        except Exception:
+            _ask()
+
+    def _vst_browse_file(self, br):
+        """Open a file dialog to pick ONE plug-in DLL and load it.
+
+        This is the quick path the user asked for: rather than scanning a whole
+        folder, choose a single .dll (or .vst3) and Maqamusic loads it straight
+        away — deciding for you whether it is an instrument (played from the
+        keyboard) or an effect (added to the effects chain)."""
+        if not (_HAVE_GUI and wx is not None):
+            return
+
+        def _ask():
+            try:
+                start = ""
+                if VSTLIBRARY is not None:
+                    try:
+                        start = VSTLIBRARY.default_vst_dir(create=True)
+                    except Exception:
+                        start = ""
+                wildcard = _("VST plug-ins (*.dll;*.vst3)|*.dll;*.vst3|"
+                             "All files (*.*)|*.*")
+                dlg = wx.FileDialog(
+                    gui.mainFrame, _("Choose a VST plug-in file"),
+                    defaultDir=start or "", wildcard=wildcard,
+                    style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+                if dlg.ShowModal() != wx.ID_OK:
+                    dlg.Destroy()
+                    return
+                path = dlg.GetPath()
+                dlg.Destroy()
+            except Exception:
+                return
+            self._vst_do_load(br, path)
+        try:
+            wx.CallAfter(_ask)
+        except Exception:
+            _ask()
+
+    def _vst_do_load(self, br, path):
+        """Probe a plug-in, then load it as an instrument or add it as an effect.
+        Runs the slow native calls off the UI thread. Automatically routes 32-bit
+        plug-ins to the 32-bit helper so they actually load."""
+        name = os.path.basename(path)
+        self._msg(_("Examining {name}...").format(name=name))
+
+        def _work():
+            # choose the helper that matches the plug-in's bitness
+            use_br, why = self._bridge_for(path)
+            if use_br is None:
+                self._msg(why or _("That plug-in can't be loaded."))
+                return
+            info = use_br.probe(path) or {}
+            if not info.get("ok"):
+                self._msg(_("That file is not a usable VST plug-in: {why}")
+                          .format(why=info.get("error", "")))
+                return
+            nice = info.get("name") or name
+            if info.get("instrument"):
+                self._msg(_("Loading instrument {name}...").format(name=nice))
+                r = use_br.load_instrument(path)
+                if not r:
+                    self._msg(_("Could not load that instrument: {why}").format(
+                        why=use_br.last_error or ""))
+                    return
+                self._vst_loaded = r.get("id")
+                self._vst_loaded_name = nice
+                self._vst_bridge = use_br   # notes go to this helper
+                # from now, keyboard notes play on this instrument; the user can
+                # switch back to the built-in engine from the native-audio menu
+                self._vst_as_instrument = True
+                progs = r.get("programs") or []
+                nctl = len(r.get("params") or [])
+                self._msg(_("{name} loaded as a playable instrument: {n} "
+                            "controls, {p} presets. Play it from the maqam "
+                            "keyboard.").format(name=nice, n=nctl,
+                                                p=len(progs)))
+            else:
+                # an effect: add it to the chain (on the loaded instrument if any).
+                # An effect must live in the same helper as its host instrument.
+                host = getattr(self, "_vst_loaded", 0) or 0
+                fx_br = getattr(self, "_vst_bridge", use_br) if host else use_br
+                self._msg(_("Adding effect {name}...").format(name=nice))
+                r = fx_br.fx_add(path, host=host)
+                if not r:
+                    self._msg(_("Could not add that effect: {why}").format(
+                        why=fx_br.last_error or ""))
+                    return
+                self._fx_chain = getattr(self, "_fx_chain", [])
+                self._fx_chain.append({"id": r.get("id"), "name": nice,
+                                       "bridge": fx_br})
+                self._msg(_("{name} added to the effects chain ({n} in the "
+                            "chain).").format(name=nice, n=len(self._fx_chain)))
+        t = threading.Thread(target=_work)
+        t.daemon = True
+        t.start()
+
+    def _vst_effects_menu(self, br):
+        """List the effects in the chain; open one's controls, bypass or remove."""
+        chain = getattr(self, "_fx_chain", [])
+        if not chain:
+            self._msg(_("The effects chain is empty. Load an effect plug-in to "
+                        "add one."))
+            return
+        if not (_HAVE_GUI and wx is not None):
+            self._msg(_("{n} effects in the chain.").format(n=len(chain)))
+            return
+        items = [fx["name"] for fx in chain]
+
+        def _open():
+            try:
+                d = MaqamInstrumentDialog(gui.mainFrame, _("Effects chain"),
+                                          items, 0)
+
+                def _pick(i):
+                    fx = chain[i]
+                    self._fx_actions_menu(br, fx)
+                d.on_choose = _pick
+                self._run_tracked_dialog(d)
+            except Exception:
+                self._msg(_("Could not show the effects chain."))
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    def _fx_actions_menu(self, br, fx):
+        br = fx.get("bridge") or br
+        actions = [_("Edit controls"), _("Bypass on/off"), _("Remove from chain")]
+
+        def _open():
+            try:
+                d = MaqamInstrumentDialog(gui.mainFrame, fx["name"], actions, 0)
+
+                def _pick(i):
+                    if i == 0:
+                        self._fx_param_list(br, fx)
+                    elif i == 1:
+                        st = not fx.get("bypassed", False)
+                        if br.fx_bypass(fx["id"], st):
+                            fx["bypassed"] = st
+                            self._msg(_("Bypassed.") if st else _("Active."))
+                    else:
+                        if br.fx_remove(fx["id"]):
+                            self._fx_chain = [x for x in
+                                              getattr(self, "_fx_chain", [])
+                                              if x is not fx]
+                            self._msg(_("{name} removed.").format(
+                                name=fx["name"]))
+                d.on_choose = _pick
+                self._run_tracked_dialog(d)
+            except Exception:
+                pass
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    def _fx_param_list(self, br, fx):
+        br = fx.get("bridge") or br
+        params = br.fx_params(fx["id"])
+        if not params:
+            self._msg(_("That effect reports no controls."))
+            return
+        items = ["%s: %s" % (p.get("name", "?"),
+                             p.get("display") or ("%d%%" % int(round(
+                                 100.0 * float(p.get("value", 0.0))))))
+                 for p in params]
+
+        def _open():
+            try:
+                d = MaqamInstrumentDialog(gui.mainFrame,
+                                          _("{name} controls").format(
+                                              name=fx["name"]), items, 0)
+
+                def _pick(i):
+                    cur = int(round(100.0 * float(params[i].get("value", 0.0))))
+                    name = params[i].get("name", _("Control"))
+                    dlg2 = wx.TextEntryDialog(
+                        gui.mainFrame, _("Value, 0 to 100 percent:"),
+                        name, str(cur))
+                    val = None
+                    self._dialog_open = True
+                    try:
+                        if dlg2.ShowModal() == wx.ID_OK:
+                            val = dlg2.GetValue()
+                    finally:
+                        self._dialog_open = False
+                        dlg2.Destroy()
+                    if val is None:
+                        return
+                    try:
+                        v = max(0, min(100, int(float(val))))
+                    except Exception:
+                        self._msg(_("Please type a number from 0 to 100."))
+                        return
+                    if br.fx_set_param(fx["id"], params[i]["index"], v / 100.0):
+                        self._msg(_("{name} set to {v} percent").format(
+                            name=name, v=v))
+                d.on_choose = _pick
+                self._run_tracked_dialog(d)
+            except Exception:
+                self._msg(_("Could not show the effect controls."))
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    def _vst_mix_menu(self, br):
+        """Reverb, volume and pan for the loaded VST instrument. Reverb is a real
+        reverb on the instrument's output (via BASS), so it works even when the
+        plug-in itself has none."""
+        br = getattr(self, "_vst_bridge", None) or br
+        vid = getattr(self, "_vst_loaded", None)
+        if vid is None:
+            self._msg(_("No instrument is loaded."))
+            return
+        if not (_HAVE_GUI and wx is not None):
+            return
+        items = [_("Reverb amount"), _("Volume"), _("Pan")]
+
+        def _ask_percent(title, lo, hi, default, apply_fn):
+            dlg2 = wx.TextEntryDialog(
+                gui.mainFrame,
+                _("Value from {lo} to {hi}:").format(lo=lo, hi=hi),
+                title, str(default))
+            val = None
+            self._dialog_open = True
+            try:
+                if dlg2.ShowModal() == wx.ID_OK:
+                    val = dlg2.GetValue()
+            finally:
+                self._dialog_open = False
+                dlg2.Destroy()
+            if val is None:
+                return
+            try:
+                v = max(lo, min(hi, int(float(val))))
+            except Exception:
+                self._msg(_("Please type a number."))
+                return
+            apply_fn(v)
+
+        def _open():
+            try:
+                d = MaqamInstrumentDialog(gui.mainFrame, _("Reverb and mix"),
+                                          items, 0)
+
+                def _pick(i):
+                    if i == 0:   # reverb 0..100
+                        def _apply(v):
+                            r = br.set_reverb(vid, v / 100.0)
+                            if r and r.get("ok"):
+                                self._msg(_("Reverb {v} percent").format(v=v))
+                            else:
+                                self._msg(_("Could not set reverb."))
+                        _ask_percent(_("Reverb amount"), 0, 100, 30, _apply)
+                    elif i == 1:   # volume 0..100
+                        def _apply(v):
+                            if br.set_volume(vid, v / 100.0):
+                                self._msg(_("Volume {v} percent").format(v=v))
+                        _ask_percent(_("Volume"), 0, 100, 100, _apply)
+                    else:          # pan -100..100
+                        def _apply(v):
+                            if br.set_pan(vid, v / 100.0):
+                                self._msg(_("Pan {v}").format(v=v))
+                        _ask_percent(_("Pan (left -100 to right 100)"),
+                                     -100, 100, 0, _apply)
+                d.on_choose = _pick
+                self._run_tracked_dialog(d)
+            except Exception:
+                self._msg(_("Could not open the mix controls."))
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    def _vst_presets_menu(self, br):
+        br = getattr(self, "_vst_bridge", None) or br
+        """Browse and select the loaded instrument's presets (programs)."""
+        vid = getattr(self, "_vst_loaded", None)
+        if vid is None:
+            self._msg(_("No instrument is loaded."))
+            return
+        progs = br.programs(vid)
+        if not progs:
+            self._msg(_("This instrument has no selectable presets."))
+            return
+        if not (_HAVE_GUI and wx is not None):
+            self._msg(_("{n} presets.").format(n=len(progs)))
+            return
+        # Some plug-ins pack many instruments in one file, each as a program —
+        # this list shows every one, so all the instruments in a multi-instrument
+        # plug-in are reachable here.
+
+        def _open():
+            try:
+                d = MaqamInstrumentDialog(gui.mainFrame, _("Presets"), progs, 0)
+
+                def _pick(i):
+                    r = br.set_program(vid, i)
+                    if r and r.get("ok"):
+                        self._msg(_("Preset: {name}").format(name=progs[i]))
+                    else:
+                        self._msg(_("Could not select that preset."))
+                d.on_choose = _pick
+                self._run_tracked_dialog(d)
+            except Exception:
+                pass
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
+    def _vst_scan(self, br):
+        """Ask for a folder, list the plug-ins in it, and load the chosen one."""
+        if not (_HAVE_GUI and wx is not None):
+            return
+
+        def _ask():
+            try:
+                # default to Maqamusic's own VST folder, where the "install
+                # plug-ins" action puts everything, so the common case is one click
+                start = ""
+                if VSTLIBRARY is not None:
+                    try:
+                        start = VSTLIBRARY.default_vst_dir(create=True)
+                    except Exception:
+                        start = ""
+                dlg = wx.DirDialog(gui.mainFrame,
+                                   _("Choose your VST plug-in folder"),
+                                   defaultPath=start or "")
+                if dlg.ShowModal() != wx.ID_OK:
+                    dlg.Destroy()
+                    return
+                folder = dlg.GetPath()
+                dlg.Destroy()
+            except Exception:
+                return
+            self._msg(_("Scanning..."))
+
+            def _work():
+                plugs = br.scan_vst(folder)
+                if not plugs:
+                    self._msg(_("No plug-ins found in that folder."))
+                    return
+                names = [os.path.basename(p) for p in plugs]
+
+                def _show():
+                    d = MaqamInstrumentDialog(
+                        gui.mainFrame, _("VST plug-ins"), names, 0)
+
+                    def _pick(i):
+                        # probe + load (instrument or effect) off the UI thread
+                        self._vst_do_load(br, plugs[i])
+                    d.on_choose = _pick
+                    self._run_tracked_dialog(d)
+                try:
+                    wx.CallAfter(_show)
+                except Exception:
+                    pass
+            t = threading.Thread(target=_work)
+            t.daemon = True
+            t.start()
+        try:
+            wx.CallAfter(_ask)
+        except Exception:
+            _ask()
+
+    def _vst_param_list(self, br):
+        """Show a plug-in's parameters as readable text.
+
+        This is the single most useful thing native support can do for a blind
+        musician: a VST's own editor is drawn graphics that a screen reader
+        cannot read at all. Presented as a list of names and values, the same
+        controls become completely usable."""
+        vid = getattr(self, "_vst_loaded", None)
+        if vid is None:
+            self._msg(_("No plug-in is loaded."))
+            return
+        br = getattr(self, "_vst_bridge", None) or br
+        params = br.params(vid)
+        if not params:
+            self._msg(_("That plug-in reports no controls."))
+            return
+        items = ["%s: %d%%" % (p.get("name", "?"),
+                               int(round(100.0 * float(p.get("value", 0.0)))))
+                 for p in params]
+
+        def _open():
+            try:
+                d = MaqamInstrumentDialog(gui.mainFrame,
+                                          _("Plug-in controls"), items, 0)
+
+                def _pick(i):
+                    cur = int(round(100.0 * float(params[i].get("value", 0.0))))
+                    name = params[i].get("name", _("Control"))
+                    dlg2 = wx.TextEntryDialog(
+                        gui.mainFrame, _("Value, 0 to 100 percent:"),
+                        name, str(cur))
+                    val = None
+                    self._dialog_open = True
+                    try:
+                        if dlg2.ShowModal() == wx.ID_OK:
+                            val = dlg2.GetValue()
+                    finally:
+                        self._dialog_open = False
+                        dlg2.Destroy()
+                    if val is None:
+                        return
+                    try:
+                        v = max(0, min(100, int(float(val))))
+                    except Exception:
+                        self._msg(_("Please type a number from 0 to 100."))
+                        return
+                    if br.set_param(vid, params[i]["index"], v / 100.0):
+                        self._msg(_("{name} set to {v} percent").format(
+                            name=name, v=v))
+                d.on_choose = _pick
+                self._run_tracked_dialog(d)
+            except Exception:
+                self._msg(_("Could not show the plug-in controls."))
+        try:
+            wx.CallAfter(_open)
+        except Exception:
+            _open()
+
     @script(description=_("Theory: play a characteristic phrase (sayr) of the current maqam"))
     def script_playSayrPhrase(self, gesture):
         if THEORY is None:
@@ -4672,6 +6044,171 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
         self._msg(_("Playing a characteristic phrase of {maqam}.").format(maqam=m["n"]))
         self._play_degree_path(m, path)
+
+    @script(description=_("Generate and play an algorithmic taqsim outline for the current maqam"))
+    def script_generateTaqsim(self, gesture):
+        if TAQSIM is None:
+            self._msg(_("The taqsim generator isn't available in this copy of the add-on."))
+            return
+        m = self._current_maqam_dict()
+        if m is None:
+            return
+        try:
+            degs = MAQ.active_degrees(m, self.cur_lower, self.cur_upper, self.cur_join)
+        except Exception:
+            degs = m.get("deg", [0, 200, 350, 500, 700, 900, 1050])
+        n = len(degs)
+        # the ghammaz is usually the 5th degree (index 4) when it exists
+        gh = 4 if n > 4 else max(2, n - 1)
+        try:
+            steps = TAQSIM.generate(n, seed=None, ghammaz=gh)
+        except Exception:
+            self._msg(_("Could not generate a taqsim for this maqam."))
+            return
+        path = [deg for deg, _dur in steps]
+        self._msg(_("Improvising a taqsim in {maqam}.").format(maqam=m["n"]))
+        # play with slightly varied note lengths from the durations for a freer feel
+        self._play_taqsim_steps(m, steps)
+
+    def _play_taqsim_steps(self, maqam, steps):
+        """Play (degree, duration) taqsim steps with free-rhythm note lengths."""
+        if THEORY is None:
+            # fall back to an even phrase
+            self._play_degree_path(maqam, [d for d, _ in steps])
+            return
+        try:
+            tonic_midi = self._current_tonic_for_maqam(maqam)
+            a4 = float(MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR)
+        except Exception:
+            tonic_midi, a4 = 60, 440.0
+
+        def freq_for(degree):
+            cents = THEORY.degree_to_cents(maqam, degree)
+            semis = (tonic_midi - 69) + cents / 100.0
+            return a4 * (2.0 ** (semis / 12.0))
+
+        seq = []
+        for deg, dur in steps:
+            try:
+                seq.append((freq_for(deg), max(0.18, 0.28 * float(dur))))
+            except Exception:
+                pass
+
+        def run():
+            for f, secs in seq:
+                try:
+                    h = None
+                    if getattr(self, "_sf_active", False) and self.sf_engine is not None:
+                        h = self.sf_engine.note_on(f, velocity=90)
+                    else:
+                        h = self.synth.play(self.instrument, f, short=False, loop=True)
+                    time.sleep(secs)
+                    if h is not None:
+                        try:
+                            if getattr(self, "_sf_active", False) and self.sf_engine is not None:
+                                self.sf_engine.note_off(h)
+                            else:
+                                self.synth.release(h)
+                        except Exception:
+                            pass
+                    time.sleep(0.03)
+                except Exception:
+                    pass
+        t = threading.Thread(target=run)
+        t.daemon = True
+        t.start()
+
+    @script(description=_("Load an SFZ multisample instrument to play from the keyboard"))
+    def script_loadSFZ(self, gesture):
+        if SFZ_ENGINE is None:
+            self._msg(_("The SFZ engine isn't available in this copy of the add-on."))
+            return
+        if not (_HAVE_GUI and wx is not None):
+            return
+
+        def _ask():
+            try:
+                dlg = wx.FileDialog(
+                    gui.mainFrame, _("Choose an SFZ instrument file"),
+                    wildcard=_("Sample instruments (*.sfz;*.dspreset)|*.sfz;*.dspreset|All files (*.*)|*.*"),
+                    style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+                if dlg.ShowModal() != wx.ID_OK:
+                    dlg.Destroy()
+                    return
+                path = dlg.GetPath()
+                dlg.Destroy()
+            except Exception:
+                return
+            self._msg(_("Loading {name}...").format(name=os.path.basename(path)))
+
+            def _work():
+                try:
+                    eng = SFZ_ENGINE.SFZEngine()
+                    if not eng.load(path):
+                        self._msg(_("Could not load that SFZ: {why}").format(
+                            why=eng.error or _("unknown error")))
+                        return
+                except Exception as e:
+                    self._msg(_("Could not load that SFZ: {why}").format(why=e))
+                    return
+                # the SFZ engine shares the SoundFont engine's audio device, so the
+                # SoundFont engine must be running to pump its audio.
+                if self.sf_engine is None:
+                    self._ensure_sf_engine()
+                self.sfz_engine = eng
+                if self.sf_engine is not None:
+                    try:
+                        self.sf_engine.set_external_render(eng.render)
+                    except Exception:
+                        pass
+                self._sfz_active = True
+                self._sf_active = False   # SFZ takes over the keyboard
+                self._msg(_("Loaded SFZ instrument {name} with {n} regions. Play "
+                            "it from the maqam keyboard.").format(
+                            name=eng.inst.name, n=eng.inst.region_count()))
+            t = threading.Thread(target=_work)
+            t.daemon = True
+            t.start()
+        try:
+            wx.CallAfter(_ask)
+        except Exception:
+            _ask()
+
+    @script(description=_("Export the current maqam as Scala tuning files (.scl and .kbm)"))
+    def script_exportScala(self, gesture):
+        if SCALA is None:
+            self._msg(_("Scala export isn't available in this copy of the add-on."))
+            return
+        m = self._current_maqam_dict()
+        if m is None:
+            return
+        try:
+            degs = MAQ.active_degrees(m, self.cur_lower, self.cur_upper, self.cur_join)
+        except Exception:
+            degs = m.get("deg", [0, 200, 350, 500, 700, 900, 1050])
+        # the tonic frequency in a comfortable register (same base as freq_for)
+        try:
+            tonic_hz = MAQ.NOTE_FREQ.get(m["tonic"], 261.63) * MAQ._TUNING_FACTOR
+            tonic_hz *= 2 ** (m.get("tonicCents", 0) / 1200.0)
+        except Exception:
+            tonic_hz = 261.63
+        name = m["n"]
+        safe = "".join(c for c in name if c.isalnum() or c in " -_").strip() or "maqam"
+        outdir = os.path.join(_CONFIG_DIR, "maqamKeyboard", "scala")
+        try:
+            os.makedirs(outdir, exist_ok=True)
+        except Exception:
+            pass
+        scl = os.path.join(outdir, safe + ".scl")
+        kbm = os.path.join(outdir, safe + ".kbm")
+        ok, err = SCALA.export_maqam(scl, kbm, name, degs, tonic_hz,
+                                     tonic_midi=60,
+                                     description="Maqam %s - Maqamusic" % name)
+        if ok:
+            self._msg(_("Exported {name} as Scala tuning to {folder}.").format(
+                name=name, folder=outdir))
+        else:
+            self._msg(_("Could not export the tuning: {why}").format(why=err))
 
     @script(description=_("Theory: the traditional mood and character of the current maqam"))
     def script_maqamCharacter(self, gesture):

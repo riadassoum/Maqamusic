@@ -1718,9 +1718,16 @@ class SFEngine(object):
             # percussion one-shots (short and least missed), then the quietest
             # remaining voice. This means a melodic note never gets cut for
             # another melodic note while drums or releasing tails could go first.
+            # The drone (ison) — any no_bend voice — is NEVER a steal victim: it is
+            # a quiet sustained loop, so it would otherwise sort as "quietest" and
+            # be culled the moment polyphony fills up during a fast passage, which
+            # is heard as the drone dropping out or fluttering.
+            def _stealable(x):
+                return not getattr(x, "no_bend", False)
             need = len(self._voices) + len(voices_added) - MAX_VOICES
             if need > 0:
-                releasing = [x for x in self._voices if getattr(x, "_releasing", False)]
+                releasing = [x for x in self._voices
+                             if getattr(x, "_releasing", False) and _stealable(x)]
                 releasing.sort(key=lambda x: x._env)
                 while need > 0 and releasing:
                     victim = releasing.pop(0)
@@ -1730,7 +1737,8 @@ class SFEngine(object):
                         pass
                     need -= 1
                 if need > 0:
-                    perc = [x for x in self._voices if getattr(x, "is_perc", False)]
+                    perc = [x for x in self._voices
+                            if getattr(x, "is_perc", False) and _stealable(x)]
                     perc.sort(key=lambda x: x._env)
                     while need > 0 and perc:
                         victim = perc.pop(0)
@@ -1740,9 +1748,14 @@ class SFEngine(object):
                             pass
                         need -= 1
                 if need > 0:
-                    self._voices.sort(key=lambda x: x._env)
-                    while need > 0 and self._voices:
-                        self._voices.pop(0)
+                    stealable = [x for x in self._voices if _stealable(x)]
+                    stealable.sort(key=lambda x: x._env)
+                    while need > 0 and stealable:
+                        victim = stealable.pop(0)
+                        try:
+                            self._voices.remove(victim)
+                        except ValueError:
+                            pass
                         need -= 1
             self._voices.extend(voices_added)
         # return the group as the handle so note_off releases both sides
@@ -2187,6 +2200,11 @@ class SFEngine(object):
         self._rv_damp = 0.25
         self._rv_ap = 0.5
 
+    def set_external_render(self, fn):
+        """Register a callback fn(L, R, n) that mixes extra voices (the SFZ
+        engine) into each audio block, so it shares this output device."""
+        self._external_render = fn
+
     def _mix(self):
         L = [0.0] * BLOCK
         R = [0.0] * BLOCK
@@ -2197,6 +2215,14 @@ class SFEngine(object):
                 if not v.done:
                     alive.append(v)
             self._voices = alive
+        # let another engine (the SFZ multisampler) mix its voices into the same
+        # block, so it shares this audio device instead of opening a second one.
+        ext = getattr(self, "_external_render", None)
+        if ext is not None:
+            try:
+                ext(L, R, BLOCK)
+            except Exception:
+                pass
         m = self._master
         ints = [0] * (BLOCK * 2)
         if self._reverb_on:
