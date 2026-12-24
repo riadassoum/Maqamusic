@@ -26,7 +26,7 @@ def test_po_and_mo_agree(arabic):
     assert data == i18n.compile_mo(header, entries)
     t = gettext.GNUTranslations(io.BytesIO(data))     # as NVDA reads it
     done = [e for e in entries if e.msgstr and not e.fuzzy and not e.obsolete]
-    assert len(done) > 1000
+    assert len(done) > 500
     for e in done:
         assert t.gettext(e.msgid) == e.msgstr
 

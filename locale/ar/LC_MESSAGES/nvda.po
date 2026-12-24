@@ -221,6 +221,55 @@ msgstr "إيقاف كل الأصوات والخروج من اللوحة"
 msgid "Maqam keyboard stopped and off."
 msgstr "تم إيقاف لوحة المقامات وإغلاقها."
 
+#. Translators: headings in the command reference
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Maqam and jins:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Instruments and sound:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Rhythm, drone and tempo:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Stopping, help and the menu:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Recording:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "The studio, and recording in layers:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Mixing the layers:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Repeating your layers as a longer piece:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Opening and playing files (MIDI, MusicXML, ABC):"
+msgstr "فتح الملفّات وعزفها (MIDI، MusicXML، ABC):"
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Changing the recording or the loaded file:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Editing note by note:"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Theory and practice:"
+msgstr ""
+
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Maqamusic — command reference"
 msgstr "مقاميوزيك — مرجع الأوامر"
@@ -252,10 +301,10 @@ msgid "  Hold Alt with a key for a half-flat (half bemol) note."
 msgstr "  اضغط Alt مع مفتاح لنغمة نصف بيمول (منخفضة ربع درجة)."
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "  Number keys 1 to 0 choose the maqam."
+msgid ""
+"  Number keys 1 to 0 choose maqams 1 to 10, with Shift 11 to 20, and with "
+"Alt from 21 on."
 msgstr ""
-"  مفاتيح الأرقام من 1 إلى 0 تختار المقام. مع Shift تختار المقامات العشرة "
-"الأخرى."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Keys that work while playing (no modifier):"
@@ -272,26 +321,6 @@ msgstr "  يساوي ( = ): النقل لأعلى نصف درجة"
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  Backspace: reset the jins to the maqam default"
 msgstr "  Backspace: إعادة الأجناس إلى وضع المقام الافتراضي"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Pitch wheel (while playing):"
-msgstr "عجلة الثني (أثناء العزف):"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  Hold Right or Left arrow: bend the sounding notes up or down; release to "
-"spring back"
-msgstr ""
-"  أمسِك السهم الأيمن أو الأيسر: اثنِ النغمات المعزوفة صعوداً أو هبوطاً؛ "
-"اترك ليرتدّ إلى الوسط"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  A quick tap of Right or Left: a short vibrato"
-msgstr "  نقرة سريعة على الأيمن أو الأيسر: فيبراتو قصير"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  Up / Down arrow: widen or narrow how far a full bend reaches"
-msgstr "  السهم الأعلى/الأسفل: توسيع أو تضييق مدى الثني الكامل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  Space: stop all sound"
@@ -322,271 +351,34 @@ msgid "  F8 / F9: previous / next saved recording"
 msgstr "  F8 / F9: التسجيل المحفوظ السابق / التالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "Choosing sounds and lists:"
-msgstr "اختيار الأصوات والقوائم:"
+msgid "Pitch wheel (while playing):"
+msgstr "عجلة الثني (أثناء العزف):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
-"  NVDA+Shift+L: open the instrument list (type a number or letter to jump)"
-msgstr "  NVDA+Shift+L: فتح قائمة الآلات (اكتب رقماً أو حرفاً للقفز)"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Shift+O: open the maqam list (type a number or letter to jump)"
-msgstr "  NVDA+Shift+O: فتح قائمة المقامات (اكتب رقماً أو حرفاً للقفز)"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Shift+O: turn the echo on or off"
-msgstr "  NVDA+Ctrl+Shift+O: تشغيل الصدى أو إيقافه"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Shift+X: panic — stop all sound at once"
-msgstr "  NVDA+Ctrl+Shift+X: إيقاف الطوارئ — إسكات كل الأصوات دفعة واحدة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Shift+E: switch sound engine (built-in, SoundFont, WebAudio)"
-msgstr "  NVDA+Shift+E: تبديل محرّك الصوت (المدمج، الساوندفونت، WebAudio)"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Shift+K: connect or disconnect a hardware MIDI keyboard"
-msgstr "  NVDA+Shift+K: وصل لوحة مفاتيح MIDI أو فصلها"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"Studio (3.0 beta) — all work on your recording (F2 / NVDA+Ctrl+E to record):"
+"  Hold Right or Left arrow: bend the sounding notes up or down; release to "
+"spring back"
 msgstr ""
-"الاستوديو (تجريبي 3.0) — تعمل كلّها على تسجيلك (F2 أو NVDA+Control+E "
-"للتسجيل):"
+"  أمسِك السهم الأيمن أو الأيسر: اثنِ النغمات المعزوفة صعوداً أو هبوطاً؛ "
+"اترك ليرتدّ إلى الوسط"
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Alt+L: record or finish a layer (each layer keeps the instrument you "
-"chose for it)"
+msgid "  A quick tap of Right or Left: a short vibrato"
+msgstr "  نقرة سريعة على الأيمن أو الأيسر: فيبراتو قصير"
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "  Up / Down arrow: widen or narrow how far a full bend reaches"
+msgstr "  السهم الأعلى/الأسفل: توسيع أو تضييق مدى الثني الكامل"
+
+#. Translators: one line of the command reference, a shortcut and what it does
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "{key}: {action}"
 msgstr ""
-"  NVDA+Alt+L: سجّل أو أنهِ طبقةً (تحتفظ كلّ طبقة بالآلة التي اخترتها لها)"
 
+#. Translators: heading in the command reference
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+P: play all layers together"
-msgstr "  NVDA+Alt+P: اعزف كلّ الطبقات معاً"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+Z: undo the last layer      NVDA+Alt+C: clear all layers"
-msgstr "  NVDA+Alt+Z: تراجع عن آخر طبقة      NVDA+Alt+C: امسح كلّ الطبقات"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+Shift+L: export all layers as a multi-track MIDI file"
-msgstr "  NVDA+Alt+Shift+L: صدّر كلّ الطبقات كملفّ MIDI متعدّد المسارات"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+E: export recording as MIDI"
-msgstr "  NVDA+Alt+E: صدّر التسجيل كـ MIDI"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Alt+X: export recording as MusicXML      NVDA+Alt+A: export as ABC "
-"notation"
-msgstr "  NVDA+Alt+X: صدّر التسجيل كـMusicXML      NVDA+Alt+A: صدّر كتدوين ABC"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+D: analyse the recording and name its maqam"
-msgstr "  NVDA+Alt+D: حلّل التسجيل وسمِّ مقامه"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Alt+T: transpose the recording      NVDA+Alt+R: retune it to this "
-"maqam"
-msgstr "  NVDA+Alt+T: انقل التسجيل      NVDA+Alt+R: أعد ضبطه على هذا المقام"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+Q: quantize (snap to the beat)      NVDA+Ctrl+Alt+W: add "
-"swing"
-msgstr "  NVDA+Ctrl+Alt+Q: محاذاة (للنبضة)      NVDA+Ctrl+Alt+W: أضف أرجحة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+H: humanize      NVDA+Ctrl+Alt+D: add a drone on the tonic"
-msgstr "  NVDA+Ctrl+Alt+H: أنسِنة      NVDA+Ctrl+Alt+D: أضف طنيناً على القرار"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Opening and playing files (MIDI, MusicXML, ABC):"
-msgstr "فتح الملفّات وعزفها (MIDI، MusicXML، ABC):"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+O: open and play any supported file (MIDI, MusicXML, ABC)"
-msgstr "  NVDA+Alt+O: افتح واعزف أيّ ملفّ مدعوم (MIDI، MusicXML، ABC)"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Alt+G: open the right window for the file — note editor or MIDI tools"
+msgid "Other commands:"
 msgstr ""
-"  NVDA+Alt+G: افتح النافذة المناسبة للملفّ — محرّر النغمات أو أدوات MIDI"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Alt+Space: play / stop it      NVDA+Alt+, / .: previous / next file "
-"in the folder"
-msgstr ""
-"  NVDA+Alt+Space: اعزفه / أوقفه      NVDA+Alt+, / .: الملفّ السابق / التالي "
-"في المجلّد"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Alt+J: turn looping on or off      NVDA+Shift+T: tap tempo (tap in "
-"rhythm)"
-msgstr ""
-"  NVDA+Alt+J: تشغيل/إيقاف التكرار      NVDA+Shift+T: تحديد السرعة بالنقر "
-"(انقر على الإيقاع)"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+I: describe the loaded file      NVDA+Alt+S: stop playback"
-msgstr "  NVDA+Alt+I: صف الملفّ المحمّل      NVDA+Alt+S: أوقف العزف"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+U: switch the studio commands back to your own recording"
-msgstr "  NVDA+Alt+U: أعد أوامر الاستوديو إلى تسجيلك أنت"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Mixer (after recording layers):"
-msgstr "المازج (بعد تسجيل طبقات):"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Alt+Down / Up: select the next / previous layer"
-msgstr "  NVDA+Ctrl+Alt+Down / Up: اختر الطبقة التالية / السابقة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Alt+PageUp / PageDown: selected layer louder / quieter"
-msgstr "  NVDA+Ctrl+Alt+PageUp / PageDown: رفع / خفض مستوى الطبقة المختارة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Alt+Left / Right: pan the selected layer left / right"
-msgstr "  NVDA+Ctrl+Alt+Left / Right: تحريك الطبقة المختارة يساراً / يميناً"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+M: mute      NVDA+Ctrl+Alt+S: solo      "
-"NVDA+Ctrl+Alt+Backspace: reset"
-msgstr ""
-"  NVDA+Ctrl+Alt+M: كتم      NVDA+Ctrl+Alt+S: إفراد      "
-"NVDA+Ctrl+Alt+Backspace: إعادة ضبط"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+F: fade in      NVDA+Ctrl+Alt+G: fade out      "
-"NVDA+Ctrl+Alt+Delete: clear fade"
-msgstr ""
-"  NVDA+Ctrl+Alt+F: تلاشٍ تصاعدي      NVDA+Ctrl+Alt+G: تلاشٍ تنازلي      "
-"NVDA+Ctrl+Alt+Delete: مسح التلاشي"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Alt+P: play the mix (volumes, mutes and solos applied)"
-msgstr "  NVDA+Ctrl+Alt+P: اعزف المزيج (بتطبيق المستويات والكتم والإفراد)"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Arrangement (repeat your layers into a longer piece):"
-msgstr "التوزيع (تكرار طبقاتك في مقطوعة أطول):"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+A: play the piece repeated      NVDA+Ctrl+Alt+E: export it "
-"as MIDI"
-msgstr ""
-"  NVDA+Ctrl+Alt+A: اعزف المقطوعة مكرّرة      NVDA+Ctrl+Alt+E: صدّرها كـMIDI"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Alt+= / -: more / fewer repeats"
-msgstr "  NVDA+Ctrl+Alt+= / -: تكرارات أكثر / أقلّ"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Note editor (edits the recording, or a loaded file, note by note):"
-msgstr "محرّر النغمات (يحرّر التسجيل أو ملفّاً محمّلاً، نغمةً نغمة):"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+N / B: next / previous note (it plays and is described)"
-msgstr "  NVDA+Ctrl+Alt+N / B: النغمة التالية / السابقة (تُعزَف وتُوصَف)"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+Home / End: first / last note      NVDA+Shift+Q: where am I"
-msgstr "  NVDA+Ctrl+Alt+Home / End: أوّل / آخر نغمة      NVDA+Shift+Q: أين أنا"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Alt+I / K: raise / lower a semitone"
-msgstr "  NVDA+Ctrl+Alt+I / K: رفع / خفض نصف درجة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+V / Y: quarter-flat / quarter-sharp      NVDA+Ctrl+Alt+C: "
-"natural"
-msgstr ""
-"  NVDA+Ctrl+Alt+V / Y: نصف بيمول / نصف دييز      NVDA+Ctrl+Alt+C: طبيعي"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+L / O: longer / shorter      NVDA+Ctrl+Alt+U / J: louder / "
-"quieter"
-msgstr ""
-"  NVDA+Ctrl+Alt+L / O: أطول / أقصر      NVDA+Ctrl+Alt+U / J: أعلى / أخفت"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Ctrl+Alt+R / T: nudge earlier / later      NVDA+Shift+G: change the "
-"grid"
-msgstr "  NVDA+Ctrl+Alt+R / T: تقديم / تأخير      NVDA+Shift+G: تغيير الشبكة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Alt+X: delete      NVDA+Ctrl+Alt+Insert: insert a note"
-msgstr "  NVDA+Ctrl+Alt+X: حذف      NVDA+Ctrl+Alt+Insert: إدراج نغمة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Ctrl+Alt+Z: undo      NVDA+Shift+Z: redo"
-msgstr "  NVDA+Ctrl+Alt+Z: تراجع      NVDA+Shift+Z: إعادة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Tools in their own windows (single keys inside, Escape closes):"
-msgstr "أدوات في نوافذها (مفاتيح مفردة بداخلها، Escape يغلق):"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+N: open the note editor window"
-msgstr "  NVDA+Alt+N: افتح نافذة محرّر النغمات"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+G: open the right window for the loaded file"
-msgstr "  NVDA+Alt+G: افتح النافذة المناسبة للملفّ المحمّل"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Maqam theory (about the maqam currently selected):"
-msgstr "نظرية المقام (عن المقام المختار حالياً):"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+K: describe the maqam      NVDA+Alt+V: name its intervals"
-msgstr "  NVDA+Alt+K: صف المقام      NVDA+Alt+V: سمِّ أبعاده"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Alt+H: its character and mood      NVDA+Alt+F: maqams in its family"
-msgstr "  NVDA+Alt+H: طابعه ومزاجه      NVDA+Alt+F: مقامات عائلته"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Alt+W: suggest modulations      NVDA+Alt+Y: play a characteristic "
-"phrase"
-msgstr "  NVDA+Alt+W: اقترح انتقالات      NVDA+Alt+Y: اعزف عبارة مميّزة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "More ways to shape the recording:"
-msgstr "طرق أكثر لتشكيل التسجيل:"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid ""
-"  NVDA+Shift+J: legato      NVDA+Shift+C: staccato      NVDA+Shift+V: "
-"reverse"
-msgstr ""
-"  NVDA+Shift+J: ليغاتو      NVDA+Shift+C: ستاكاتو      NVDA+Shift+V: عكس"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "  NVDA+Alt+Q: describe the piece (range, length, polyphony)"
-msgstr "  NVDA+Alt+Q: صف المقطوعة (المدى، الطول، التعدّد)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -1883,6 +1675,13 @@ msgstr ""
 msgid "The studio is not available."
 msgstr ""
 
+#. Translators: added after an effects preset is chosen while FluidSynth plays the SoundFont, because effects cannot reach its sound.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid ""
+"These effects do not reach SoundFont sounds while FluidSynth plays them. "
+"They work with the built-in instruments."
+msgstr ""
+
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No effects. Press NVDA+Alt+Shift+F to choose some."
 msgstr "لا مؤثّرات. اضغط NVDA+Alt+Shift+F لاختيار بعضها."
@@ -1976,8 +1775,14 @@ msgid "The 32-bit audio helper could not start."
 msgstr "تعذّر بدء مساعد الصوت بنظام 32 بت."
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "Native audio isn't running."
-msgstr "الصوت الأصلي لا يعمل."
+msgid ""
+"VST3 and CLAP plug-ins need Maqamusic's own audio engine, and it is not "
+"available."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "That file is not a plug-in for this kind of computer."
+msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -1986,6 +1791,28 @@ msgid ""
 msgstr ""
 "هذه الإضافة بنظام 64 بت بينما NVDA بنظام 32 بت، فلا يمكن تحميلها. استعمل "
 "إضافةً بنظام 32 بت، أو شغّل مقاميوزيك على NVDA بنظام 64 بت (2026.1 فما فوق)."
+
+#. Translators: added when only 32-bit plug-ins can be loaded.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Native audio isn't running."
+msgstr "الصوت الأصلي لا يعمل."
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid ""
+"This plug-in is 64-bit, and the Python found on this computer is 32-bit, so "
+"it cannot load it."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "The plug-in"
+msgstr ""
+
+#. Translators: spoken when a loaded plug-in crashed.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid ""
+"{name} stopped working and was closed. The keyboard plays the built-in "
+"sounds again."
+msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: VST plug-ins and native audio"
@@ -2005,6 +1832,16 @@ msgid ""
 "instructions."
 msgstr ""
 "الصوت الأصلي غير مُعدّ. {why} اضغط NVDA+Alt+Shift+V ثانيةً لتعليمات الإعداد."
+
+#. Translators: Maqamusic's own audio engine is running.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Maqamusic's audio engine is ready for VST3, CLAP and VST2 plug-ins."
+msgstr ""
+
+#. Translators: added when only 32-bit plug-ins can be loaded.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Only 32-bit plug-ins can be loaded."
+msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "FluidSynth support isn't available in this copy of the add-on."
@@ -2070,10 +1907,27 @@ msgstr "عناصر التحكم بالآلة المحمَّلة"
 msgid "Instrument presets"
 msgstr "إعدادات الآلة المسبقة"
 
+#. Translators: menu items for a loaded plug-in instrument.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Save this instrument's sound..."
+msgstr ""
+
+#. Translators: menu items for a loaded plug-in instrument.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Load a saved sound..."
+msgstr ""
+
+#. Translators: menu items for a loaded plug-in instrument.
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reverb and mix..."
 msgstr "الترديد (reverb) والمزج..."
 
+#. Translators: menu item. Quarter tones are played with pitch bend, so they are only right when this matches the plug-in's setting.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Pitch bend range of this instrument..."
+msgstr ""
+
+#. Translators: menu item. Quarter tones are played with pitch bend, so they are only right when this matches the plug-in's setting.
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Play the built-in engine instead of the VST"
 msgstr "العزف بالمحرّك المدمج بدل الـVST"
@@ -2229,12 +2083,13 @@ msgid "Installed {n} plug-in(s) into your Maqamusic VST folder: {names}."
 msgstr "تم تثبيت {n} إضافة في مجلد VST الخاص بمقاميوزيك: {names}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "VST plug-ins (*.dll;*.vst3)|*.dll;*.vst3|All files (*.*)|*.*"
-msgstr "إضافات VST ‏(‎*.dll؛‏ *.vst3)‏|*.dll;*.vst3|كل الملفات ‏(‎*.*)‏|*.*"
-
-#: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose a VST plug-in file"
 msgstr "اختر ملف إضافة VST"
+
+#: globalPlugins/maqamKeyboard/__init__.py
+#, fuzzy
+msgid "Plug-ins (*.dll;*.vst3;*.clap)|*.dll;*.vst3;*.clap|All files (*.*)|*.*"
+msgstr "إضافات VST ‏(‎*.dll؛‏ *.vst3)‏|*.dll;*.vst3|كل الملفات ‏(‎*.*)‏|*.*"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Examining {name}..."
@@ -2263,6 +2118,20 @@ msgid ""
 msgstr ""
 "تم تحميل {name} كآلة قابلة للعزف: {n} عنصر تحكم، {p} إعداد مسبق. اعزفها من "
 "لوحة مفاتيح المقام."
+
+#. Translators: an effect plug-in was chosen before any instrument.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid ""
+"{name} is an effect. Load a plug-in instrument first; the effect then works "
+"on its sound."
+msgstr ""
+
+#. Translators: for example a 32-bit effect and a 64-bit instrument.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid ""
+"{name} cannot be added: it is a different kind of plug-in from the loaded "
+"instrument (32-bit and 64-bit plug-ins cannot be mixed here)."
+msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Adding effect {name}..."
@@ -2293,18 +2162,6 @@ msgid "Could not show the effects chain."
 msgstr "تعذَّر عرض سلسلة المؤثرات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "Edit controls"
-msgstr "تعديل عناصر التحكم"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Bypass on/off"
-msgstr "تجاوز: تشغيل/إيقاف"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Remove from chain"
-msgstr "إزالة من السلسلة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
 msgid "Bypassed."
 msgstr "مُتجاوَز."
 
@@ -2317,12 +2174,16 @@ msgid "{name} removed."
 msgstr "أُزيل {name}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "That effect reports no controls."
-msgstr "لا يقدّم هذا المؤثر أي عناصر تحكم."
+msgid "Edit controls"
+msgstr "تعديل عناصر التحكم"
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "{name} controls"
-msgstr "عناصر التحكم بـ{name}"
+msgid "Bypass on/off"
+msgstr "تجاوز: تشغيل/إيقاف"
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Remove from chain"
+msgstr "إزالة من السلسلة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Control"
@@ -2336,9 +2197,22 @@ msgstr "القيمة، من 0 إلى 100 بالمئة:"
 msgid "Please type a number from 0 to 100."
 msgstr "اكتب رقماً من 0 إلى 100."
 
+#. Translators: a plug-in control could not be changed.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Could not change {name}."
+msgstr ""
+
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{name} set to {v} percent"
 msgstr "ضُبِط {name} على {v} بالمئة"
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "{name} controls"
+msgstr "عناصر التحكم بـ{name}"
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "That effect reports no controls."
+msgstr "لا يقدّم هذا المؤثر أي عناصر تحكم."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not show the effect controls."
@@ -2349,33 +2223,16 @@ msgid "No instrument is loaded."
 msgstr "لا توجد آلة محمَّلة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "Reverb amount"
-msgstr "مقدار الترديد (reverb)"
-
-#. Translators: the name of an undo step.
-#: globalPlugins/maqamKeyboard/__init__.py
-#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
-msgid "Volume"
-msgstr "مستوى الصوت"
-
-#. Translators: the name of an undo step.
-#: globalPlugins/maqamKeyboard/__init__.py
-#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
-msgid "Pan"
-msgstr "البانوراما"
+msgid "Plug-in controls"
+msgstr "مقابض الإضافة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "Value from {lo} to {hi}:"
-msgstr "قيمة من {lo} إلى {hi}:"
+msgid "That plug-in reports no controls."
+msgstr "تلك الإضافة لا تُبلِغ عن أيّ مقابض."
 
 #: globalPlugins/maqamKeyboard/__init__.py
-#: globalPlugins/maqamKeyboard/editorwindow.py
-msgid "Please type a number."
-msgstr "رجاءً اكتب رقماً."
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Reverb and mix"
-msgstr "الترديد (reverb) والمزج"
+msgid "Could not show the plug-in controls."
+msgstr "تعذّر عرض مقابض الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reverb {v} percent"
@@ -2394,12 +2251,63 @@ msgid "Pan {v}"
 msgstr "البانوراما {v}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
+msgid "Reverb amount"
+msgstr "مقدار الترديد (reverb)"
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+msgid "Volume"
+msgstr "مستوى الصوت"
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+msgid "Pan"
+msgstr "البانوراما"
+
+#: globalPlugins/maqamKeyboard/__init__.py
 msgid "Pan (left -100 to right 100)"
 msgstr "البانوراما (يسار ‎-100‎ إلى يمين ‎100‎)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
+msgid "Value from {lo} to {hi}:"
+msgstr "قيمة من {lo} إلى {hi}:"
+
+#: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/editorwindow.py
+msgid "Please type a number."
+msgstr "رجاءً اكتب رقماً."
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Reverb and mix"
+msgstr "الترديد (reverb) والمزج"
+
+#: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the mix controls."
 msgstr "تعذّر فتح عناصر التحكم بالمزج."
+
+#. Translators: a pitch bend range.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "{n} semitones"
+msgstr ""
+
+#. Translators: the pitch bend range that most plug-ins use.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "{n} semitones (usual)"
+msgstr ""
+
+#. Translators: spoken after choosing the pitch bend range.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid ""
+"Bend range {n} semitones. Set the same range in the plug-in, or quarter "
+"tones will be out of tune."
+msgstr ""
+
+#. Translators: title of a list of pitch bend ranges.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Pitch bend range"
+msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "This instrument has no selectable presets."
@@ -2410,16 +2318,70 @@ msgid "{n} presets."
 msgstr "{n} إعداد مسبق."
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "Presets"
-msgstr "الإعدادات المسبقة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
 msgid "Preset: {name}"
 msgstr "الإعداد المسبق: {name}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not select that preset."
 msgstr "تعذَّر اختيار ذلك الإعداد المسبق."
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Presets"
+msgstr "الإعدادات المسبقة"
+
+#. Translators: asks for a name to keep a plug-in's current sound under.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Name for this sound:"
+msgstr ""
+
+#. Translators: asks for a name to keep a plug-in's current sound under.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Save sound"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Please type a name."
+msgstr ""
+
+#. Translators: a plug-in's sound could not be saved.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Could not save the sound: {why}"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Saved {name}."
+msgstr "حُفِظ {name}."
+
+#. Translators: a plug-in's sound could not be saved.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Could not save the sound."
+msgstr ""
+
+#. Translators: no saved sounds exist for the loaded plug-in.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "No sounds are saved for this instrument yet."
+msgstr ""
+
+#. Translators: a saved plug-in sound was loaded.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Loaded {name}."
+msgstr ""
+
+#. Translators: a saved plug-in sound could not be loaded.
+#: globalPlugins/maqamKeyboard/__init__.py
+#, fuzzy
+msgid "Could not load the sound: {why}"
+msgstr "تعذّر تحميل تلك الإضافة: {why}"
+
+#. Translators: title of the list of saved plug-in sounds.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Saved sounds"
+msgstr ""
+
+#. Translators: title of the list of saved plug-in sounds.
+#: globalPlugins/maqamKeyboard/__init__.py
+msgid "Could not load the sound."
+msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose your VST plug-in folder"
@@ -2436,22 +2398,6 @@ msgstr "لم تُوجَد إضافات في ذلك المجلّد."
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "VST plug-ins"
 msgstr "إضافات VST"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "No plug-in is loaded."
-msgstr "لا إضافة محمّلة."
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "That plug-in reports no controls."
-msgstr "تلك الإضافة لا تُبلِغ عن أيّ مقابض."
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Plug-in controls"
-msgstr "مقابض الإضافة"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Could not show the plug-in controls."
-msgstr "تعذّر عرض مقابض الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Theory: play a characteristic phrase (sayr) of the current maqam"
@@ -3520,10 +3466,6 @@ msgstr "تعذّر فتح ملفّ Maqamusic: {err}"
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not save: {err}"
 msgstr "تعذّر الحفظ: {err}"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "Saved {name}."
-msgstr "حُفِظ {name}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not export: {err}"
@@ -4787,7 +4729,7 @@ msgid "Reset &everything to defaults"
 msgstr ""
 
 #: globalPlugins/maqamKeyboard/menubar.py
-msgid "&Maqam && rhythm"
+msgid "&Maqam and rhythm"
 msgstr ""
 
 #: globalPlugins/maqamKeyboard/menubar.py
@@ -5319,7 +5261,7 @@ msgid "Describe MIDI &tracks"
 msgstr ""
 
 #: globalPlugins/maqamKeyboard/menubar.py
-msgid "&Files && MIDI"
+msgid "&Files and MIDI"
 msgstr ""
 
 #: globalPlugins/maqamKeyboard/menubar.py
@@ -6740,6 +6682,227 @@ msgstr ""
 #: globalPlugins/maqamKeyboard/studio/sync.py
 msgid "{name} could not be loaded. {reason}"
 msgstr ""
+
+#~ msgid "  Number keys 1 to 0 choose the maqam."
+#~ msgstr ""
+#~ "  مفاتيح الأرقام من 1 إلى 0 تختار المقام. مع Shift تختار المقامات العشرة "
+#~ "الأخرى."
+
+#~ msgid "Choosing sounds and lists:"
+#~ msgstr "اختيار الأصوات والقوائم:"
+
+#~ msgid ""
+#~ "  NVDA+Shift+L: open the instrument list (type a number or letter to jump)"
+#~ msgstr "  NVDA+Shift+L: فتح قائمة الآلات (اكتب رقماً أو حرفاً للقفز)"
+
+#~ msgid "  NVDA+Shift+O: open the maqam list (type a number or letter to jump)"
+#~ msgstr "  NVDA+Shift+O: فتح قائمة المقامات (اكتب رقماً أو حرفاً للقفز)"
+
+#~ msgid "  NVDA+Ctrl+Shift+O: turn the echo on or off"
+#~ msgstr "  NVDA+Ctrl+Shift+O: تشغيل الصدى أو إيقافه"
+
+#~ msgid "  NVDA+Ctrl+Shift+X: panic — stop all sound at once"
+#~ msgstr "  NVDA+Ctrl+Shift+X: إيقاف الطوارئ — إسكات كل الأصوات دفعة واحدة"
+
+#~ msgid "  NVDA+Shift+E: switch sound engine (built-in, SoundFont, WebAudio)"
+#~ msgstr "  NVDA+Shift+E: تبديل محرّك الصوت (المدمج، الساوندفونت، WebAudio)"
+
+#~ msgid "  NVDA+Shift+K: connect or disconnect a hardware MIDI keyboard"
+#~ msgstr "  NVDA+Shift+K: وصل لوحة مفاتيح MIDI أو فصلها"
+
+#~ msgid ""
+#~ "Studio (3.0 beta) — all work on your recording (F2 / NVDA+Ctrl+E to record):"
+#~ msgstr ""
+#~ "الاستوديو (تجريبي 3.0) — تعمل كلّها على تسجيلك (F2 أو NVDA+Control+E "
+#~ "للتسجيل):"
+
+#~ msgid ""
+#~ "  NVDA+Alt+L: record or finish a layer (each layer keeps the instrument you "
+#~ "chose for it)"
+#~ msgstr ""
+#~ "  NVDA+Alt+L: سجّل أو أنهِ طبقةً (تحتفظ كلّ طبقة بالآلة التي اخترتها لها)"
+
+#~ msgid "  NVDA+Alt+P: play all layers together"
+#~ msgstr "  NVDA+Alt+P: اعزف كلّ الطبقات معاً"
+
+#~ msgid "  NVDA+Alt+Z: undo the last layer      NVDA+Alt+C: clear all layers"
+#~ msgstr "  NVDA+Alt+Z: تراجع عن آخر طبقة      NVDA+Alt+C: امسح كلّ الطبقات"
+
+#~ msgid "  NVDA+Alt+Shift+L: export all layers as a multi-track MIDI file"
+#~ msgstr "  NVDA+Alt+Shift+L: صدّر كلّ الطبقات كملفّ MIDI متعدّد المسارات"
+
+#~ msgid "  NVDA+Alt+E: export recording as MIDI"
+#~ msgstr "  NVDA+Alt+E: صدّر التسجيل كـ MIDI"
+
+#~ msgid ""
+#~ "  NVDA+Alt+X: export recording as MusicXML      NVDA+Alt+A: export as ABC "
+#~ "notation"
+#~ msgstr "  NVDA+Alt+X: صدّر التسجيل كـMusicXML      NVDA+Alt+A: صدّر كتدوين ABC"
+
+#~ msgid "  NVDA+Alt+D: analyse the recording and name its maqam"
+#~ msgstr "  NVDA+Alt+D: حلّل التسجيل وسمِّ مقامه"
+
+#~ msgid ""
+#~ "  NVDA+Alt+T: transpose the recording      NVDA+Alt+R: retune it to this "
+#~ "maqam"
+#~ msgstr "  NVDA+Alt+T: انقل التسجيل      NVDA+Alt+R: أعد ضبطه على هذا المقام"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+Q: quantize (snap to the beat)      NVDA+Ctrl+Alt+W: add "
+#~ "swing"
+#~ msgstr "  NVDA+Ctrl+Alt+Q: محاذاة (للنبضة)      NVDA+Ctrl+Alt+W: أضف أرجحة"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+H: humanize      NVDA+Ctrl+Alt+D: add a drone on the tonic"
+#~ msgstr "  NVDA+Ctrl+Alt+H: أنسِنة      NVDA+Ctrl+Alt+D: أضف طنيناً على القرار"
+
+#~ msgid "  NVDA+Alt+O: open and play any supported file (MIDI, MusicXML, ABC)"
+#~ msgstr "  NVDA+Alt+O: افتح واعزف أيّ ملفّ مدعوم (MIDI، MusicXML، ABC)"
+
+#~ msgid ""
+#~ "  NVDA+Alt+G: open the right window for the file — note editor or MIDI tools"
+#~ msgstr ""
+#~ "  NVDA+Alt+G: افتح النافذة المناسبة للملفّ — محرّر النغمات أو أدوات MIDI"
+
+#~ msgid ""
+#~ "  NVDA+Alt+Space: play / stop it      NVDA+Alt+, / .: previous / next file "
+#~ "in the folder"
+#~ msgstr ""
+#~ "  NVDA+Alt+Space: اعزفه / أوقفه      NVDA+Alt+, / .: الملفّ السابق / التالي "
+#~ "في المجلّد"
+
+#~ msgid ""
+#~ "  NVDA+Alt+J: turn looping on or off      NVDA+Shift+T: tap tempo (tap in "
+#~ "rhythm)"
+#~ msgstr ""
+#~ "  NVDA+Alt+J: تشغيل/إيقاف التكرار      NVDA+Shift+T: تحديد السرعة بالنقر "
+#~ "(انقر على الإيقاع)"
+
+#~ msgid "  NVDA+Alt+I: describe the loaded file      NVDA+Alt+S: stop playback"
+#~ msgstr "  NVDA+Alt+I: صف الملفّ المحمّل      NVDA+Alt+S: أوقف العزف"
+
+#~ msgid "  NVDA+Alt+U: switch the studio commands back to your own recording"
+#~ msgstr "  NVDA+Alt+U: أعد أوامر الاستوديو إلى تسجيلك أنت"
+
+#~ msgid "Mixer (after recording layers):"
+#~ msgstr "المازج (بعد تسجيل طبقات):"
+
+#~ msgid "  NVDA+Ctrl+Alt+Down / Up: select the next / previous layer"
+#~ msgstr "  NVDA+Ctrl+Alt+Down / Up: اختر الطبقة التالية / السابقة"
+
+#~ msgid "  NVDA+Ctrl+Alt+PageUp / PageDown: selected layer louder / quieter"
+#~ msgstr "  NVDA+Ctrl+Alt+PageUp / PageDown: رفع / خفض مستوى الطبقة المختارة"
+
+#~ msgid "  NVDA+Ctrl+Alt+Left / Right: pan the selected layer left / right"
+#~ msgstr "  NVDA+Ctrl+Alt+Left / Right: تحريك الطبقة المختارة يساراً / يميناً"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+M: mute      NVDA+Ctrl+Alt+S: solo      "
+#~ "NVDA+Ctrl+Alt+Backspace: reset"
+#~ msgstr ""
+#~ "  NVDA+Ctrl+Alt+M: كتم      NVDA+Ctrl+Alt+S: إفراد      "
+#~ "NVDA+Ctrl+Alt+Backspace: إعادة ضبط"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+F: fade in      NVDA+Ctrl+Alt+G: fade out      "
+#~ "NVDA+Ctrl+Alt+Delete: clear fade"
+#~ msgstr ""
+#~ "  NVDA+Ctrl+Alt+F: تلاشٍ تصاعدي      NVDA+Ctrl+Alt+G: تلاشٍ تنازلي      "
+#~ "NVDA+Ctrl+Alt+Delete: مسح التلاشي"
+
+#~ msgid "  NVDA+Ctrl+Alt+P: play the mix (volumes, mutes and solos applied)"
+#~ msgstr "  NVDA+Ctrl+Alt+P: اعزف المزيج (بتطبيق المستويات والكتم والإفراد)"
+
+#~ msgid "Arrangement (repeat your layers into a longer piece):"
+#~ msgstr "التوزيع (تكرار طبقاتك في مقطوعة أطول):"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+A: play the piece repeated      NVDA+Ctrl+Alt+E: export it "
+#~ "as MIDI"
+#~ msgstr ""
+#~ "  NVDA+Ctrl+Alt+A: اعزف المقطوعة مكرّرة      NVDA+Ctrl+Alt+E: صدّرها كـMIDI"
+
+#~ msgid "  NVDA+Ctrl+Alt+= / -: more / fewer repeats"
+#~ msgstr "  NVDA+Ctrl+Alt+= / -: تكرارات أكثر / أقلّ"
+
+#~ msgid "Note editor (edits the recording, or a loaded file, note by note):"
+#~ msgstr "محرّر النغمات (يحرّر التسجيل أو ملفّاً محمّلاً، نغمةً نغمة):"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+N / B: next / previous note (it plays and is described)"
+#~ msgstr "  NVDA+Ctrl+Alt+N / B: النغمة التالية / السابقة (تُعزَف وتُوصَف)"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+Home / End: first / last note      NVDA+Shift+Q: where am I"
+#~ msgstr "  NVDA+Ctrl+Alt+Home / End: أوّل / آخر نغمة      NVDA+Shift+Q: أين أنا"
+
+#~ msgid "  NVDA+Ctrl+Alt+I / K: raise / lower a semitone"
+#~ msgstr "  NVDA+Ctrl+Alt+I / K: رفع / خفض نصف درجة"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+V / Y: quarter-flat / quarter-sharp      NVDA+Ctrl+Alt+C: "
+#~ "natural"
+#~ msgstr ""
+#~ "  NVDA+Ctrl+Alt+V / Y: نصف بيمول / نصف دييز      NVDA+Ctrl+Alt+C: طبيعي"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+L / O: longer / shorter      NVDA+Ctrl+Alt+U / J: louder / "
+#~ "quieter"
+#~ msgstr ""
+#~ "  NVDA+Ctrl+Alt+L / O: أطول / أقصر      NVDA+Ctrl+Alt+U / J: أعلى / أخفت"
+
+#~ msgid ""
+#~ "  NVDA+Ctrl+Alt+R / T: nudge earlier / later      NVDA+Shift+G: change the "
+#~ "grid"
+#~ msgstr "  NVDA+Ctrl+Alt+R / T: تقديم / تأخير      NVDA+Shift+G: تغيير الشبكة"
+
+#~ msgid "  NVDA+Ctrl+Alt+X: delete      NVDA+Ctrl+Alt+Insert: insert a note"
+#~ msgstr "  NVDA+Ctrl+Alt+X: حذف      NVDA+Ctrl+Alt+Insert: إدراج نغمة"
+
+#~ msgid "  NVDA+Ctrl+Alt+Z: undo      NVDA+Shift+Z: redo"
+#~ msgstr "  NVDA+Ctrl+Alt+Z: تراجع      NVDA+Shift+Z: إعادة"
+
+#~ msgid "Tools in their own windows (single keys inside, Escape closes):"
+#~ msgstr "أدوات في نوافذها (مفاتيح مفردة بداخلها، Escape يغلق):"
+
+#~ msgid "  NVDA+Alt+N: open the note editor window"
+#~ msgstr "  NVDA+Alt+N: افتح نافذة محرّر النغمات"
+
+#~ msgid "  NVDA+Alt+G: open the right window for the loaded file"
+#~ msgstr "  NVDA+Alt+G: افتح النافذة المناسبة للملفّ المحمّل"
+
+#~ msgid "Maqam theory (about the maqam currently selected):"
+#~ msgstr "نظرية المقام (عن المقام المختار حالياً):"
+
+#~ msgid "  NVDA+Alt+K: describe the maqam      NVDA+Alt+V: name its intervals"
+#~ msgstr "  NVDA+Alt+K: صف المقام      NVDA+Alt+V: سمِّ أبعاده"
+
+#~ msgid ""
+#~ "  NVDA+Alt+H: its character and mood      NVDA+Alt+F: maqams in its family"
+#~ msgstr "  NVDA+Alt+H: طابعه ومزاجه      NVDA+Alt+F: مقامات عائلته"
+
+#~ msgid ""
+#~ "  NVDA+Alt+W: suggest modulations      NVDA+Alt+Y: play a characteristic "
+#~ "phrase"
+#~ msgstr "  NVDA+Alt+W: اقترح انتقالات      NVDA+Alt+Y: اعزف عبارة مميّزة"
+
+#~ msgid "More ways to shape the recording:"
+#~ msgstr "طرق أكثر لتشكيل التسجيل:"
+
+#~ msgid ""
+#~ "  NVDA+Shift+J: legato      NVDA+Shift+C: staccato      NVDA+Shift+V: "
+#~ "reverse"
+#~ msgstr ""
+#~ "  NVDA+Shift+J: ليغاتو      NVDA+Shift+C: ستاكاتو      NVDA+Shift+V: عكس"
+
+#~ msgid "  NVDA+Alt+Q: describe the piece (range, length, polyphony)"
+#~ msgstr "  NVDA+Alt+Q: صف المقطوعة (المدى، الطول، التعدّد)"
+
+#~ msgid "VST plug-ins (*.dll;*.vst3)|*.dll;*.vst3|All files (*.*)|*.*"
+#~ msgstr "إضافات VST ‏(‎*.dll؛‏ *.vst3)‏|*.dll;*.vst3|كل الملفات ‏(‎*.*)‏|*.*"
+
+#~ msgid "No plug-in is loaded."
+#~ msgstr "لا إضافة محمّلة."
 
 #~ msgid " flat"
 #~ msgstr " بيمول"

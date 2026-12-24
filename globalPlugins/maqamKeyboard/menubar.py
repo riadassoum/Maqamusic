@@ -150,7 +150,7 @@ def build_menu_model(plugin, v3_enabled=False):
     ])
 
     # ---------- MAQAM & RHYTHM: choose and build the mode ----------
-    maqam_menu = MenuItem(label=_("&Maqam && rhythm"), children=[
+    maqam_menu = MenuItem(label=_("&Maqam and rhythm"), children=[
         MenuItem(label=_("&Choose maqam"), children=[
             MenuItem(label=_("Choose from the &list..."), callback=call("script_chooseMaqam")),
             MenuItem(label=_("&Next maqam"), callback=call("script_nextMaqam")),
@@ -394,7 +394,7 @@ def build_menu_model(plugin, v3_enabled=False):
     ])
 
     # ---------- FILES: open, play and convert MIDI / notation ----------
-    files_menu = MenuItem(label=_("&Files && MIDI"), children=[
+    files_menu = MenuItem(label=_("&Files and MIDI"), children=[
         MenuItem(label=_("&Open and play a file (MIDI, MusicXML, ABC)..."), callback=v3call("script_playMidiFile"),
                  shortcut_hint="NVDA+Alt+O"),
         MenuItem(label=_("Open the right &window for the file"), callback=v3call("script_openMidiToolsWindow"),
