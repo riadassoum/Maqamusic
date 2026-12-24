@@ -10,38 +10,46 @@ Everything here is defensive:
     and the add-on carries on with its own engines;
   * if the helper dies mid-session, the next request notices, reports it, and
     the caller falls back;
-  * every request has a timeout, so a wedged plug-in cannot freeze NVDA.
+  * nothing that a key press sends ever waits: notes, bends and levels go into a
+    queue that one writer thread empties. Only questions (request) wait, each with
+    a timeout, and those belong on a worker thread, not NVDA's main thread;
+  * replies are matched to questions by number, so a late reply or a plug-in that
+    prints can never be taken for the answer to something else.
 
 Nothing in this module is required for Maqamusic to work. It is strictly an
 optional upgrade for users who have the BASS libraries.
 """
 
+import collections
+import itertools
 import json
 import os
 import subprocess
 import sys
 import threading
+import time
 
 
 HOST_SCRIPT = "nativehost.py"
 DEFAULT_TIMEOUT = 6.0
+# While notes are played, the helper is asked for a sign of life this often, and
+# given up on when it has not answered for this long.
+PING_EVERY = 2.0
+PING_LIMIT = 10.0
 
 
 def _python_executable():
     """The interpreter to run the helper with.
 
-    The helper is plain Python, so anything that can run a .py works. We want one
-    whose bitness matches the DLLs we intend to load. Preference order:
+    The helper is plain Python, so anything that can run a .py works. NVDA itself
+    ships no python.exe, so on most machines this finds nothing for the 64-bit
+    helper; 32-bit plug-ins use the interpreter bundled in python32 instead, and
+    64-bit ones use Maqamusic's own engine. Preference order:
 
       1. sys.executable, if it is actually a python (running from source).
-      2. A pythonw.exe / python.exe bundled with NVDA itself. NVDA is a frozen
-         Python build and ships an interpreter of its OWN bitness beside it —
-         so on 32-bit NVDA 2025.x this gives us a 32-bit interpreter for free,
-         with nothing for the user to install. This is the key to running
-         32-bit plug-ins without asking the user to install anything.
-      3. Any python.exe on PATH, as a last resort.
-
-    If none is found, native support simply stays unavailable, which is fine."""
+      2. A python beside nvda.exe or in sys.prefix, for unusual builds.
+      3. Any python.exe on PATH, except the Microsoft Store placeholder, which
+         looks like Python, runs nothing and opens the Store."""
     exe = sys.executable or ""
     base = os.path.basename(exe).lower()
     if base.startswith("python"):
@@ -63,8 +71,8 @@ def _python_executable():
             # NVDA sometimes keeps support files in a "python" or "lib" subdir
             cand.append(os.path.join(r, "python", name))
     for p in os.environ.get("PATH", "").split(os.pathsep):
-        if p:
-            cand.append(os.path.join(p, "python.exe"))
+        if p and "windowsapps" not in p.lower():
+            cand.append(os.path.join(p.strip('"'), "python.exe"))
     for c in cand:
         try:
             if os.path.isfile(c):
@@ -74,57 +82,234 @@ def _python_executable():
     return None
 
 
+class _Link(object):
+    """One running helper process: its writer and reader threads, and the
+    questions still waiting for an answer. A new process gets a new _Link, so a
+    thread left over from a dead helper can never touch its successor."""
+
+    def __init__(self, proc, on_exit):
+        self.proc = proc
+        self._on_exit = on_exit
+        self.closing = False
+        self._cond = threading.Condition()
+        self._out = collections.deque()
+        self._waiting = {}          # number -> [event, reply, deadline]
+        self._numbers = itertools.count(1)
+        self._ping = None           # (number, when it was sent)
+        self._last_ping = time.monotonic()
+        for target in (self._write_loop, self._read_loop):
+            t = threading.Thread(target=target)
+            t.daemon = True
+            t.start()
+
+    def alive(self):
+        return not self.closing and self.proc.poll() is None
+
+    def send(self, msg):
+        """Queue a message and return at once."""
+        with self._cond:
+            last = self._out[-1] if self._out else None
+            # during a bend only the newest wheel position matters
+            if (last and msg and msg.get("cmd") == "vst_pitch_wheel"
+                    and last.get("cmd") == "vst_pitch_wheel"
+                    and last.get("id") == msg.get("id") and "id_" not in last):
+                self._out[-1] = msg
+            else:
+                self._out.append(msg)
+            self._cond.notify()
+
+    def check(self):
+        """Notice a helper that has stopped reading its notes. Costs nothing."""
+        now = time.monotonic()
+        with self._cond:
+            if self._ping is not None:
+                number, sent = self._ping
+                if number not in self._waiting:
+                    self._ping = None
+                elif now - sent > PING_LIMIT and not self._busy(number, now):
+                    self._cond.notify()
+                    self._kill()
+                return
+            if now - self._last_ping < PING_EVERY:
+                return
+            self._last_ping = now
+            number = next(self._numbers)
+            self._waiting[number] = [threading.Event(), None, now + PING_LIMIT]
+            self._ping = (number, now)
+        self.send({"cmd": "ping", "id_": number})
+
+    def _busy(self, number, now):
+        """Is an earlier question still within the time it was given?"""
+        return any(n < number and w[2] > now for n, w in self._waiting.items())
+
+    def ask(self, msg, timeout):
+        """Send a question and wait. Returns (reply, "") or (None, reason)."""
+        deadline = time.monotonic() + timeout
+        with self._cond:
+            number = next(self._numbers)
+            slot = [threading.Event(), None, deadline]
+            self._waiting[number] = slot
+        self.send(dict(msg, id_=number))
+        # poll so that a helper that dies without closing its pipe is noticed too
+        while not slot[0].wait(min(0.25, max(0.0, deadline - time.monotonic()))):
+            if not self.alive() and not slot[0].wait(0.25):
+                break
+            if time.monotonic() >= deadline:
+                break
+        with self._cond:
+            self._waiting.pop(number, None)
+            if slot[1] is not None:
+                return slot[1], ""
+            if not self.alive():
+                return None, "the audio helper is not running"
+            if self._busy(number, time.monotonic()):
+                return None, "the audio helper is busy with another plug-in"
+        self._kill()
+        return None, "the audio helper stopped responding and was shut down"
+
+    def _kill(self):
+        try:
+            self.proc.kill()
+        except Exception:
+            pass
+
+    def _write_loop(self):
+        pipe = self.proc.stdin
+        try:
+            while True:
+                with self._cond:
+                    while not self._out and self.proc.poll() is None:
+                        self._cond.wait(1.0)
+                    if not self._out:
+                        break
+                    msg = self._out.popleft()
+                if msg is None:
+                    break
+                pipe.write(json.dumps(msg).encode("utf-8") + b"\n")
+                pipe.flush()
+        except Exception:
+            pass
+        try:
+            pipe.close()        # end of input also tells the helper to leave
+        except Exception:
+            pass
+
+    def _read_loop(self):
+        pipe = self.proc.stdout
+        try:
+            for line in pipe:
+                try:
+                    reply = json.loads(line.decode("utf-8"))
+                    slot = self._waiting.get(reply.get("id_"))
+                except Exception:
+                    continue
+                if slot is not None:
+                    with self._cond:
+                        self._waiting.pop(reply["id_"], None)
+                    slot[1] = reply
+                    slot[0].set()
+        except Exception:
+            pass
+        try:
+            pipe.close()
+        except Exception:
+            pass
+        try:
+            self.proc.wait(timeout=5.0)
+        except Exception:
+            self._kill()
+        with self._cond:
+            waiting = list(self._waiting.values())
+            self._cond.notify()
+        for slot in waiting:
+            slot[0].set()
+        if not self.closing:
+            self.closing = True
+            self._on_exit(self)
+
+    def close(self):
+        """Ask the helper to leave and return at once. A thread makes sure it
+        does, and the helper leaves by itself when NVDA's end of the pipe goes."""
+        self.closing = True
+        self.send({"cmd": "quit"})
+        self.send(None)
+
+        def _reap():
+            try:
+                self.proc.wait(timeout=3.0)
+            except Exception:
+                self._kill()
+        t = threading.Thread(target=_reap)
+        t.daemon = True
+        t.start()
+
+
 class NativeBridge(object):
     """Starts and talks to the out-of-process audio helper."""
 
-    def __init__(self, on_message=None, python_override=None, label="64-bit"):
-        self.proc = None
+    def __init__(self, on_message=None, python_override=None, label="64-bit",
+                 on_exit=None, script=None):
         self.available = False
         self.last_error = ""
         self.status = {}
-        self._lock = threading.Lock()
+        self._link = None
+        self._start_lock = threading.Lock()
         self._on_message = on_message
         self._python = None
         self._python_override = python_override  # force a specific interpreter
         self.label = label                       # for messages ("32-bit host")
+        # called (on a background thread) with this bridge if the helper dies
+        self._on_exit = on_exit
+        self._script = script
+        self._voices = itertools.count(1)
+        self._by_key = {}                        # (vid, note) -> [voices]
+
+    @property
+    def proc(self):
+        return self._link.proc if self._link is not None else None
 
     # -- lifecycle -------------------------------------------------------
     def start(self, extra_dirs=None, timeout=DEFAULT_TIMEOUT):
-        """Launch the helper and ask it to load BASS. Returns True on success."""
+        """Launch the helper and ask it to load BASS. Returns True on success.
+        Slow: call it from a worker thread."""
+        with self._start_lock:
+            return self._start(extra_dirs, timeout)
+
+    def _start(self, extra_dirs, timeout):
         self.stop()
         py = self._python_override or _python_executable()
         self._python = py
         if not py or not os.path.isfile(py):
             self.last_error = (
-                "No suitable python.exe was found to run the %s audio helper. "
-                "Native plug-in support needs a Python installation; the rest "
-                "of Maqamusic works without it." % self.label)
+                "The %s plug-in helper needs a Python installation, and none was "
+                "found. The rest of Maqamusic works without it." % self.label)
             return False
-        script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                              HOST_SCRIPT)
+        script = self._script or os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), HOST_SCRIPT)
         if not os.path.isfile(script):
             self.last_error = "audio helper script is missing"
             return False
         try:
             kwargs = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, universal_newlines=True,
-                          bufsize=1, cwd=os.path.dirname(script))
+                          stderr=subprocess.DEVNULL, cwd=os.path.dirname(script))
             if os.name == "nt":
                 # don't flash a console window in the user's face
                 si = subprocess.STARTUPINFO()
                 si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 kwargs["startupinfo"] = si
                 kwargs["creationflags"] = 0x08000000   # CREATE_NO_WINDOW
-            self.proc = subprocess.Popen([py, script], **kwargs)
+            proc = subprocess.Popen([py, script], **kwargs)
         except Exception as e:
             self.last_error = "could not start the audio helper: %s" % e
-            self.proc = None
             return False
+        self._by_key.clear()
+        self._link = _Link(proc, self._helper_died)
         r = self.request({"cmd": "load", "dirs": extra_dirs or []},
                          timeout=timeout)
         if not r or not r.get("ok"):
-            self.last_error = (r or {}).get("error", "the audio helper did not respond")
+            why = (r or {}).get("error") or self.last_error
             self.stop()
+            self.last_error = why or "the audio helper did not respond"
             return False
         self.status = r.get("status", {})
         self.available = bool(self.status.get("ready"))
@@ -132,74 +317,59 @@ class NativeBridge(object):
             self.last_error = self.status.get("error", "BASS was not found")
             # a helper with no BASS can do nothing for us; shut it down rather
             # than leaving an idle process hanging around for the whole session
-            keep = self.status
             self.stop()
-            self.status = keep
         return self.available
 
+    def _helper_died(self, link):
+        if link is not self._link:
+            return
+        self._link = None
+        started = self.available
+        self.available = False
+        if started:
+            self.last_error = "the audio helper stopped"
+            if self._on_exit is not None:
+                try:
+                    self._on_exit(self)
+                except Exception:
+                    pass
+
     def is_alive(self):
-        return self.proc is not None and self.proc.poll() is None
+        link = self._link
+        return link is not None and link.alive()
 
     def stop(self):
-        if self.proc is not None:
-            try:
-                if self.proc.poll() is None:
-                    self.request({"cmd": "quit"}, timeout=1.5)
-            except Exception:
-                pass
-            try:
-                if self.proc.poll() is None:
-                    self.proc.terminate()
-            except Exception:
-                pass
-        self.proc = None
+        """Let the helper go. Returns at once, so NVDA can exit without waiting."""
+        link, self._link = self._link, None
         self.available = False
+        if link is not None:
+            link.close()
 
     # -- talking ---------------------------------------------------------
     def request(self, msg, timeout=DEFAULT_TIMEOUT):
-        """Send one request, wait for one reply.
+        """Send one request and wait for its reply. Not for the main thread.
 
         Returns None if the helper is gone or too slow — callers treat that the
-        same as "native support unavailable" and fall back."""
-        if self.proc is None or self.proc.poll() is not None:
+        same as "native support unavailable" and fall back. A helper that is still
+        inside another request's allowed time is busy, not broken, and is kept."""
+        link = self._link
+        if link is None or not link.alive():
             self.last_error = "the audio helper is not running"
             return None
-        payload = json.dumps(msg)
-        result = {}
+        reply, why = link.ask(msg, timeout)
+        if reply is None:
+            self.last_error = why
+        return reply
 
-        def _talk():
-            try:
-                self.proc.stdin.write(payload + "\n")
-                self.proc.stdin.flush()
-                line = self.proc.stdout.readline()
-                if line:
-                    result["r"] = json.loads(line)
-            except Exception as e:
-                result["e"] = str(e)
-
-        with self._lock:
-            t = threading.Thread(target=_talk)
-            t.daemon = True
-            t.start()
-            t.join(timeout)
-            if t.is_alive():
-                # a wedged plug-in: kill the helper rather than hang NVDA
-                self.last_error = ("the audio helper stopped responding and was "
-                                   "shut down")
-                try:
-                    self.proc.kill()
-                    # wait briefly so the process is reaped rather than left as a
-                    # zombie; we are killing it, so this cannot block for long
-                    self.proc.wait(timeout=2.0)
-                except Exception:
-                    pass
-                self.proc = None
-                self.available = False
-                return None
-        if "e" in result:
-            self.last_error = result["e"]
-            return None
-        return result.get("r")
+    def post(self, msg):
+        """Send without waiting for anything. True if a helper is there to get it."""
+        link = self._link
+        if link is None or not link.alive():
+            self.last_error = "the audio helper is not running"
+            return False
+        link.send(msg)
+        link.check()
+        return True
 
     # -- features --------------------------------------------------------
     def describe(self):
@@ -222,7 +392,7 @@ class NativeBridge(object):
         r = self.request({"cmd": "scan_vst", "folder": folder}, timeout=timeout)
         return (r or {}).get("plugins", [])
 
-    def probe(self, path, timeout=15.0):
+    def probe(self, path, timeout=60.0):
         """Cheaply find out if a file is a VST, its name, and instrument/effect."""
         return self.request({"cmd": "probe_vst", "path": path}, timeout=timeout)
 
@@ -231,11 +401,13 @@ class NativeBridge(object):
         r = self.request({"cmd": "dll_bitness", "path": path}, timeout=timeout)
         return (r or {}).get("bitness", 0)
 
-    def load_instrument(self, path, timeout=30.0):
-        """Load a VST instrument. Loading can be slow, so allow a long timeout."""
-        r = self.request({"cmd": "vst_load", "path": path}, timeout=timeout)
+    def load_instrument(self, path, timeout=60.0, replace=None):
+        """Load a VST instrument. Loading can be slow, so allow a long timeout.
+        `replace` is an instrument to free once this one has loaded."""
+        r = self.request({"cmd": "vst_load", "path": path, "replace": replace},
+                         timeout=timeout)
         if not r or not r.get("ok"):
-            self.last_error = (r or {}).get("error", "could not load the plug-in")
+            self.last_error = (r or {}).get("error") or self.last_error
             return None
         return r
 
@@ -244,9 +416,8 @@ class NativeBridge(object):
         return (r or {}).get("params", [])
 
     def set_param(self, vid, index, value):
-        r = self.request({"cmd": "vst_set", "id": vid, "index": index,
+        return self.post({"cmd": "vst_set", "id": vid, "index": index,
                           "value": value})
-        return bool(r and r.get("ok"))
 
     def programs(self, vid):
         r = self.request({"cmd": "vst_programs", "id": vid})
@@ -258,56 +429,89 @@ class NativeBridge(object):
         return r or {}
 
     def note_on(self, vid, note, velocity=100, ch=0, cents=0.0):
-        """Play a note, optionally detuned by `cents` for exact quarter tones."""
-        return bool(self.request({"cmd": "vst_note", "id": vid, "note": note,
-                                  "velocity": velocity, "ch": ch,
-                                  "cents": cents}, timeout=2.0))
+        """Play a note, optionally detuned by `cents` for exact quarter tones.
+        Never waits. Returns a number that names this voice (pass it to note_off),
+        or 0 when there is no helper to play it."""
+        voice = next(self._voices)
+        if not self.post({"cmd": "vst_note", "id": vid, "note": note,
+                          "velocity": velocity, "ch": ch, "cents": cents,
+                          "voice": voice}):
+            return 0
+        self._by_key.setdefault((vid, note), []).append(voice)
+        return voice
 
-    def note_off(self, vid, note, ch=0):
-        return bool(self.request({"cmd": "vst_note", "id": vid, "note": note,
-                                  "velocity": 0, "ch": ch}, timeout=2.0))
+    def note_off(self, vid, note, ch=0, voice=None):
+        """Release a voice. Without its number, the oldest one on that key."""
+        voices = self._by_key.get((vid, note), [])
+        try:
+            if voice is None:
+                voice = voices[0]
+            voices.remove(voice)
+        except (IndexError, ValueError):
+            pass
+        if not voices:
+            self._by_key.pop((vid, note), None)
+        return self.post({"cmd": "vst_note", "id": vid, "note": note,
+                          "velocity": 0, "ch": ch, "voice": voice})
 
     def all_notes_off(self, vid, ch=None):
-        return bool(self.request({"cmd": "vst_all_notes_off", "id": vid,
-                                  "ch": ch}, timeout=2.0))
+        for key in [k for k in list(self._by_key) if k[0] == vid]:
+            self._by_key.pop(key, None)
+        return self.post({"cmd": "vst_all_notes_off", "id": vid})
 
-    def program_change(self, vid, program, ch=0):
-        return bool(self.request({"cmd": "vst_program_change", "id": vid,
-                                  "program": program, "ch": ch}, timeout=2.0))
+    def program_change(self, vid, program, ch=None):
+        return self.post({"cmd": "vst_program_change", "id": vid,
+                          "program": program, "ch": ch})
 
-    def cc(self, vid, controller, value, ch=0):
-        return bool(self.request({"cmd": "vst_cc", "id": vid,
-                                  "controller": controller, "value": value,
-                                  "ch": ch}, timeout=2.0))
+    def cc(self, vid, controller, value, ch=None):
+        return self.post({"cmd": "vst_cc", "id": vid, "controller": controller,
+                          "value": value, "ch": ch})
 
     def set_volume(self, vid, value):
-        return bool(self.request({"cmd": "vst_volume", "id": vid,
-                                  "value": value}, timeout=2.0))
+        return self.post({"cmd": "vst_volume", "id": vid, "value": value})
 
     def set_pan(self, vid, value):
-        return bool(self.request({"cmd": "vst_pan", "id": vid, "value": value},
-                                 timeout=2.0))
+        return self.post({"cmd": "vst_pan", "id": vid, "value": value})
 
     def set_reverb(self, vid, value):
-        r = self.request({"cmd": "vst_reverb", "id": vid, "value": value},
-                         timeout=3.0)
+        r = self.request({"cmd": "vst_reverb", "id": vid, "value": value})
         return r or {}
 
     def pitch_wheel(self, vid, semitones):
-        """Live pitch-wheel bend. Fire-and-forget with a short timeout: this is
-        called many times a second during a bend, so we must not block."""
-        return bool(self.request({"cmd": "vst_pitch_wheel", "id": vid,
-                                  "semitones": semitones}, timeout=1.0))
+        """Live pitch-wheel bend. Never waits; positions that the helper has not
+        read yet are replaced by the newest one."""
+        return self.post({"cmd": "vst_pitch_wheel", "id": vid,
+                          "semitones": semitones})
+
+    def set_bend_range(self, vid, semitones):
+        return self.post({"cmd": "vst_bend_range", "id": vid,
+                          "semitones": semitones})
+
+    def get_state(self, vid, timeout=20.0):
+        """The instrument's whole sound as plain data, or None."""
+        r = self.request({"cmd": "vst_get_state", "id": vid}, timeout=timeout)
+        if not r or not r.get("ok"):
+            self.last_error = (r or {}).get("error") or self.last_error
+            return None
+        return r.get("state")
+
+    def set_state(self, vid, state, timeout=30.0):
+        r = self.request({"cmd": "vst_set_state", "id": vid, "state": state},
+                         timeout=timeout)
+        if not r or not r.get("ok"):
+            self.last_error = (r or {}).get("error") or self.last_error
+            return False
+        return True
 
     def free(self, vid):
-        return bool(self.request({"cmd": "vst_free", "id": vid}, timeout=3.0))
+        return self.post({"cmd": "vst_free", "id": vid})
 
     # -- effects chain ---------------------------------------------------
-    def fx_add(self, path, host=0, priority=0, timeout=25.0):
+    def fx_add(self, path, host=0, priority=0, timeout=60.0):
         r = self.request({"cmd": "fx_add", "path": path, "host": host,
                           "priority": priority}, timeout=timeout)
         if not r or not r.get("ok"):
-            self.last_error = (r or {}).get("error", "could not add the effect")
+            self.last_error = (r or {}).get("error") or self.last_error
             return None
         return r
 
@@ -316,16 +520,14 @@ class NativeBridge(object):
         return (r or {}).get("params", [])
 
     def fx_set_param(self, fxid, index, value):
-        r = self.request({"cmd": "fx_set", "id": fxid, "index": index,
+        return self.post({"cmd": "fx_set", "id": fxid, "index": index,
                           "value": value})
-        return bool(r and r.get("ok"))
 
     def fx_bypass(self, fxid, state):
-        r = self.request({"cmd": "fx_bypass", "id": fxid, "state": bool(state)})
-        return bool(r and r.get("ok"))
+        return self.post({"cmd": "fx_bypass", "id": fxid, "state": bool(state)})
 
     def fx_remove(self, fxid):
-        return bool(self.request({"cmd": "fx_remove", "id": fxid}, timeout=5.0))
+        return self.post({"cmd": "fx_remove", "id": fxid})
 
 
 # ---------------------------------------------------------------------------
@@ -346,14 +548,12 @@ add them yourself:
 Put the DLLs in a folder called "native" inside the Maqamusic add-on folder, or
 tell Maqamusic where they are in its settings.
 
-Important: the DLLs must match the bitness of whatever runs the helper.
-Maqamusic runs the helper with NVDA's OWN Python, so:
-  * On 64-bit NVDA (2026.1+), use the 64-bit DLLs in the "native" folder.
-  * On 32-bit NVDA (2025.x), NVDA's Python is 32-bit, so put 32-bit DLLs in
-    "native" (or "native32") and 32-bit VST plug-ins will load with nothing else
-    to install.
-Most VST2 plug-ins are 32-bit, so to load the widest range of plug-ins, either
-run Maqamusic on 32-bit NVDA, or point it at a 32-bit python.exe for its 32-bit
-helper.
+Plug-ins come as 32-bit or 64-bit files, and the DLLs must match the plug-in:
+  * 32-bit plug-ins (most older VST2 instruments) use the 32-bit DLLs in the
+    "native32" folder and the small 32-bit Python in the "python32" folder. Both
+    come with Maqamusic.
+  * 64-bit plug-ins use the 64-bit DLLs in the "native" folder, and need a 64-bit
+    Python installed on this computer, because NVDA does not include one that can
+    be used for this.
 
 Everything else in Maqamusic works without any of this."""
