@@ -23,12 +23,18 @@ optional upgrade for users who have the BASS libraries.
 import collections
 import itertools
 import json
+import math
 import os
 import subprocess
 import sys
 import threading
 import time
 
+
+try:
+    from nativehost import dll_bitness
+except Exception:
+    from .nativehost import dll_bitness
 
 HOST_SCRIPT = "nativehost.py"
 DEFAULT_TIMEOUT = 6.0
@@ -247,6 +253,9 @@ class _Link(object):
 class NativeBridge(object):
     """Starts and talks to the out-of-process audio helper."""
 
+    has_bend_range = True
+    has_reverb = True
+
     def __init__(self, on_message=None, python_override=None, label="64-bit",
                  on_exit=None, script=None):
         self.available = False
@@ -419,6 +428,13 @@ class NativeBridge(object):
         return self.post({"cmd": "vst_set", "id": vid, "index": index,
                           "value": value})
 
+    def change_param(self, vid, index, value):
+        """Set a control and wait to hear what it became, as params() lists it.
+        None if that failed."""
+        r = self.request({"cmd": "vst_set", "id": vid, "index": index,
+                          "value": value})
+        return (r or {}).get("param")
+
     def programs(self, vid):
         r = self.request({"cmd": "vst_programs", "id": vid})
         return (r or {}).get("programs", [])
@@ -523,11 +539,179 @@ class NativeBridge(object):
         return self.post({"cmd": "fx_set", "id": fxid, "index": index,
                           "value": value})
 
+    def fx_change_param(self, fxid, index, value):
+        r = self.request({"cmd": "fx_set", "id": fxid, "index": index,
+                          "value": value})
+        return (r or {}).get("param")
+
     def fx_bypass(self, fxid, state):
         return self.post({"cmd": "fx_bypass", "id": fxid, "state": bool(state)})
 
     def fx_remove(self, fxid):
         return self.post({"cmd": "fx_remove", "id": fxid})
+
+
+class EngineInstrument(object):
+    """The same calls as NativeBridge, answered by Maqamusic's own engine, so the
+    keyboard and the plug-in menus need not know which of the two is playing.
+    The link's live calls never wait; everything that asks a question does, and
+    belongs on a worker thread."""
+
+    ID = "live-instrument"          # what enginelink calls the live track's plug-in
+    label = "engine"
+    # tuning is the engine's business: it knows what each plug-in format can do
+    has_bend_range = False
+    has_reverb = False
+
+    def __init__(self, link):
+        self.link = link
+        self.last_error = ""
+        self._fx = itertools.count(1)
+        self._chain = []
+
+    def is_alive(self):
+        return bool(self.link.ready)
+
+    @staticmethod
+    def desc(path):
+        low = path.lower().rstrip("\\/")
+        kind = "vst3" if low.endswith(".vst3") else \
+            "clap" if low.endswith(".clap") else "vst2"
+        return {"format": kind, "path": path, "uid": ""}
+
+    def _ask(self, method, params, timeout=10.0):
+        try:
+            return self.link.request(method, params).wait(timeout) or {}
+        except Exception as e:
+            self.last_error = str(e)
+            return None
+
+    def probe(self, path, timeout=80.0):
+        """Which plug-in a file holds: {"ok", "name", "instrument", "desc"}."""
+        done = threading.Event()
+        found = {}
+
+        def finished(ok, data):
+            if ok:
+                found.update(data or {})
+            else:
+                self.last_error = str(data)
+            done.set()
+        self.last_error = ""
+        self.link.job("plugin.scan", {"paths": [path]}, lambda data: None, finished)
+        if not done.wait(timeout):
+            return {"ok": False, "error": "the audio engine did not answer in time"}
+        plugins = found.get("plugins") or []
+        if not plugins:
+            failed = found.get("failed") or []
+            return {"ok": False, "error": self.last_error or (
+                failed[0].get("reason") if failed else "no plug-in was found in it")}
+        d = plugins[0]
+        return {"ok": True, "name": d.get("name", ""), "desc": d,
+                "instrument": bool(d.get("instrument"))}
+
+    def load_instrument(self, path, timeout=80.0, replace=None, desc=None):
+        done = threading.Event()
+        got = []
+
+        def loaded(ok, result):
+            got.append((ok, result))
+            done.set()
+        self._chain = []            # a new live track starts without effects
+        self.link.open_live_track(desc or self.desc(path), loaded)
+        if not done.wait(timeout):
+            self.last_error = "the audio engine did not answer in time"
+            return None
+        ok, result = got[0]
+        if not ok:
+            self.last_error = str(result)
+            return None
+        return {"ok": True, "id": self.ID, "info": result,
+                "params": self.params(self.ID), "programs": self.programs(self.ID)}
+
+    @staticmethod
+    def _as_param(p):
+        return {"index": p.get("index", 0), "name": p.get("name", ""),
+                "unit": "", "display": p.get("text", ""), "value": p.get("value", 0.0)}
+
+    def params(self, vid):
+        r = self._ask("fx.params", {"fx": vid})
+        return [self._as_param(p) for p in (r or {}).get("params", [])
+                if not p.get("hidden") and not p.get("readOnly")]
+
+    def change_param(self, vid, index, value):
+        r = self._ask("fx.param", {"fx": vid, "index": index, "value": value})
+        if r is None:
+            return None
+        return self._as_param(dict(r, index=index))
+
+    def programs(self, vid):
+        return list((self._ask("fx.presets", {"fx": vid}) or {}).get("presets", []))
+
+    def set_program(self, vid, index, timeout=20.0):
+        r = self._ask("fx.preset", {"fx": vid, "index": index}, timeout)
+        return {"ok": r is not None}
+
+    def note_on(self, vid, note, velocity=100, ch=0, cents=0.0):
+        return self.link.note_on(note, cents, max(1, velocity) / 127.0)
+
+    def note_off(self, vid, note, ch=0, voice=None):
+        self.link.note_off(voice)
+        return True
+
+    def all_notes_off(self, vid, ch=None):
+        self.link.panic()
+        return True
+
+    def pitch_wheel(self, vid, semitones):
+        self.link.bend(semitones)
+        return True
+
+    def set_volume(self, vid, value):
+        db = 20.0 * math.log10(value) if value > 0 else -150.0
+        return self.link.notify("track.level", {"id": "live", "vol": db})
+
+    def set_pan(self, vid, value):
+        return self.link.notify("track.level", {"id": "live", "pan": value})
+
+    def get_state(self, vid, timeout=20.0):
+        r = self._ask("fx.state", {"fx": vid}, timeout)
+        return {"engine": r["data"]} if r and r.get("data") else None
+
+    def set_state(self, vid, state, timeout=30.0):
+        if not state.get("engine"):
+            self.last_error = "this sound was saved by the other plug-in helper"
+            return False
+        return self._ask("fx.state", {"fx": vid, "data": state["engine"]},
+                         timeout) is not None
+
+    def free(self, vid):
+        self.link.live_track = None
+        self._chain = []
+        return self.link.notify("track.remove", {"id": "live"})
+
+    def fx_add(self, path, host=0, priority=0, timeout=80.0, desc=None):
+        fxid = "live-effect-%d" % next(self._fx)
+        r = self._ask("fx.add", {"track": "live", "index": len(self._chain) + 1,
+                                 "desc": desc or self.desc(path), "fx": fxid}, timeout)
+        if r is None:
+            return None
+        self._chain.append(fxid)
+        return {"ok": True, "id": fxid, "info": r}
+
+    def fx_params(self, fxid):
+        return self.params(fxid)
+
+    def fx_change_param(self, fxid, index, value):
+        return self.change_param(fxid, index, value)
+
+    def fx_bypass(self, fxid, state):
+        return self.link.notify("fx.bypass", {"fx": fxid, "on": bool(state)})
+
+    def fx_remove(self, fxid):
+        if fxid in self._chain:
+            self._chain.remove(fxid)
+        return self.link.notify("fx.remove", {"fx": fxid})
 
 
 # ---------------------------------------------------------------------------

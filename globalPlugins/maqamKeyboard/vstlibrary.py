@@ -125,13 +125,18 @@ def search(query):
 # ---------------------------------------------------------------------------
 
 def default_vst_dir(base_dir=None, create=False):
-    """A stable, easy-to-find folder for the user's plug-ins, inside the add-on
-    so it survives nowhere-else and is the default scan target.
+    """The folder for the user's plug-ins, and where a scan starts.
 
-    We deliberately keep it beside the add-on rather than in Program Files so a
-    standard user account can always write to it."""
-    here = base_dir or os.path.dirname(os.path.abspath(__file__))
-    d = os.path.join(here, "vst")
+    It lives in NVDA's settings folder, which a standard account can write to.
+    It used to be inside the add-on, and NVDA deletes that on every update."""
+    old = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vst")
+    if base_dir is None:
+        try:
+            import globalVars
+            base_dir = os.path.join(globalVars.appArgs.configPath, "maqamKeyboard")
+        except Exception:
+            return old
+    d = os.path.join(base_dir, "vst")
     if create:
         try:
             os.makedirs(d, exist_ok=True)
@@ -140,10 +145,32 @@ def default_vst_dir(base_dir=None, create=False):
     return d
 
 
+def _is_plugin(name):
+    return name.lower().endswith((".dll", ".vst3", ".clap"))
+
+
+def find_plugins(folder):
+    """Every plug-in file under ``folder``, a few levels deep, in order. A .vst3
+    or .clap folder is one plug-in, not a place to look inside."""
+    out = []
+    if not folder or not os.path.isdir(folder):
+        return out
+    base = folder.rstrip("\\/")
+    for root, dirs, files in os.walk(folder):
+        bundles = [d for d in dirs if _is_plugin(d)]
+        out.extend(os.path.join(root, d) for d in bundles)
+        dirs[:] = [d for d in dirs if d not in bundles]
+        if root[len(base):].count(os.sep) > 3:
+            dirs[:] = []
+        out.extend(os.path.join(root, f) for f in files if _is_plugin(f))
+    out.sort(key=lambda p: p.lower())
+    return out
+
+
 def install_plugins_from(folder, base_dir=None):
-    """Copy any VST plug-in DLLs / .vst3 found in ``folder`` into the user's
-    Maqamusic VST folder, so everything the user downloads ends up in one place
-    that Maqamusic already scans.
+    """Copy the plug-ins found in ``folder`` into the user's Maqamusic VST folder,
+    keeping their subfolders: the 32-bit and 64-bit builds of a plug-in usually
+    have the same file name.
 
     Returns {"installed": [names], "error": str}.
     """
@@ -152,21 +179,22 @@ def install_plugins_from(folder, base_dir=None):
     if not folder or not os.path.isdir(folder):
         result["error"] = "That folder does not exist."
         return result
-    dest = default_vst_dir(base_dir, create=True)
-    for root, dirs, files in os.walk(folder):
-        if root[len(folder):].count(os.sep) > 3:
-            dirs[:] = []
-            continue
-        for fn in files:
-            low = fn.lower()
-            if low.endswith(".dll") or low.endswith(".vst3"):
-                try:
-                    shutil.copy2(os.path.join(root, fn),
-                                 os.path.join(dest, fn))
-                    result["installed"].append(fn)
-                except Exception as e:
-                    result["error"] = str(e)
+    dest = os.path.abspath(default_vst_dir(base_dir, create=True))
+    for src in find_plugins(os.path.abspath(folder)):
+        if src.startswith(dest + os.sep):
+            continue                    # already in place
+        rel = os.path.relpath(src, os.path.abspath(folder))
+        target = os.path.join(dest, rel)
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            if os.path.isdir(src):
+                shutil.copytree(src, target, dirs_exist_ok=True)
+            else:
+                shutil.copy2(src, target)
+            result["installed"].append(rel)
+        except Exception as e:
+            result["error"] = str(e)
     if not result["installed"] and not result["error"]:
-        result["error"] = ("No plug-ins (.dll or .vst3) were found in that "
+        result["error"] = ("No plug-ins (.dll, .vst3 or .clap) were found in that "
                             "folder.")
     return result

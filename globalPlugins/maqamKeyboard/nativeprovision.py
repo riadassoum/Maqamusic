@@ -46,6 +46,11 @@ automatically. See PACKAGING_NATIVE below.
 import os
 import shutil
 
+try:
+    from nativehost import dll_bitness
+except Exception:
+    from .nativehost import dll_bitness
+
 
 # ---------------------------------------------------------------------------
 # The files we care about, grouped by the capability they unlock
@@ -160,8 +165,9 @@ def _downloads_dirs():
     home = os.path.expanduser("~")
     for c in (os.path.join(home, "Downloads"),
               os.environ.get("USERPROFILE", "") and
-              os.path.join(os.environ["USERPROFILE"], "Downloads"),
-              home):
+              os.path.join(os.environ["USERPROFILE"], "Downloads")):
+        # never the whole home folder: it holds other programs' DLLs of the same
+        # names, and copying one of those breaks the sound
         if c and c not in out and os.path.isdir(c):
             out.append(c)
     return out
@@ -222,6 +228,9 @@ def install_from(folder, base_dir=None, want=None, subdir="native"):
         allow = None
         only = None
 
+    # a DLL of the wrong kind would replace a working one and stop the sound
+    want_bits = 32 if subdir == "native32" else 64
+
     # Walk shallowly: users often extract into a nested "bin" folder.
     for root, dirs, files in os.walk(folder):
         if root[len(folder):].count(os.sep) > 3:
@@ -235,8 +244,14 @@ def install_from(folder, base_dir=None, want=None, subdir="native"):
                 continue
             if only == "fluid" and low in {n.lower() for n in BASS_FILES}:
                 continue
+            if low not in {n.lower() for n in BASS_FILES} and \
+                    _first_present(root, FLUID_PRIMARY) is None:
+                continue        # another program's copy, not FluidSynth's
             src = os.path.join(root, fn)
             dst = os.path.join(dest, fn)
+            if dll_bitness(src) != want_bits:
+                result["skipped"].append("%s (not a %d-bit file)" % (fn, want_bits))
+                continue
             try:
                 # don't clobber a newer copy with an identical one needlessly,
                 # but always refresh so a re-run repairs a broken file
@@ -249,9 +264,12 @@ def install_from(folder, base_dir=None, want=None, subdir="native"):
     result["installed"] = [x for x in result["installed"]
                            if not (x in seen or seen.add(x))]
     if not result["installed"] and not result["error"]:
-        result["error"] = ("No FluidSynth or BASS DLLs were found in that "
-                            "folder. Make sure you extracted the downloaded "
-                            "archive first.")
+        if result["skipped"]:
+            result["error"] = "Nothing was installed. " + ", ".join(result["skipped"])
+        else:
+            result["error"] = ("No FluidSynth or BASS DLLs were found in that "
+                                "folder. Make sure you extracted the downloaded "
+                                "archive first.")
     return result
 
 
@@ -261,7 +279,7 @@ def auto_install(base_dir=None, want=None, subdir="native"):
     ``from`` key naming the folder we used."""
     for d in _downloads_dirs():
         r = install_from(d, base_dir=base_dir, want=want, subdir=subdir)
-        if r.get("installed"):
+        if r.get("installed") or r.get("skipped"):
             r["from"] = d
             return r
     return {"installed": [], "skipped": [], "from": "",

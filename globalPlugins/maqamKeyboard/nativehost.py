@@ -488,22 +488,23 @@ class NativeEngine(object):
         return d
 
     # -- parameters ------------------------------------------------------
+    def _param(self, h, i):
+        val = float(self.bassvst.BASS_VST_GetParam(h, i))
+        name = unit = disp = ""
+        try:
+            raw = BASS_VST_PARAM_INFO(*([0xAA] * 512))
+            if self.bassvst.BASS_VST_GetParamInfo(h, i, raw):
+                name, unit, disp = _param_info(raw)
+        except Exception:
+            pass
+        return {"index": i, "name": name or ("Parameter %d" % (i + 1)),
+                "unit": unit, "display": disp, "value": val}
+
     def _params_for(self, h):
         out = []
         try:
-            n = self.bassvst.BASS_VST_GetParamCount(h)
-            for i in range(max(0, n)):
-                val = float(self.bassvst.BASS_VST_GetParam(h, i))
-                name = unit = disp = ""
-                try:
-                    raw = BASS_VST_PARAM_INFO(*([0xAA] * 512))
-                    if self.bassvst.BASS_VST_GetParamInfo(h, i, raw):
-                        name, unit, disp = _param_info(raw)
-                except Exception:
-                    pass
-                out.append({"index": i,
-                            "name": name or ("Parameter %d" % (i + 1)),
-                            "unit": unit, "display": disp, "value": val})
+            for i in range(max(0, self.bassvst.BASS_VST_GetParamCount(h))):
+                out.append(self._param(h, i))
         except Exception:
             pass
         return out
@@ -521,7 +522,7 @@ class NativeEngine(object):
         try:
             v = max(0.0, min(1.0, float(value)))
             self.bassvst.BASS_VST_SetParam(rec["h"], int(index), v)
-            return {"ok": True, "value": v}
+            return {"ok": True, "param": self._param(rec["h"], int(index))}
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
@@ -830,7 +831,7 @@ class NativeEngine(object):
         try:
             v = max(0.0, min(1.0, float(value)))
             self.bassvst.BASS_VST_SetParam(rec["vsth"], int(index), v)
-            return {"ok": True, "value": v}
+            return {"ok": True, "param": self._param(rec["vsth"], int(index))}
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
