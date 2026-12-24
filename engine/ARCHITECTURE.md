@@ -56,7 +56,7 @@ std::unique_ptr<IPlugin> createPlugin(const PluginDesc&, bool isolated, std::str
 std::unique_ptr<IPlugin> createBuiltin(const std::string& uid, std::string& err);          // core team, format "builtin"
 }
 ```
-`core/` depends only on `host/plugin.h`. Per-note tuning belongs to the host: VST3 uses NoteOn tuning AND note expression tuning when the plug-in offers it, otherwise one channel per voice with IMidiMapping pitch bend; CLAP uses note-expression tuning when the plug-in's note port speaks the CLAP dialect; VST2 uses one channel per voice with bend, plus VstMidiEvent detune. A voice's tuning must be in force before its note-on, and never change a voice that is still ringing.
+`core/` depends only on `host/plugin.h`. Per-note tuning belongs to the host: each plug-in gets exactly ONE mechanism, because one that honoured two would double the detune. VST3: note expression tuning if offered, else one channel per voice with IMidiMapping pitch bend, else NoteOn tuning. CLAP: note-expression tuning when the note port speaks the CLAP dialect. VST2: one channel per voice with bend. A voice's tuning must be in force before its note-on, and never change a voice that is still ringing.
 
 ## Threads in the engine
 * RPC thread reads stdin. Main thread owns the graph, all plug-in main-thread calls and (Windows) the message pump. Audio thread only processes.
