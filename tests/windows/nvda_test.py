@@ -36,6 +36,8 @@ NVDA_INI = """schemaVersion = 13
 \tallowUsageStats = False
 [speech]
 \tsynth = silence
+[keyboard]
+\tNVDAModifierKeys = 7
 [development]
 \tenableScratchpadDir = True
 """
@@ -117,7 +119,7 @@ class Pad:
                 return True
             # Windows only lets the process that owns the last input take the
             # foreground; a harmless key makes that us.
-            keys.press("f2")
+            keys.press("control")
             user32.ShowWindow(self.hwnd, 9)
             user32.SetForegroundWindow(self.hwnd)
             return user32.GetForegroundWindow() == self.hwnd
@@ -268,14 +270,59 @@ def scenario(nvda, pad, results, args):
         def go():
             pad.focus()
             mark = nvda.mark()
-            keys.press("insert+shift+m")
+            keys.press("capslock+shift+m")
             wait_for("play mode changing", lambda: run("addon.play_mode") == on)
             return nvda.wait_said(mark, "keyboard on" if on else "keyboard off")
         return go
+    def modifiers():
+        return run("sorted(__import__('keyboardHandler').currentModifiers)")
+
+    def unstick():
+        """Let the later checks speak for themselves after a stuck modifier."""
+        for k in ("alt", "shift", "control"):
+            if user32.GetAsyncKeyState(keys.VK[k]) & 0x8000:
+                keys.send(k, False)
+        run("__import__('keyboardHandler').currentModifiers.clear()")
+
+    def nvda_key(key):
+        """Turn play mode on and off with this NVDA key; it must not stay held."""
+        def go():
+            problems = []
+            for on in (True, False):
+                pad.focus()
+                keys.press(key + "+shift+m")
+                wait_for("play mode changing", lambda: run("addon.play_mode") == on)
+                time.sleep(0.2)
+                if modifiers():
+                    problems.append("after turning %s NVDA still holds %s" % (
+                        "on" if on else "off", modifiers()))
+                    unstick()
+            assert not problems, "; ".join(problems)
+        return go
+    for key in ("insert", "numpadinsert", "capslock"):
+        results.check("%s as the NVDA key is released" % key, nvda_key(key))
+        if run("addon.play_mode"):
+            run("addon.script_togglePlayMode(None)")
+        unstick()
+
     if not results.check("NVDA+Shift+M turns play mode on", play_mode(True)):
         return
 
+    def alt():
+        pad.focus()
+        keys.press("alt+d", 0.15)
+        time.sleep(0.3)
+        held = modifiers()
+        stuck = bool(user32.GetAsyncKeyState(0x12) & 0x8000)
+        in_menu = run("__import__('api').getFocusObject().role.name")
+        unstick()
+        assert not held and not stuck, "NVDA holds %s, Windows holds Alt: %s" % (held, stuck)
+        assert "MENU" not in in_menu, "the focus went to a " + in_menu
+        return "focus stays on " + in_menu
+    results.check("Alt for a half-flat is released and opens no menu", alt)
+
     def notes():
+        unstick()
         pad.focus()
         run("RAISED.clear()", thread="any")
         silent = []
@@ -328,9 +375,11 @@ def scenario(nvda, pad, results, args):
     def menu():
         pad.focus()
         mark = nvda.mark()
-        keys.press("insert+alt+m")
+        keys.press("capslock+alt+m")
         wait_for("the menu opening", lambda: run("addon._dialog_open"))
         time.sleep(1)
+        held = modifiers()
+        unstick()
         opened = nvda.said_since(mark)
         names = []
         for _ in range(4):
@@ -350,18 +399,25 @@ def scenario(nvda, pad, results, args):
         assert not run("addon._dialog_open"), "four Escapes did not close the menu"
         assert opened and all(names) and item, "silent: opened %r, right %r, down %r" % (
             opened, names, item)
+        assert not held, "NVDA still holds %s once the menu is open" % held
         return "; ".join([opened[-1]] + names + [item])[:400]
     results.check("the menu opens, speaks, moves and closes", menu)
     results.check("notes play again after the menu", notes)
 
     def windows():
         problems = []
-        for name in ("chooseMaqam", "chooseInstrument", "chooseRhythm", "openPractice",
-                     "effectsRack", "openNoteEditorWindow", "openMidiToolsWindow"):
+        for name, chord in (("chooseMaqam", "shift+o"), ("chooseInstrument", "shift+l"),
+                            ("chooseRhythm", "shift+y"), ("openPractice", "alt+b"),
+                            ("effectsRack", "alt+shift+f"),
+                            ("openNoteEditorWindow", "alt+n"),
+                            ("openMidiToolsWindow", "alt+g")):
             pad.focus()
+            if not run("addon.play_mode"):
+                play_mode(True)()
             mark = nvda.mark()
-            run("addon.script_%s(None)" % name)
+            keys.press("capslock+" + chord)
             time.sleep(1.2)
+            unstick()
             if not nvda.said_since(mark):
                 problems.append(name + " said nothing")
             for _ in range(4):
@@ -382,9 +438,11 @@ def scenario(nvda, pad, results, args):
 
     def typing():
         pad.focus()
+        unstick()
+        before = pad.text()
         keys.press("a")
         time.sleep(0.4)
-        assert pad.text().lower() == "a", "Notepad holds %r" % pad.text()
+        assert pad.text().lower() == before.lower() + "a", "Notepad holds %r" % pad.text()
     results.check("typing works normally with play mode off", typing)
 
 

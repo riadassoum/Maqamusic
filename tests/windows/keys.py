@@ -8,6 +8,7 @@ from ctypes import wintypes
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 VK = {"insert": 0x2D, "shift": 0xA0, "control": 0xA2, "alt": 0xA4, "escape": 0x1B,
+      "capslock": 0x14, "numpadinsert": 0x2D,
       "enter": 0x0D, "tab": 0x09, "space": 0x20, "left": 0x25, "up": 0x26,
       "right": 0x27, "down": 0x28, "home": 0x24, "end": 0x23, "delete": 0x2E,
       "f1": 0x70, "f2": 0x71, "f10": 0x79, "comma": 0xBC, "period": 0xBE}
@@ -34,15 +35,22 @@ def _vk(name):
 
 def send(name, down):
     vk = _vk(name)
-    flags = (1 if vk in EXTENDED else 0) | (0 if down else 2)
+    flags = (1 if vk in EXTENDED and name != "numpadinsert" else 0) | (0 if down else 2)
     i = _INPUT(1, _UNION(ki=_KEY(vk, user32.MapVirtualKeyW(vk, 0), flags, 0, 0)))
     if user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(i)) != 1:
         raise ctypes.WinError(ctypes.get_last_error())
 
 
+_nvda_released = [0.0]
+
+
 def press(chord, hold=0.05):
     """press("insert+shift+m") - modifiers down, key down, key up, modifiers up."""
     parts = chord.split("+")
+    nvda = parts[0] in ("insert", "numpadinsert", "capslock")
+    if nvda:
+        # twice within half a second means "send the key itself" to NVDA
+        time.sleep(max(0.0, _nvda_released[0] + 0.7 - time.monotonic()))
     for p in parts:
         send(p, True)
         time.sleep(0.02)
@@ -50,3 +58,5 @@ def press(chord, hold=0.05):
     for p in reversed(parts):
         send(p, False)
         time.sleep(0.02)
+    if nvda:
+        _nvda_released[0] = time.monotonic()

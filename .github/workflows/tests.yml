@@ -39,7 +39,7 @@ jobs:
       - name: See what this commit contains
         id: look
         run: |
-          echo "engine=$(test -f engine/CMakeLists.txt && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          echo "engine=$(test -f engine/src/rpc/main.cpp && echo yes || echo no)" >> "$GITHUB_OUTPUT"
 
       - name: Python tests
         run: |
@@ -55,9 +55,37 @@ jobs:
       - name: Engine tests on Linux
         if: steps.look.outputs.engine == 'yes'
         run: |
-          cmake -S engine -B engine/build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build engine/build
-          ctest --test-dir engine/build --output-on-failure
+          cmake -S engine -B engine/build-native -G Ninja
+          cmake --build engine/build-native
+          engine/build-native/mqtests
+
+      - name: Build the engine for Windows, 64 and 32 bits
+        if: steps.look.outputs.engine == 'yes'
+        run: |
+          for bits in 64 32; do
+            cmake -S engine -B engine/build-$bits -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$PWD/engine/cmake/mingw$bits.cmake"
+            cmake --build engine/build-$bits
+          done
+          mkdir -p globalPlugins/maqamKeyboard/engine
+          cp engine/build-64/maqamengine.exe engine/build-32/maqamengine32.exe \
+            globalPlugins/maqamKeyboard/engine/
+
+      - name: Upload the engine builds
+        if: steps.look.outputs.engine == 'yes'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: engine-windows
+          path: |
+            engine/build-64/**/*.exe
+            engine/build-64/**/*.dll
+            engine/build-64/**/*.vst3
+            engine/build-64/**/*.clap
+            engine/build-32/**/*.exe
+            engine/build-32/**/*.dll
+            engine/build-32/**/*.vst3
+            engine/build-32/**/*.clap
+          if-no-files-found: error
 
       - name: Build the add-on
         run: python build.py
@@ -69,9 +97,14 @@ jobs:
           path: "*.nvda-addon"
           if-no-files-found: error
 
+      # after the upload, so that the Windows jobs can still use the package
+      - name: Check what the package holds
+        run: python tests/windows/check_package.py *.nvda-addon
+
   nvda:
     name: Real NVDA ${{ matrix.nvda }}
     needs: linux
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
