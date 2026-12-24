@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       engine: ${{ steps.look.outputs.engine }}
+      host: ${{ steps.look.outputs.host }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,6 +41,7 @@ jobs:
         id: look
         run: |
           echo "engine=$(test -f engine/src/rpc/main.cpp && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          echo "host=$(test -f engine/src/host/host.cpp && echo yes || echo no)" >> "$GITHUB_OUTPUT"
 
       - name: Python tests
         run: |
@@ -105,6 +107,58 @@ jobs:
       - name: Check what the package holds
         if: ${{ !cancelled() }}
         run: python tests/windows/check_package.py *.nvda-addon
+
+  engine:
+    name: Engine and plug-ins on Windows
+    needs: linux
+    if: ${{ !cancelled() && needs.linux.outputs.host == 'yes' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Fetch the engine builds
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: engine-windows
+          path: built
+
+      - name: C++ tests, 64 and 32 bits
+        shell: pwsh
+        run: |
+          $failed = 0
+          foreach ($bits in 64, 32) {
+            $t = "built/build-$bits/mqtests.exe"
+            if (Test-Path $t) { & $t; if ($LASTEXITCODE) { $failed = 1 } } else { "no $t" }
+          }
+          exit $failed
+
+      # both programs side by side, as they are shipped: the first starts the
+      # second for 32-bit plug-ins
+      - name: Test plug-ins, Surge XT and Dexed through the shipped engine
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          python -m pip install --quiet numpy
+          New-Item -ItemType Directory shipped | Out-Null
+          Copy-Item built/build-64/maqamengine.exe, built/build-32/maqamengine32.exe shipped
+          $folders = Get-ChildItem built -Recurse -Directory -Filter plugins | ForEach-Object { "--plugins"; $_.FullName }
+          python tests/windows/run_engine.py --engine shipped/maqamengine.exe --real --out engine-logs @folders
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: engine-logs
+          path: engine-logs
 
   windows-python:
     name: Python tests on Windows
