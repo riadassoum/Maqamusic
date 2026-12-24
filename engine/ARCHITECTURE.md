@@ -56,7 +56,7 @@ std::unique_ptr<IPlugin> createPlugin(const PluginDesc&, bool isolated, std::str
 std::unique_ptr<IPlugin> createBuiltin(const std::string& uid, std::string& err);          // core team, format "builtin"
 }
 ```
-`core/` depends only on `host/plugin.h`. Per-note tuning belongs to the host: each plug-in gets exactly ONE mechanism, because one that honoured two would double the detune. VST3: note expression tuning if offered, else one channel per voice with IMidiMapping pitch bend, else NoteOn tuning. CLAP: note-expression tuning when the note port speaks the CLAP dialect. VST2: one channel per voice with bend. A voice's tuning must be in force before its note-on, and never change a voice that is still ringing.
+`core/` depends only on `host/plugin.h`. Per-note tuning belongs to the host: each plug-in gets exactly ONE mechanism, because one that honoured two would double the detune. VST3: note expression tuning if offered, else one channel per voice with IMidiMapping pitch bend, else NoteOn tuning. CLAP: note-expression tuning when the note port speaks the CLAP dialect. VST2: one channel per voice with bend. That order is only the starting guess: on first load the route is checked by measuring a rendered test note off-line, corrected if another route measures right, cached with the scan result, and can be overridden with `fx.tuning`. A plug-in whose test note cannot be measured (silent, percussive, noisy) keeps the starting guess and is reported as unverified; if no route works, `microtuning()` is "none" and the user is told. A voice's tuning must be in force before its note-on, and never change a voice that is still ringing.
 
 ## Threads in the engine
 * RPC thread reads stdin. Main thread owns the graph, all plug-in main-thread calls and (Windows) the message pump. Audio thread only processes.
@@ -86,6 +86,7 @@ Musical positions are quarter notes ("beats") as floats. Levels are dB; -inf is 
 | fx.remove / fx.move / fx.bypass | fx, index / on | |
 | fx.params | fx, from?, count?, find? | params:[ParamInfo + value,text] |
 | fx.param | fx, index, value or text | value, text |
+| fx.tuning | fx, route? (auto, expression, noteon, bend, none) | route, verified |
 | fx.presets / fx.preset | fx / fx, index | |
 | fx.state | fx, data? (base64; get when absent) | data |
 | fx.editor | fx, open | |
@@ -102,8 +103,12 @@ Musical positions are quarter notes ("beats") as floats. Levels are dB; -inf is 
 
 Events: `record.midi {track,notes}`, `record.audio {track,file,start,offset,beats}`, `fx.crashed {fx,name}`, `fx.changed {fx,index,value,text}` (edited in the plug-in's own window), `device.lost`, `transport.state`, `log`.
 
-Track: `{id,name,kind:"track"|"bus"|"master",vol,pan,width,mute,solo,arm,monitor,input:{kind:"midi"|"audio",channel},output:"master"|busId,sends:[{to,level,pre}],clips:[...],automation:[{target,points:[[beat,value,shape]]}]}` where target is `vol`, `pan`, `mute`, `send:ID` or `fx:ID:PARAMINDEX`, and shape is `hold`, `linear` or `smooth`.
+Track: `{id,name,kind:"track"|"bus"|"master",vol,pan,width,mute,solo,arm,monitor,input:{kind:"midi"|"audio",channel},output:"master"|busId,sends:[{to,level,pre}],clips:[...],automation:[{target,points:[[beat,value,shape]]}]}` where target is `vol`, `pan`, `mute`, `send:ID` or `fx:ID:PARAMID`, and shape is `hold`, `linear` or `smooth`.
 MIDI clip: `{id,kind:"midi",pos,len,offset,loop,mute,transpose,notes:[{p,len,key,cents,vel}],ccs:[{p,cc,value}]}`. Audio clip: `{id,kind:"audio",file,pos,len,offset (seconds),gain,fadeIn,fadeOut (beats),reverse,rate,loop,mute}`.
+
+Parameter addressing: `index` is valid only for one loaded instance, because plug-ins reorder parameters between versions. Everything saved (automation, snapshots, chains, templates) uses the stable `ParamInfo.id`. The protocol accepts `param` (the stable id) wherever it accepts `index`, and `fx.changed` carries both.
+
+Exclusive mode silences every other program on that device, the screen reader included. It is never the default and never chosen automatically; the client warns before turning it on.
 
 ## Python side
 * `enginelink.py` starts the engine, matches replies to futures, never blocks NVDA's main thread for more than 50 ms outside a deliberate user action that announces it is loading, restarts a crashed engine and restores the project.
