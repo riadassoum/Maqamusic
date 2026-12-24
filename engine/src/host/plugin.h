@@ -53,6 +53,11 @@ struct PluginDesc {
     std::string format, path, uid, name, vendor, version, category;
     bool instrument = false, effect = false;
     int bits = 0;
+    // How exact pitch reaches this plug-in: "" = not measured yet, otherwise
+    // expression, noteon, bend, mono or none. Filled by the scan.
+    std::string tuning;
+    bool tuningVerified = false;
+    double bendRange = 2;
 };
 struct PluginEvent {
     enum Type : uint8_t { ParamEdited, ParamsChanged, LatencyChanged, StateDirty, EditorClosed, Crashed } type;
@@ -91,6 +96,11 @@ public:
     virtual void setOffline(bool) {}                        // main thread, around a render
     virtual double bendRange() const { return 2; }          // semitones, for pitch-bend plug-ins
     virtual void setBendRange(double) {}
+    virtual std::vector<std::string> tuningRoutes() { return {}; }  // usable ones, best guess first
+    virtual std::string tuning() const { return "none"; }           // the route in force
+    virtual bool tuningVerified() const { return false; }
+    virtual bool setTuning(const std::string& route) { return false; }  // main thread
+    virtual double reductionDb() const { return 0; }                // dynamics: present gain reduction
 };
 
 std::unique_ptr<IPlugin> createPlugin(const PluginDesc&, bool isolated, std::string& err);  // host team
