@@ -53,6 +53,22 @@ try:
 except Exception:
     inputCore = None
 
+try:
+    from logHandler import log as _nvda_log
+except Exception:
+    _nvda_log = None
+
+
+def _log_failure(what):
+    """Note the exception being handled in NVDA's log. A failure that is caught
+    so it cannot harm the screen reader must still leave a trace."""
+    if _nvda_log is not None:
+        try:
+            _nvda_log.error("Maqamusic: " + what, exc_info=True)
+        except Exception:
+            pass
+
+
 # NVDA's user config directory — recordings are saved here so they persist
 # across sessions. Guarded so the module still imports for standalone testing.
 try:
@@ -469,19 +485,37 @@ _CAPTURABLE_SCANS = set([
     0x47, 0x48, 0x49, 0x4B, 0x4D, 0x4F, 0x50, 0x51, 0x52, 0x53,  # nav cluster + arrows
     0x33, 0x34, 0x0C, 0x0D, 0x1A, 0x1B, 0x27, 0x28, 0x29, 0x2B,  # punctuation
 ])
-# A small set we deliberately let through even with Ctrl/Alt (no NVDA), so the
-# most essential universal combos are never eaten. (Letter scancodes for C, V,
-# X, Z, A — copy/paste/cut/undo/select-all — and Tab.)
-_ALLOW_THROUGH_SCANS = set([0x0F])  # Tab only; editing combos are letters we own
 
 VK_SHIFT = (0x10, 0xA0, 0xA1)
 VK_CONTROL = (0x11, 0xA2, 0xA3)
 VK_ALT = (0x12, 0xA4, 0xA5)
 VK_LWIN = (0x5B, 0x5C)
-# NVDA's modifier key(s): Insert (0x2D), numpad-0/Insert, and Caps Lock (0x14)
-# can all be configured as the NVDA key. While any is held, a key combo is an
-# NVDA command, NOT a note, so we must pass it through untouched.
-VK_NVDA = (0x2D, 0x14, 0x60)
+_MODIFIER_VKS = frozenset(VK_SHIFT + VK_CONTROL + VK_ALT + VK_LWIN)
+
+# Scan codes of the navigation cluster. With the extended flag these are the
+# arrows and Home/End block, without it the number pad.
+_NAV_SCANS = frozenset([0x47, 0x48, 0x49, 0x4B, 0x4D, 0x4F, 0x50, 0x51, 0x52, 0x53])
+
+# Commands that make sense again and again while their keys are held. Every other
+# command runs once per press: a held "record" or "play" chord must not switch
+# itself on and off with the keyboard's auto-repeat.
+_REPEATING_COMMANDS = frozenset([
+    "nextMaqam", "prevMaqam", "nextInstrument", "prevInstrument",
+    "nextUpperJins", "prevUpperJins", "nextLowerJins", "prevLowerJins",
+    "nextRhythm", "tempoUp", "tempoDown", "volumeUp", "volumeDown",
+    "nextInstrumentBank", "prevInstrumentBank",
+    "prevSavedRecording", "nextSavedRecording",
+    "editNextNote", "editPrevNote", "editPitchUp", "editPitchDown",
+    "editLonger", "editShorter", "editLouder", "editQuieter",
+    "editNudgeEarlier", "editNudgeLater",
+    "mixSelectNext", "mixSelectPrev", "mixVolumeUp", "mixVolumeDown",
+    "mixPanLeft", "mixPanRight", "arrangeMore", "arrangeFewer",
+])
+
+# Windows repeats a held key at most about a second after the first press, so a
+# press later than this is a new one whose key-up was lost (a secure desktop or
+# the lock screen swallows it).
+_KEY_REPEAT_WINDOW = 2.0
 
 # A reference to the running plugin instance, so the settings panel's
 # "open enhanced engine" button can reach it.
@@ -787,9 +821,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # the authoritative set of currently-held modifier keys, keyed by vkCode
         # (left/right variants and NVDA keys tracked independently).
         self._mod_down = {}
-        self._dialog_open = False    # True while one of our modal dialogs is up
+        # keys whose press we kept from Windows, as (scanCode, extended), and when
+        # each was last pressed
+        self._consumed_keys = set()
+        self._key_time = {}
+        self._pitch_key = None       # the arrow now bending, as (scanCode, extended)
+        self._alt_passthrough = False
+        self._command_time = 0.0     # when the last command chord was pressed
+        # NVDA creates plug-ins on its main thread; speech and wx belong to it
+        self._main_thread_id = threading.get_ident()
+        self._dialog_flag = False    # see _dialog_open
+        self._dialog_tokens = set()  # the dialogs of ours that are open now
+        self._focus_aside = False    # focus is in a dialog or in NVDA's own windows
         self._conversion_running = False  # True while a conversion progress dialog is up
-        self._dialog_roles = None    # cached controlTypes dialog role(s)
         # physical-scan-code command table (built once); see _build_command_map
         self._command_map = self._build_command_map()
         # octave shift for the whole keyboard, and recording state
@@ -971,27 +1015,37 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             pass
         self._raw_registered = False
 
-    def _run_named_script(self, scriptName, gesture=None):
-        """Invoke one of our script_* methods by its short name (without the
-        'script_' prefix), as used in the command map. Runs on the main thread
-        via wx if available, since scripts may touch the GUI; falls back to a
-        direct call. Errors are swallowed so a failing command can never break
-        key handling."""
-        method = getattr(self, "script_" + scriptName, None)
-        if method is None:
-            return
+    def _run_on_main(self, fn, *args):
+        """Run fn on NVDA's main thread: now if we are on it, soon if not. Keys
+        arrive on NVDA's hook thread and notes finish on worker threads; speech,
+        wx and gesture bindings may only be touched from the main one."""
         def _call():
             try:
-                method(gesture)
+                fn(*args)
             except Exception:
-                pass
-        try:
-            if wx is not None:
-                wx.CallAfter(_call)
-            else:
-                _call()
-        except Exception:
+                _log_failure("error in %s" % getattr(fn, "__name__", "a command"))
+                # Translators: spoken when a command fails unexpectedly
+                self._msg(_("That command did not work. The details are in the NVDA log."))
+        if wx is None or threading.get_ident() == self._main_thread_id:
             _call()
+        else:
+            wx.CallAfter(_call)
+
+    def _run_named_script(self, scriptName, gesture=None):
+        """Invoke one of our script_* methods by its short name (without the
+        'script_' prefix), as used in the command map."""
+        method = getattr(self, "script_" + scriptName, None)
+        if method is not None:
+            self._run_on_main(method, gesture)
+
+    @staticmethod
+    def _is_nvda_key(vkCode, extended):
+        """True if this key is one the user chose as an NVDA key."""
+        try:
+            import keyboardHandler
+            return bool(keyboardHandler.isNVDAModifierKey(vkCode, extended))
+        except Exception:
+            return vkCode in (0x2D, 0x14)
 
     def _nvda_key_held(self):
         """True if the NVDA modifier key is currently held.
@@ -1042,18 +1096,23 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         nvda = self._nvda_key_held()
         return ctrl, alt, shift, win, nvda
 
-    def _msg(self, text):
+    def _msg(self, text, interrupt=None):
         """Speak/braille an add-on message. When the message-interrupt setting is
         on (the default), cancel any in-progress speech first so the new message
         is heard immediately instead of queuing behind older speech. This is the
-        single point all add-on announcements go through.
+        single point all add-on announcements go through, from any thread.
 
         When "show brief on-screen and braille confirmations" is off, the message
         is spoken only (no braille flash / on-screen notification), for people who
         find those distracting; when on (the default), the full ui.message path is
         used so braille displays and visual notifications get it too."""
+        if wx is not None and threading.get_ident() != self._main_thread_id:
+            wx.CallAfter(self._msg, text, interrupt)
+            return
+        if interrupt is None:
+            interrupt = getattr(self, "message_speech_interrupt", True)
         try:
-            if getattr(self, "message_speech_interrupt", True):
+            if interrupt:
                 try:
                     import speech
                     speech.cancelSpeech()
@@ -1070,367 +1129,323 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     ui.message(text)
         except Exception:
             # never let an announcement failure break the calling command
-            try:
-                ui.message(text)
-            except Exception:
-                pass
+            _log_failure("could not speak a message")
+
+    # ---- stepping aside ----
+
+    @property
+    def _dialog_open(self):
+        """True while one of our dialogs is up, so the key hook leaves every key
+        alone. Each tracked dialog holds its own token: with one shared flag, a
+        dialog that finished closing late switched the notes back on underneath
+        the dialog that had replaced it."""
+        return self._dialog_flag or bool(self._dialog_tokens)
+
+    @_dialog_open.setter
+    def _dialog_open(self, value):
+        self._dialog_flag = bool(value)
+
+    def _focus_wants_keys(self, obj):
+        """True if the focused object is somewhere the letter keys must keep their
+        normal meaning: any dialog, or a window of NVDA itself, which includes
+        this add-on's own windows, the studio and the NVDA menu."""
+        if obj is None:
+            return False
+        if getattr(obj, "processID", None) == os.getpid():
+            return True
+        import controlTypes
+        dialog = controlTypes.Role.DIALOG
+        chain = [obj]
+        try:
+            import api
+            chain.extend(api.getFocusAncestors()[-5:])
+        except Exception:
+            pass
+        return any(getattr(o, "role", None) == dialog for o in chain)
+
+    def event_gainFocus(self, obj, nextHandler):
+        # Worked out here, once per focus change and on the main thread. Asking
+        # the focused application from the key hook, on every key, could hold up
+        # all typing in Windows while a busy program made up its mind.
+        self._note_focus(obj)
+        nextHandler()
+
+    def _note_focus(self, obj):
+        try:
+            self._focus_aside = self._focus_wants_keys(obj)
+        except Exception:
+            self._focus_aside = False
+
+    # ---- the hook itself ----
 
     def _handleRawKey(self, vkCode=None, scanCode=None, extended=None, pressed=None, **kwargs):
         """Return True to let NVDA process the key normally, False to block it.
-        We only block keys we actively use while play mode is on; all others
-        pass through, so the keyboard is never disabled.
+        NVDA calls this on its keyboard hook thread, so nothing here may wait.
 
-        Crucially, the musical keyboard ONLY ever claims bare Shift or bare Alt
-        (for flat / half-flat accidentals). If Ctrl, the Windows key, or the
-        NVDA key is held, the keystroke is an NVDA / system command and we let
-        it through untouched — so combinations like NVDA+Shift+R reach their
-        real command instead of being heard as a note.
+        We only block keys we actively use while play mode is on; all others
+        pass through, so the keyboard is never disabled. The musical keyboard
+        only claims bare Shift or bare Alt (for flat / half-flat accidentals).
 
         The ENTIRE body is wrapped so that, no matter what goes wrong, we return
-        True (let NVDA handle the key). A bug in here must never be able to stop
-        NVDA from processing or speaking keystrokes — that was a reported failure
-        mode and this guard makes it impossible."""
+        True (let NVDA handle the key): a bug in here must never be able to stop
+        NVDA from processing or speaking keystrokes."""
         try:
-            result = self._handle_raw_key_inner(vkCode, scanCode, extended, pressed)
+            return self._handle_raw_key_body(vkCode, scanCode, bool(extended), bool(pressed))
         except Exception:
-            # On ANY error, defer to NVDA: never swallow or block the key.
+            _log_failure("error in the key hook")
             return True
-        # ---- KEY-UP LEAK GUARD -------------------------------------------
-        # NVDA's raw-key extension point blocks a key from the OS when we return
-        # False. But a key we blocked on its way DOWN must also be blocked on its
-        # way UP, or Windows sees an orphaned key-release: a bare Alt-up opens the
-        # menu bar, an arrow-up completes a selection/move in the focused window,
-        # and so on. So we remember every scan code we blocked on press and block
-        # its matching release too, exactly once.
-        try:
-            consumed = self._consumed_keys
-        except AttributeError:
-            consumed = self._consumed_keys = set()
-        if pressed:
-            if result is False:
-                consumed.add(scanCode)
-            else:
-                consumed.discard(scanCode)
-                # If a non-Alt key was PASSED THROUGH while Alt is held, Alt is
-                # part of a real chord/command the OS or NVDA needs — so the Alt-up
-                # must be released later, not blocked (which would break the menu
-                # command or eat a system Alt+key).
-                if vkCode not in (0x12, 0xA4, 0xA5) and self._alt:
-                    self._alt_passthrough = True
-        else:  # key up
-            if scanCode in consumed:
-                consumed.discard(scanCode)
-                return False   # block the release too
-        return result
-
-    def _handle_raw_key_inner(self, vkCode, scanCode, extended, pressed):
-        return self._handle_raw_key_body(vkCode, scanCode, extended, pressed)
 
     def _handle_raw_key_body(self, vkCode, scanCode, extended, pressed):
-        # Track this key's down/up in _mod_down keyed by its ACTUAL vkCode, so
-        # left and right modifier variants (and the NVDA key) are each tracked
-        # exactly as delivered. This dict is the single source of truth for which
-        # modifiers are held; see _mod_held.
-        _MOD_VKS = (0x10, 0xA0, 0xA1,   # shift, lshift, rshift
-                    0x11, 0xA2, 0xA3,   # ctrl, lctrl, rctrl
-                    0x12, 0xA4, 0xA5,   # alt, lalt, ralt
-                    0x5B, 0x5C,         # lwin, rwin
-                    0x2D, 0x60, 0x14)   # insert, numpad0, capslock (NVDA keys)
-        if vkCode in _MOD_VKS:
-            if pressed:
-                self._mod_down[vkCode] = True
-                # remember WHEN shift and alt were pressed, so if both end up
-                # tracked (a missed key-up), the accidental can honour the one
-                # the player pressed most recently instead of always favouring
-                # flat over half-flat.
-                if vkCode in (0x10, 0xA0, 0xA1):
-                    self._shift_press_t = _time_now()
-                elif vkCode in (0x12, 0xA4, 0xA5):
-                    self._alt_press_t = _time_now()
-            else:
-                self._mod_down.pop(vkCode, None)
-        # Also track the NVDA key by SCAN CODE for the Insert / Numpad-0 key,
-        # whose vkCode can be inconsistent when it acts as the NVDA modifier.
-        # The physical key's scan code is 0x52. We treat it as the NVDA key
-        # EXCEPT when it arrives as VK_NUMPAD0 (0x60), which means NumLock is on
-        # and the user is typing the digit 0, not pressing the NVDA key.
-        if scanCode == 0x52 and vkCode != 0x60:
-            if pressed:
-                self._mod_down[0x2D] = True
-            else:
-                self._mod_down.pop(0x2D, None)
+        # Insert on the number pad may arrive under another code while it acts as
+        # the NVDA key; VK_NUMPAD0 (0x60) is the digit 0 typed with NumLock on.
+        if scanCode == 0x52 and vkCode not in (0x60, 0x2D) and vkCode is not None:
+            vkCode = 0x2D
+        if vkCode in _MODIFIER_VKS or self._is_nvda_key(vkCode, extended):
+            self._track_modifier(vkCode, pressed)
+            # Always let modifiers through, both ways. NVDA and Windows each keep
+            # their own idea of what is held; hiding a release from them leaves
+            # the key stuck down there long after the finger has gone.
+            return True
 
+        key = (scanCode, extended)
+        if not pressed:
+            return self._key_released(key)
         if not self.play_mode:
             return True
 
-        # BARE ALT is the half-flat accidental while play mode is on. Windows
-        # opens the menu bar of the focused window when Alt is pressed and released
-        # and WINDOWS SAW NOTHING ELSE in between. Two cases must be told apart:
-        #   * Alt alone, or Alt + a note letter we CAPTURE (return False): Windows
-        #     sees nothing, so it would pop the menu — we must block the Alt-up.
-        #   * NVDA+Alt+<key> command, or Alt+<key> we PASS THROUGH: Windows/NVDA
-        #     need the Alt, so we must let the Alt-up through.
-        # So we don't track "was any key pressed", we track "did any key we PASSED
-        # THROUGH to NVDA/Windows happen while Alt was down". Only then is the Alt
-        # up released. This is set at the bottom of this handler for every key we
-        # return True on while Alt is held.
-        if vkCode in (0x12, 0xA4, 0xA5):   # alt, lalt, ralt
-            if pressed:
-                self._alt_passthrough = False   # nothing passed through yet
-                return True                       # Alt down always reaches NVDA
-            else:
-                passthrough = getattr(self, "_alt_passthrough", False)
-                self._alt_passthrough = False
-                if self.play_mode and not passthrough:
-                    return False   # Alt stayed effectively bare → block up, no menu
-                return True
-
-        # While one of our own dialogs (help window, instrument/maqam picker) is
-        # open, do NOT capture anything — let the dialog handle every key (arrows,
-        # typing, Enter, Escape) normally.
-        if getattr(self, "_dialog_open", False):
+        now = _time_now()
+        repeat = (key in self._consumed_keys and
+                  now - self._key_time.get(key, 0.0) < _KEY_REPEAT_WINDOW)
+        self._key_time[key] = now
+        if self._key_pressed(vkCode, scanCode, extended, repeat):
+            self._consumed_keys.discard(key)
+            if self._alt:
+                self._alt_passthrough = True
             return True
-        # Belt-and-suspenders: if the foreground focus is inside a dialog (ours
-        # or anything else), step aside so its own keys work. This catches any
-        # case where the flag-tracking misses, so help-window arrows never bend.
-        try:
-            roles = self._dialog_roles
-            if roles is None:
-                roles = set()
-                import controlTypes
-                r = getattr(controlTypes, "ROLE_DIALOG", None)
-                if r is not None:
-                    roles.add(r)
-                rcls = getattr(controlTypes, "Role", None)
-                if rcls is not None:
-                    d = getattr(rcls, "DIALOG", None)
-                    if d is not None:
-                        roles.add(d)
-                self._dialog_roles = roles
-            if roles:
-                import api
-                probe = api.getFocusObject()
-                for _ in range(5):
-                    if probe is None:
-                        break
-                    if getattr(probe, "role", None) in roles:
-                        return True
-                    probe = getattr(probe, "parent", None)
-        except Exception:
-            pass
+        self._consumed_keys.add(key)
+        if not repeat:
+            self._after_capture()
+        return False
 
-        # Safety net against a stuck modifier: when a NON-modifier key arrives,
-        # ask Windows which modifiers are physically down and drop any tracked
-        # modifier that Windows says is up. This corrects rare missed key-ups
-        # without being the primary source (which stays event tracking). We only
-        # CLEAR here, never set, so an injected/held modifier that Windows doesn't
-        # report can't wrongly turn a command into a note.
-        #
-        # IMPORTANT: GetKeyState is reliable for the GENERIC modifier codes
-        # (0x10 shift, 0x11 control, 0x12 alt) but NOT for the location-specific
-        # left/right codes (0xA0..0xA5) — querying 0xA1 (right shift) can report
-        # "up" even while it is physically held, which previously dropped the
-        # right-hand modifiers and made their shortcuts fail. So for a tracked
-        # left/right code we consult its GENERIC counterpart instead, and only
-        # drop it when the whole modifier family is really up.
-        is_modifier_key = vkCode in _MOD_VKS
-        if not is_modifier_key and self._mod_down:
+    def _track_modifier(self, vkCode, pressed):
+        """Keep _mod_down, the one record of which modifiers are held."""
+        was_down = vkCode in self._mod_down
+        if pressed:
+            self._mod_down[vkCode] = True
+            # remember WHEN shift and alt were pressed, so if both end up tracked
+            # (a missed key-up), the accidental can honour the one the player
+            # pressed most recently instead of always favouring flat.
+            if vkCode in VK_SHIFT:
+                self._shift_press_t = _time_now()
+            elif vkCode in VK_ALT:
+                self._alt_press_t = _time_now()
+                if not was_down:
+                    self._alt_passthrough = False
+        else:
+            self._mod_down.pop(vkCode, None)
+            # Alt pressed and released with nothing seen in between opens the menu
+            # bar of the focused window. Notes played with Alt are hidden from
+            # Windows, so give it something else to see first.
+            if (vkCode in VK_ALT and self.play_mode and not self._alt_passthrough
+                    and not self._stepping_aside()):
+                self._mask_modifiers()
+
+    @staticmethod
+    def _mask_modifiers():
+        """Send the reserved key 0xFF, which does nothing, so that Windows does not
+        take the modifiers as pressed alone: Alt would open the menu bar, and
+        Alt+Shift or Ctrl+Shift would change the keyboard language. This is how
+        NVDA covers up its own commands."""
+        try:
+            import keyboardHandler
+            import winUser
+            with keyboardHandler.ignoreInjection():
+                winUser.keybd_event(0xFF, 0, 0, 0)
+                winUser.keybd_event(0xFF, 0, 2, 0)
+        except Exception:
+            _log_failure("could not mask the modifier keys")
+
+    def _after_capture(self):
+        """Tidy up after keeping a key press to ourselves."""
+        ctrl, alt, shift, win, nvda = self._mod_held()
+        if alt or win or (ctrl and shift):
+            self._mask_modifiers()
+        if nvda:
+            # NVDA did not see this key, so it would take the next quick press of
+            # the NVDA key as a double press and hand it to Windows: Caps Lock
+            # would switch on, or Insert would reach the document.
             try:
-                import ctypes
-                gks = ctypes.windll.user32.GetKeyState
-                def _up(vk):
-                    return (gks(vk) & 0x8000) == 0
-                # map each location-specific code to the generic code that
-                # GetKeyState reports reliably.
-                GENERIC = {0xA0: 0x10, 0xA1: 0x10,   # L/R shift -> shift
-                           0xA2: 0x11, 0xA3: 0x11,   # L/R ctrl  -> ctrl
-                           0xA4: 0x12, 0xA5: 0x12}   # L/R alt   -> alt
-                for vk in list(self._mod_down.keys()):
-                    # CapsLock's down-bit is unreliable (toggle); rely on its
-                    # key-up event, never GetKeyState. The NVDA Insert flag
-                    # (0x2D) — which we may have set from the numpad-0 scan code —
-                    # is likewise left to its key-up event, since GetKeyState for
-                    # a numpad Insert can be inconsistent; dropping it wrongly
-                    # would break NVDA-key shortcuts mid-press.
-                    if vk in (0x14, 0x2D):
-                        continue
-                    check_vk = GENERIC.get(vk, vk)
-                    if _up(check_vk):
-                        self._mod_down.pop(vk, None)
+                import keyboardHandler as kh
+                kh.lastNVDAModifier = None
+                sticky = getattr(kh, "stickyNVDAModifier", None)
+                if sticky and not getattr(kh, "stickyNVDAModifierLocked", False):
+                    kh.currentModifiers.discard(sticky)
+                    kh.stickyNVDAModifier = None
             except Exception:
                 pass
 
-        # Decide from the tracked state.
+    def _key_released(self, key):
+        """A key came up. End whatever its press began, whichever modifiers,
+        dialogs or modes have come and gone since, or the note rings for ever.
+        The release is hidden from Windows exactly when the press was."""
+        if self._pitch_key == key:
+            self._pitch_key = None
+            self._pitch_key_event(+1 if key[0] == 0x4D else -1, False)
+        if not key[1] and key[0] in self._active_voices:
+            self._on_release_scan(key[0])
+        if key in self._consumed_keys:
+            self._consumed_keys.discard(key)
+            return False
+        return True
+
+    def _stepping_aside(self):
+        return self._dialog_open or self._focus_aside
+
+    def _drop_stale_modifiers(self):
+        """Safety net against a stuck modifier: ask Windows which modifiers are
+        physically down and forget any tracked one that Windows says is up. This
+        corrects rare missed key-ups. We only CLEAR here, never set.
+
+        IMPORTANT: GetKeyState is reliable for the GENERIC modifier codes (0x10
+        shift, 0x11 control, 0x12 alt) but NOT for the location-specific left and
+        right codes (0xA0..0xA5): querying 0xA1 (right shift) can report "up" even
+        while it is held. So a left/right code is checked through its generic
+        counterpart. NVDA keys are left to their key-up event."""
+        if not self._mod_down:
+            return
+        try:
+            import ctypes
+            gks = ctypes.windll.user32.GetKeyState
+        except Exception:
+            return
+        for vk in list(self._mod_down):
+            if vk in (0x14, 0x2D):
+                continue
+            generic = 0x10 if vk in VK_SHIFT else 0x11 if vk in VK_CONTROL \
+                else 0x12 if vk in VK_ALT else vk
+            if not gks(generic) & 0x8000:
+                self._mod_down.pop(vk, None)
+
+    def _key_pressed(self, vkCode, scanCode, extended, repeat):
+        """A non-modifier key went down in play mode. True lets it through."""
+        self._drop_stale_modifiers()
         ctrl, alt, shift, win, nvda = self._mod_held()
         # Expose shift/alt to the note-dispatch code (they are the bare-key
         # flat / half-flat accidentals).
         self._shift = shift
         self._alt = alt
 
-        # ---- COMMAND CAPTURE ----------------------------------------------
-        # If this chord is one of the add-on's commands, run it directly and
-        # CAPTURE the key (return False) so NVDA never sees it — this overrides
-        # any conflicting NVDA or third-party shortcut while play mode is on,
-        # exactly the behaviour wanted (like NVDA+Ctrl+S). We match by physical
-        # scan code, so it is keyboard-language independent.
-        #
-        # Bare Alt (with no NVDA and no Ctrl) is NOT a command — it is the
-        # half-flat accidental — so it must fall through to play a note. Only the
-        # NVDA key, or Ctrl, marks a chord as a command here. (Every Alt command
-        # the add-on has also uses the NVDA key, so this loses nothing.)
-        command_context = nvda or ctrl
-        if command_context:
-            ext = bool(extended)
-            lookup = (nvda, ctrl, alt, shift, scanCode, ext)
-            scriptName = self._command_map.get(lookup)
-            # Some keys (Home, arrows) report the extended flag inconsistently on
-            # a few systems; if an exact match misses for an extended-capable key,
-            # try the other extended value before giving up.
-            if scriptName is None:
-                scriptName = self._command_map.get(
-                    (nvda, ctrl, alt, shift, scanCode, not ext))
-            if scriptName is not None:
-                if pressed:
-                    self._run_named_script(scriptName, gesture=None)
-                return False     # full capture — NVDA does not process this key
-            # The Windows key is never one of ours; let the system handle it.
-            if win:
-                return True
-            # A command modifier (NVDA or Ctrl) is held but this isn't one of our
-            # chords. To honour "while the keyboard is on, only the add-on's own
-            # shortcuts work", swallow stray NVDA+<key> and Ctrl+<key> chords on
-            # keys that would otherwise play or fire a conflicting global command,
-            # so nothing else can act while the musical keyboard is on.
-            is_letter_or_note = (scanCode in SCAN_POS or scanCode in SCAN_NUMS or
-                                 scanCode in _CAPTURABLE_SCANS)
-            if nvda and is_letter_or_note:
-                return False
-            if ctrl and is_letter_or_note and scanCode not in _ALLOW_THROUGH_SCANS:
-                return False
+        # While a dialog or one of NVDA's own windows has the focus, do NOT
+        # capture anything: arrows, typing, Enter and Escape belong to it.
+        if self._stepping_aside():
+            return True
+        # The Windows key is never one of ours; let the system handle it.
+        if win:
             return True
 
-        # F1: speak a full keyboard summary while play mode is on
-        if scanCode == 0x3B:
-            if pressed:
-                self._speak_full_summary()
-            return False
-        # Escape: stop all sound AND exit play mode (always available)
-        if scanCode == 0x01:
-            if pressed:
-                self._stop_everything()
-                self.play_mode = False
-                self._held_notes.clear()
-                self._unbind_feature_gestures()
-                self._msg(_("Maqam keyboard off."))
-            return False
-        # Spacebar: stop all sound (panic), stay in play mode
-        if scanCode == 0x39:
-            if pressed:
-                self._stop_everything()
-            return False
-        # Minus / Equals: transpose down / up (bare keys while playing)
-        if scanCode == 0x0C:
-            if pressed:
-                self._do_transpose(-1)
-            return False
-        if scanCode == 0x0D:
-            if pressed:
-                self._do_transpose(1)
-            return False
-        # Backspace: reset the maqam's jins to default (bare key while playing)
-        if scanCode == 0x0E:
-            if pressed:
-                self._do_reset_jins()
-            return False
+        # ---- COMMAND CAPTURE ----------------------------------------------
+        # If this chord is one of the add-on's commands, run it directly and
+        # CAPTURE the key (return False) so NVDA never sees it: this overrides
+        # any conflicting NVDA or third-party shortcut while play mode is on. We
+        # match by physical scan code, so it is keyboard-language independent.
+        #
+        # Bare Alt (with no NVDA and no Ctrl) is NOT a command, it is the
+        # half-flat accidental, so it falls through to play a note.
+        if nvda or ctrl:
+            mods = (nvda, ctrl, alt, shift, scanCode)
+            name = self._command_map.get(mods + (extended,))
+            # Some keys (Home, arrows) report the extended flag inconsistently on
+            # a few systems; if an exact match misses, try the other value.
+            if name is None and scanCode in _NAV_SCANS:
+                name = self._command_map.get(mods + (not extended,))
+            if name is not None:
+                if not repeat or name in _REPEATING_COMMANDS:
+                    self._command_time = _time_now()
+                    self._run_named_script(name)
+                return False
+            # A command modifier is held but this isn't one of our chords. To
+            # honour "while the keyboard is on, only the add-on's own shortcuts
+            # work", swallow it if the key is one we use. An extended key outside
+            # the navigation cluster is a media key or part of the number pad that
+            # merely shares its number with a letter.
+            ours = (scanCode in _NAV_SCANS if extended else
+                    (scanCode in SCAN_POS or scanCode in SCAN_NUMS or
+                     scanCode in _CAPTURABLE_SCANS))
+            return not ours
 
         # Arrow keys = the pitch wheel (oriental-keyboard pitch bend), spring
         # loaded: HOLD Left to bend down, HOLD Right to bend up; the pitch glides
-        # to the held target and, on release, springs smoothly back to centre —
-        # like a real pitch wheel you push and let go. A QUICK TAP (press and
-        # release fast) instead fires a short vibrato pulse, for ornamentation.
-        # The extended Left/Right arrows (not numpad) are used.
-        #
-        # IMPORTANT: the bender fires ONLY when an arrow is pressed on its own.
-        # If Shift or Alt (or any command modifier, already passed through above)
-        # is held, the arrow is part of a shortcut/selection and must NOT bend —
-        # it passes through to NVDA. So we require no Shift and no Alt here.
-        arrows_bare = extended and not self._shift and not self._alt
-        if arrows_bare and scanCode == 0x4D:      # Right arrow -> bend up
-            self._pitch_key_event(+1, pressed)
-            return False
-        if arrows_bare and scanCode == 0x4B:      # Left arrow -> bend down
-            self._pitch_key_event(-1, pressed)
-            return False
-        # Up arrow: nudge the wheel's reach wider / Down: narrower (live control
-        # of how far a full bend goes), so the player can adjust expressiveness.
-        if arrows_bare and scanCode == 0x48:      # Up arrow
-            if pressed:
-                self.bend_range = min(12, self.bend_range + 1)
+        # to the held target and, on release, springs smoothly back to centre. A
+        # QUICK TAP instead fires a short vibrato pulse, for ornamentation. Only
+        # the extended arrows (not numpad) are used, and only on their own: with
+        # Shift or Alt the arrow is a selection or a system shortcut.
+        if extended:
+            if shift or alt:
+                return True
+            if scanCode in (0x4D, 0x4B):
+                if not repeat:
+                    self._pitch_key = (scanCode, True)
+                    self._pitch_key_event(+1 if scanCode == 0x4D else -1, True)
+                return False
+            if scanCode in (0x48, 0x50):   # Up / Down: reach of a full bend
+                step = 1 if scanCode == 0x48 else -1
+                self.bend_range = max(1, min(12, self.bend_range + step))
                 self._msg(_("Bend range {n} semitones").format(n=self.bend_range))
-            return False
-        if arrows_bare and scanCode == 0x50:      # Down arrow
-            if pressed:
-                self.bend_range = max(1, self.bend_range - 1)
-                self._msg(_("Bend range {n} semitones").format(n=self.bend_range))
-            return False
+                return False
+            return True
 
-        # Recording controls as bare function keys (these bypass NVDA gesture
-        # conflicts entirely, so they always work while play mode is on). Only
-        # function keys are used — the bracket keys are reserved for playing the
-        # top octave and must not be taken.
-        #   F2 (0x3C): start/stop recording      F3 (0x3D): play recording
-        #   F4 (0x3E): save recording            F5 (0x3F): load selected
-        #   F6 (0x40): delete selected           F7 (0x41): clear recording
-        #   F8 (0x42): previous saved recording  F9 (0x43): next saved recording
-        if scanCode == 0x3C:
-            if pressed:
-                self.script_toggleRecord(None)
-            return False
-        if scanCode == 0x3D:
-            if pressed:
-                self.script_playRecording(None)
-            return False
-        if scanCode == 0x3E:
-            if pressed:
-                self.script_saveRecording(None)
-            return False
-        if scanCode == 0x3F:
-            if pressed:
-                self._load_selected_recording()
-            return False
-        if scanCode == 0x40:
-            if pressed:
-                self._delete_selected_recording()
-            return False
-        if scanCode == 0x41:
-            if pressed:
-                self.script_clearRecording(None)
-            return False
-        if scanCode == 0x42:
-            if pressed:
-                self._browse_saved(-1)
-            return False
-        if scanCode == 0x43:
-            if pressed:
-                self._browse_saved(1)
+        # Keys that act on their own. Function keys bypass NVDA gesture conflicts
+        # entirely; the bracket keys are not here because they play the top octave.
+        # value: (what to run, may it repeat while held)
+        bare = {
+            0x3B: (self._speak_full_summary, False),                # F1
+            0x01: (self._escape_pressed, False),                    # Escape
+            0x39: (self._stop_everything, False),                   # Space
+            0x0C: (lambda: self._do_transpose(-1), True),           # minus
+            0x0D: (lambda: self._do_transpose(1), True),            # equals
+            0x0E: (self._do_reset_jins, False),                     # Backspace
+            0x3C: (lambda: self.script_toggleRecord(None), False),  # F2
+            0x3D: (lambda: self.script_playRecording(None), False),  # F3
+            0x3E: (lambda: self.script_saveRecording(None), False),  # F4
+            0x3F: (self._load_selected_recording, False),           # F5
+            0x40: (self._delete_selected_recording, False),         # F6
+            0x41: (lambda: self.script_clearRecording(None), False),  # F7
+            0x42: (lambda: self._browse_saved(-1), True),           # F8
+            0x43: (lambda: self._browse_saved(1), True),            # F9
+        }.get(scanCode)
+        if bare is not None:
+            action, may_repeat = bare
+            if scanCode == 0x01:
+                self.play_mode = False   # at once: the next key is not ours
+            if not repeat or may_repeat:
+                self._run_on_main(action)
             return False
 
         if scanCode in SCAN_POS:
-            if pressed:
+            if not repeat:
+                if scanCode in self._active_voices:
+                    # its key-up never came; do not leave the old note ringing
+                    self._on_release_scan(scanCode)
                 self._on_play_scan(scanCode)
-            else:
-                self._on_release_scan(scanCode)
             return False
-        if scanCode in SCAN_NUMS and not self._alt:
-            if pressed:
-                # number keys 1-0 select maqams 0-9; Shift+number selects the
-                # second set of ten maqams (10-19), so all 20 are reachable.
-                base = SCAN_NUMS[scanCode]
-                idx = base + 10 if self._shift else base
-                if idx < len(MAQ.MAQAMS):
-                    self._select_maqam(idx)
+        if scanCode in SCAN_NUMS:
+            # number keys 1-0 select maqams 1-10; Shift selects the second ten and
+            # Alt the third.
+            idx = SCAN_NUMS[scanCode] + (10 if shift else 20 if alt else 0)
+            if idx < len(MAQ.MAQAMS) and not repeat:
+                self._run_on_main(self._select_maqam, idx)
             return False
         return True
+
+    def _escape_pressed(self):
+        self._leave_play_mode(_("Maqam keyboard off."))
+
+    def _leave_play_mode(self, message):
+        """The one way out of play mode: silence, give the keys back, say so."""
+        self.play_mode = False
+        self._stop_everything()
+        self._unbind_feature_gestures()
+        self._msg(message)
 
     def _on_play_scan(self, scanCode):
         # Ignore OS key-repeat: if this scan code is already sounding, do
@@ -1681,7 +1696,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             # start with a clean modifier-tracking slate so nothing held from
             # before play mode (or a missed key-up) lingers.
             self._mod_down = {}
+            self._consumed_keys.clear()
             self._dialog_open = False
+            try:
+                import api
+                self._note_focus(api.getFocusObject())
+            except Exception:
+                self._focus_aside = False
             m = MAQ.MAQAMS[self.maqam]
             if not self._raw_registered:
                 # registration may have failed or not been attempted at startup;
@@ -1701,10 +1722,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             else:
                 self._msg(_("Maqam keyboard on."))
         else:
-            self._stop_everything()
-            self._unbind_feature_gestures()
-            self._mod_down = {}
-            self._msg(_("Maqam keyboard off."))
+            self._leave_play_mode(_("Maqam keyboard off."))
 
     def _apply_settings(self):
         """Pull current values from NVDA config (the Settings panel) into the
@@ -1939,10 +1957,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     @script(description=_("Stop all sound and exit the keyboard"))
     def script_stopAndExit(self, gesture):
-        self._stop_everything()
-        self.play_mode = False
-        self._unbind_feature_gestures()
-        self._msg(_("Maqam keyboard stopped and off."))
+        self._leave_play_mode(_("Maqam keyboard stopped and off."))
 
     def _stop_everything(self):
         """Silence notes and halt the drone, metronome and rhythm loops, and any
@@ -2638,6 +2653,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             except Exception:
                 pass
         else:
+            if self._pitch_dir != direction:
+                return   # the other arrow has taken over since
             held = now - getattr(self, "_pitch_press_time", now)
             self._pitch_dir = 0
             if held < 0.18:

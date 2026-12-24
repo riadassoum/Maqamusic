@@ -659,6 +659,7 @@ class FocusObject(object):
     def __init__(self, role=0, parent=None, name="", windowClassName=""):
         self.role, self.parent, self.name = role, parent, name
         self.windowClassName = windowClassName
+        self.processID = 0
         self.appModule = None
 
 
@@ -694,6 +695,21 @@ class Env(object):
     def check_thread(self, what):
         if threading.get_ident() != self.main_thread:
             self.thread_violations.append((what, threading.current_thread().name))
+
+    def focus_ancestors(self):
+        out, o = [], self.focus.parent
+        while o is not None:
+            out.insert(0, o)
+            o = o.parent
+        return out
+
+    def set_focus(self, obj):
+        """Move the focus as NVDA does: api first, then the plug-ins are told."""
+        self.focus = obj
+        for p in list(self.plugins):
+            fn = getattr(p, "event_gainFocus", None)
+            if fn is not None:
+                fn(obj, lambda: None)
 
     def answer_modal(self, dlg):
         if not self.modal_answers:
@@ -938,7 +954,7 @@ def install(config_path):
     module("ui", message=say, browseableMessage=say)
     module("tones", beep=lambda hz, ms, *a, **k: env.beeps.append((hz, ms)))
     module("api", getFocusObject=lambda: env.focus, getForegroundObject=lambda: env.focus,
-           getFocusAncestors=lambda: [], getDesktopObject=lambda: None,
+           getFocusAncestors=env.focus_ancestors, getDesktopObject=lambda: None,
            copyToClip=lambda t, notify=False: True)
 
     class Role(object):
