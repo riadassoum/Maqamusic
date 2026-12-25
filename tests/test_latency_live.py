@@ -240,6 +240,17 @@ def test_the_report_speaks_real_numbers(rig):
     latency.report(link, b, box.append)
     assert until(lambda: box)
     assert "1 notes" in " ".join(box[0]) and len(box[0]) >= 3
+    del box[:]
+    latency.report(link, b, box.append)                 # asked again: the same notes
+    assert until(lambda: box) and "1 notes" in " ".join(box[0])
+
+
+def test_the_sum_of_the_report():
+    st = {"open": True, "latencyMs": 5.33, "afterMs": 1.3, "measuredMs": 9.0, "block": 128,
+          "rate": 48000, "path": "low-latency", "name": "Speakers"}
+    live = {"key": {"n": 20, "ms": 1.6, "maxMs": 3.0}, "converterMs": 0.5}
+    text = latency.describe(st, live, True)
+    assert "8.4 milliseconds" in text[0]                # 1.6 + 0.5 + 9.0 - 2.7
 
 
 # ---- settings, news and the device test, against an imitation engine -----------

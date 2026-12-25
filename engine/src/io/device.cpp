@@ -28,6 +28,9 @@ struct Device::Impl {
     int inCh = 0, rate = 48000, slack = 0;
     int64_t lastNs = 0;
     std::atomic<int64_t> worst{0};
+    // For list(): kept, because Windows does not get back everything a context
+    // took when it is made and dropped each time.
+    std::vector<std::pair<ma_backend, std::unique_ptr<ma_context>>> listers;
 #ifdef _WIN32
     WasapiOut fast;
     bool useFast = false;
@@ -120,6 +123,7 @@ Device::Device() : p_(std::make_unique<Impl>()) { p_->owner = this; }
 Device::~Device() {
     close();
     if (p_->ctxOk) ma_context_uninit(&p_->ctx);
+    for (auto& x : p_->listers) ma_context_uninit(x.second.get());
 }
 
 std::vector<DeviceType> Device::list() {
@@ -132,18 +136,23 @@ std::vector<DeviceType> Device::list() {
 #endif
         ma_backend_null};
     for (ma_backend b : all) {
-        auto c = std::make_unique<ma_context>();
-        if (ma_context_init(&b, 1, nullptr, c.get()) != MA_SUCCESS) continue;
+        ma_context* c = nullptr;
+        for (auto& x : p_->listers) if (x.first == b) c = x.second.get();
+        if (!c) {
+            auto made = std::make_unique<ma_context>();
+            if (ma_context_init(&b, 1, nullptr, made.get()) != MA_SUCCESS) continue;
+            c = made.get();
+            p_->listers.emplace_back(b, std::move(made));
+        }
         ma_device_info *po = nullptr, *pi = nullptr;
         ma_uint32 no = 0, ni = 0;
-        if (ma_context_get_devices(c.get(), &po, &no, &pi, &ni) == MA_SUCCESS) {
+        if (ma_context_get_devices(c, &po, &no, &pi, &ni) == MA_SUCCESS) {
             DeviceType t;
             t.type = typeName(b);
             for (ma_uint32 i = 0; i < no; ++i) t.outputs.push_back({idText(b, po[i].id), po[i].name, po[i].isDefault != 0});
             for (ma_uint32 i = 0; i < ni; ++i) t.inputs.push_back({idText(b, pi[i].id), pi[i].name, pi[i].isDefault != 0});
             if (!t.outputs.empty()) out.push_back(std::move(t));
         }
-        ma_context_uninit(c.get());
     }
     return out;
 }

@@ -180,7 +180,10 @@ def describe(status, live, board_live):
     after = float(status.get("afterMs") or 0.0)
     measured = float(status.get("measuredMs") or 0.0)
     conv = float(live.get("converterMs") or 0.0)
-    card = measured if measured > 0 else queue + after
+    # A note begins at the front of the block it is put in, so the block itself is
+    # not in its way.
+    block = 1000.0 * float(status.get("block") or 0) / float(status.get("rate") or 48000)
+    card = max(0.0, (measured if measured > 0 else queue + after) - block)
     if key.get("n"):
         total = float(key["ms"]) + conv + card
         # Translators: latency report. {ms} is a number of milliseconds.
@@ -236,6 +239,11 @@ def report(link, board, done):
             if board.live:
                 status = link.request("device.status", {}).wait(3.0)
                 live = link.request("live.board", {"o": "stat"}).wait(3.0)
+                # Asking starts the count afresh; asked twice, tell the same again.
+                if (live.get("key") or {}).get("n"):
+                    board.last_key = live["key"]
+                elif getattr(board, "last_key", None):
+                    live["key"] = board.last_key
         except Exception:
             status = {}
         done(describe(status, live, board.live))
