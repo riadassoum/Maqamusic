@@ -1,4 +1,5 @@
 // Tests for src/host with the plug-ins in tests/plugins.
+//   hosttests --file PLUGIN
 //   hosttests PLUGINROOT [PLUGINROOT32] [--only WORD] [--engine32 EXE]
 // PLUGINROOT is the build folder that holds plugins/ and plugins-odd/.
 #include <atomic>
@@ -481,19 +482,89 @@ static void testRealtime(const std::string& path) {
 }
 #endif
 
+// Any plug-in at all: says what the host makes of it. For trying real ones.
+static void lookAt(const std::string& path, bool isolated) {
+    gWhere = path + (isolated ? " isolated" : "");
+    std::vector<PluginDesc> found;
+    bool done = false;
+    auto s = host::Scanner::create();
+    s->onDone = [&](const std::vector<PluginDesc>& f, const std::vector<host::Scanner::Failure>& b) { found = f; for (auto& x : b) printf("  failed: %s: %s\n", x.path.c_str(), x.reason.c_str()); done = true; };
+    int64_t t0 = host::nowMs();
+    s->start({path}, true, "");
+    while (!done) { s->poll(); host::waitMain(20); }
+    printf("  scanned in %d ms\n", int(host::nowMs() - t0));
+    CHECK(!found.empty());
+    for (auto& d : found) {
+        printf("  %s, %s %s, %s, %d bit, %s, tuning %s%s, bend range %g\n", d.name.c_str(), d.vendor.c_str(), d.version.c_str(), d.format.c_str(), d.bits, d.category.c_str(), d.tuning.c_str(), d.tuningVerified ? "" : " (unverified)", d.bendRange);
+        std::string err;
+        t0 = host::nowMs();
+        auto p = createPlugin(d, isolated, err);
+        CHECK_MSG(p != nullptr, "%s", err.c_str());
+        if (!p) continue;
+        CHECK_MSG(p->prepare(kRate, 512, err), "%s", err.c_str());
+        printf("  loaded in %d ms, latency %d, tail %g s\n", int(host::nowMs() - t0), p->latency(), p->tailSeconds());
+        for (int i = 0; i < 30; ++i) { host::idle(); host::waitMain(10); }
+        auto ps = p->params();
+        int shown = 0;
+        for (auto& i : ps) if (!i.hidden && shown < 5) { double v = p->getParam(i.index); printf("    %s = %s\n", i.name.c_str(), p->paramText(i.index, v).c_str()); ++shown; }
+        auto names = p->presets();
+        printf("  %zu parameters, %zu presets%s%s\n", ps.size(), names.size(), names.empty() ? "" : ", first ", names.empty() ? "" : names[0].c_str());
+        p->setOffline(true);
+        if (d.instrument) {
+            Player pl(*p, 512);
+            pl.run(1, {on(1, 60, 50)});
+            pl.run(4, {on(2, 65, 0)});
+            pl.run(80, {on(3, 69, -50)});
+            CHECK_MSG(peak(pl.l) > 1e-4, "silent: %g", peak(pl.l));
+            for (auto& n : {std::pair<int, double>{60, 60.5}, {65, 65}, {69, 68.5}}) { double lv, e = errorCents(pl.l, 12000, hz(n.second), &lv); printf("    key %d wanted at %.2f: %.2f cents off, level %.4f\n", n.first, n.second, e, lv); }
+        }
+        std::vector<uint8_t> a;
+        CHECK(p->saveState(a));
+        auto q = createPlugin(d, isolated, err);
+        CHECK(q && q->loadState(a.data(), a.size()));
+        size_t differ = 0, compared = 0;
+        if (q) { q->prepare(kRate, 512, err); for (auto& i : ps) if (++compared <= 300 && std::fabs(p->getParam(i.index) - q->getParam(i.index)) > 1e-4) { ++differ; if (differ < 5) printf("    differs after loading: %s\n", i.name.c_str()); } }
+        printf("  state %zu bytes, %zu parameters differ after loading it\n", a.size(), differ);
+        if (p->hasEditor() && host::envVar("MAQAM_NO_EDITOR").empty()) {
+            t0 = host::nowMs();
+            CHECK(p->openEditor("Look " + d.name));
+            printf("  editor opened in %d ms\n", int(host::nowMs() - t0));
+            fflush(stdout);
+            int turns = 0;
+            for (t0 = host::nowMs(); host::nowMs() - t0 < 1000; ++turns) { host::idle(); host::waitMain(10); }
+            t0 = host::nowMs();
+            p->closeEditor();
+            printf("  %d turns of the message loop, closed in %d ms\n", turns, int(host::nowMs() - t0));
+            fflush(stdout);
+        }
+        CHECK(p->alive());
+        q.reset();
+        p.reset();
+        printf("  unloaded\n");
+        fflush(stdout);
+    }
+}
+
 int main(int argc, char** argv) {
     int r = host::subcommand(argc, argv);
     if (r >= 0) return r;
     host::init();
-    std::string only;
+    std::string only, file;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--only" && i + 1 < argc) only = argv[++i];
+        else if (a == "--file" && i + 1 < argc) file = argv[++i];
         else if (a == "--engine32" && i + 1 < argc) host::setBridgeExecutable(32, argv[++i]);
         else if (gRoot.empty()) gRoot = a;
         else gRoot32 = a;
     }
     auto want = [&](const char* s) { return only.empty() || only == s; };
+    if (!file.empty()) {
+        lookAt(file, false);
+        lookAt(file, true);
+        printf("%d checks, %d failed\n", gChecks, gFailed);
+        return gFailed != 0;
+    }
     if (want("unit")) { testRouter(); testText(); }
     if (gRoot.empty()) { printf("%d checks, %d failed\n", gChecks, gFailed); return gFailed != 0; }
     const std::vector<std::tuple<const char*, const char*, const char*>> good = {

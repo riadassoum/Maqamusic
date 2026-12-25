@@ -139,7 +139,9 @@ std::unique_ptr<EditorWindow> EditorWindow::create(const std::string& title, int
 
 void pumpMessages() {
     MSG m;
-    for (int i = 0; i < 500 && PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE); ++i) {
+    // Bounded: a plug-in that repaints without end must not starve the engine.
+    int64_t end = nowMs() + 15;
+    while (nowMs() <= end && PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
         if ((m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN) && m.hwnd) {
             HWND root = GetAncestor(m.hwnd, GA_ROOT);
             Win* w = nullptr;
