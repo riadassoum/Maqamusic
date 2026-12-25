@@ -416,31 +416,31 @@ const MAQAMS = [
   {"n":"Rast","ar":"راست","tonic":"C","q":true,"deg":[0,200,350,500,700,900,1050],"lower":"Rast","upper":"Rast","join":700},
   {"n":"Bayati","ar":"بياتي","tonic":"D","q":true,"deg":[0,150,300,500,700,800,1000],"lower":"Bayati","upper":"Nahawand","join":500},
   {"n":"Hijaz","ar":"حجاز","tonic":"D","q":false,"deg":[0,100,400,500,700,800,1000],"lower":"Hijaz","upper":"Nahawand","join":500},
-  {"n":"Saba","ar":"صبا","tonic":"D","q":true,"deg":[0,150,300,400,700,800,1000]},
+  {"n":"Saba","ar":"صبا","tonic":"D","q":true,"deg":[0,150,300,400,700,800,1000],"join":300,"ajnas":["Saba","Hijaz"]},
   {"n":"Kurd","ar":"كرد","tonic":"D","q":false,"deg":[0,100,300,500,700,800,1000],"lower":"Kurd","upper":"Nahawand","join":500},
   {"n":"Nahawand","ar":"نهاوند","tonic":"C","q":false,"deg":[0,200,300,500,700,800,1100],"lower":"Nahawand","upper":"Hijaz","join":700},
   {"n":"Ajam","ar":"عجم","tonic":"Bb","q":false,"deg":[0,200,400,500,700,900,1100],"lower":"Ajam","upper":"Ajam","join":700},
   {"n":"Sikah","ar":"سيكاه","tonic":"E","tonicCents":-50,"q":true,"deg":[0,150,350,550,700,850,1050],"lower":"SikahTri","upper":"Rast.5","join":350},
   {"n":"Suznak","ar":"سوزناك","tonic":"C","q":true,"deg":[0,200,350,500,700,800,1100],"lower":"Rast","upper":"Hijaz","join":700},
   {"n":"Nikriz","ar":"نكريز","tonic":"C","q":false,"deg":[0,200,300,600,700,900,1000],"lower":"Nikriz","upper":"NahawandTri","join":700},
-  {"n":"Athar Kurd","ar":"أثر كرد","tonic":"C","q":false,"deg":[0,100,300,600,700,800,1100]},
+  {"n":"Athar Kurd","ar":"أثر كرد","tonic":"C","q":false,"deg":[0,100,300,600,700,800,1100],"join":700,"ajnas":["Athar Kurd","Hijaz"]},
   {"n":"Hijazkar","ar":"حجازكار","tonic":"C","q":false,"deg":[0,100,400,500,700,800,1100],"lower":"Hijaz","upper":"Hijaz","join":700},
   {"n":"Bayati Shuri","ar":"بياتي شوري","tonic":"D","q":true,"deg":[0,150,300,500,600,900,1000],"lower":"Bayati","upper":"Hijaz","join":500},
   {"n":"Farahfaza","ar":"فرحفزا","tonic":"G","q":false,"deg":[0,200,300,500,700,800,1000],"lower":"Nahawand","upper":"Nahawand","join":500},
-  {"n":"Mahur","ar":"ماهور","tonic":"C","q":true,"deg":[0,200,350,500,700,900,1100]},
-  {"n":"Awj Ara","ar":"أوج آرا","tonic":"B","tonicCents":-50,"q":true,"deg":[0,150,350,500,700,850,1000]},
+  {"n":"Mahur","ar":"ماهور","tonic":"C","q":true,"deg":[0,200,350,500,700,900,1100],"join":700,"ajnas":["Rast","Ajam"]},
+  {"n":"Awj Ara","ar":"أوج آرا","tonic":"B","tonicCents":-50,"q":true,"deg":[0,100,400,500,700,800,1100],"lower":"Hijaz","upper":"Hijaz","join":700},
   {"n":"Shawq Afza","ar":"شوق أفزا","tonic":"C","q":false,"deg":[0,200,400,500,700,800,1100],"lower":"Ajam","upper":"Hijaz","join":700},
   {"n":"Lami","ar":"لامي","tonic":"D","q":false,"deg":[0,100,300,500,600,800,1000],"lower":"Kurd","upper":"Kurd","join":500},
-  {"n":"Saba Zamzam","ar":"صبا زمزم","tonic":"D","q":false,"deg":[0,100,300,400,700,800,1000]},
+  {"n":"Saba Zamzam","ar":"صبا زمزم","tonic":"D","q":false,"deg":[0,100,300,400,700,800,1000],"join":300,"ajnas":["Saba Zamzam","Hijaz"]},
   {"n":"Bayati Husseini","ar":"بياتي حسيني","tonic":"D","q":true,"deg":[0,150,300,500,700,850,1000],"lower":"Bayati","upper":"Bayati","join":700},
   {"n":"Nayruz","ar":"نيروز","tonic":"C","q":true,"deg":[0,200,350,500,700,850,1000],"lower":"Rast","upper":"Bayati","join":700},
-  {"n":"Yakah","ar":"يكاه","tonic":"G","q":true,"deg":[0,200,350,500,700,900,1050],"lower":"Rast","upper":"Rast","join":700},
-  {"n":"Awj Iraq","ar":"أوج عراق","tonic":"A","tonicCents":-50,"q":true,"deg":[0,150,300,500,700,850,1000],"lower":"Bayati","upper":"Bayati","join":500},
+  {"n":"Yakah","ar":"يكاه","tonic":"G","q":true,"deg":[0,200,350,500,700,850,1000],"lower":"Rast","upper":"Bayati","join":700},
+  {"n":"Awj Iraq","ar":"أوج عراق","tonic":"B","tonicCents":-50,"q":true,"deg":[0,150,350,450,750,850,1050],"lower":"SikahTri","upper":"Hijaz.5","join":350},
   {"n":"Shadd Araban","ar":"شد عربان","tonic":"G","q":false,"deg":[0,100,400,500,700,800,1100],"lower":"Hijaz","upper":"Hijaz","join":700},
   {"n":"Suzidil","ar":"سوزديل","tonic":"A","q":false,"deg":[0,100,400,500,700,800,1100],"lower":"Hijaz","upper":"Hijaz","join":700},
-  {"n":"Hijazkar Kurd","ar":"حجازكار كرد","tonic":"G","q":false,"deg":[0,100,300,500,700,800,1100],"lower":"Kurd","upper":"Hijaz","join":700},
-  {"n":"Bastanigar","ar":"بستنكار","tonic":"E","tonicCents":-50,"q":true,"deg":[0,150,350,450,700,850,1050],"lower":"Rast","upper":"Saba","join":700},
-  {"n":"Rahat al-Arwah","ar":"راحة الأرواح","tonic":"E","tonicCents":-50,"q":true,"deg":[0,150,350,500,800,850,1050],"lower":"Rast","upper":"Hijaz","join":500}
+  {"n":"Hijazkar Kurd","ar":"حجازكار كرد","tonic":"C","q":false,"deg":[0,100,300,500,700,800,1000],"lower":"Kurd","upper":"Nahawand","join":500},
+  {"n":"Bastanigar","ar":"بستنكار","tonic":"E","tonicCents":-50,"q":true,"deg":[0,150,350,500,650,750,1050],"lower":"SikahTri","upper":"Saba.5","join":350},
+  {"n":"Rahat al-Arwah","ar":"راحة الأرواح","tonic":"B","tonicCents":-50,"q":true,"deg":[0,150,350,450,750,850,1050],"lower":"SikahTri","upper":"Hijaz.5","join":350}
 ];
 const LOWER_AJNAS = {
   "Rast": {"ar":"راست","q":true,"deg":[0,200,350,500]},
@@ -458,7 +458,9 @@ const LOWER_AJNAS = {
   "Saba.P": {"ar":"صبا","q":true,"deg":[0,150,300,400,700]},
   "SabaZam.P": {"ar":"صبا زمزم","q":false,"deg":[0,100,300,400,700]},
   "Hijaz.P": {"ar":"حجاز","q":false,"deg":[0,100,400,500,700]},
-  "SikahTri": {"ar":"سيكاه","q":true,"deg":[0,150,350]}
+  "SikahTri": {"ar":"سيكاه","q":true,"deg":[0,150,350]},
+  "Athar Kurd": {"ar":"أثر كرد","q":false,"deg":[0,100,300,600,700]},
+  "Saba Zamzam": {"ar":"صبا زمزم","q":false,"deg":[0,100,300,400]}
 };
 const UPPER_AJNAS = {
   "Rast": {"ar":"راست","q":true,"deg":[0,200,350,500]},
@@ -475,12 +477,12 @@ const UPPER_AJNAS = {
   "Bayati.5": {"ar":"بياتي","q":true,"deg":[0,150,300,500,700]},
   "Saba.5": {"ar":"صبا","q":true,"deg":[0,150,300,400,700]}
 };
-const LOWER_CHOICES_4 = ["Rast","Bayati","Hijaz","Kurd","Ajam","Nahawand","Saba","Nikriz"];
-const LOWER_CHOICES_5 = ["Rast","Nahawand","Ajam","Nikriz","Hijaz","Saba"];
+const LOWER_CHOICES_4 = ["Rast","Bayati","Hijaz","Kurd","Ajam","Nahawand","Saba"];
+const LOWER_CHOICES_5 = ["Rast","Nahawand","Ajam","Nikriz","Hijaz","Saba","Bayati","Kurd"];
 const UPPER_CHOICES_4 = ["Nahawand","Hijaz","Kurd","Rast","Ajam","Bayati"];
-const UPPER_CHOICES_5 = ["Hijaz","Ajam","Rast","KurdTri","NahawandTri","HijazTri"];
+const UPPER_CHOICES_5 = ["Hijaz","Ajam","Rast","KurdTri","NahawandTri","HijazTri","Bayati"];
 const UPPER_CHOICES_SIKAH = ["Rast.5","Hijaz.5","Bayati.5","Saba.5"];
-const MURAKKAB_NAMES = {"Rast|Rast|700":"Rast","Rast|Hijaz|700":"Suznak","Rast|Ajam|700":"Mahur","Rast|Bayati|700":"Nayruz","Bayati|Nahawand|500":"Bayati","Bayati|Hijaz|500":"Bayati Shuri","Bayati|Bayati|700":"Husseini","Hijaz|Nahawand|500":"Hijaz","Hijaz|Hijaz|700":"Hijazkar","Kurd|Nahawand|500":"Kurd","Kurd|Kurd|500":"Lami","Nahawand|Hijaz|700":"Nahawand","Nahawand|Nahawand|500":"Farahfaza","Ajam|Ajam|700":"Ajam","Ajam|Hijaz|700":"Shawq Afza","Nikriz|NahawandTri|700":"Nikriz","Saba|Kurd|700":"Saba","SabaZam.P|Kurd|700":"Saba Zamzam","SikahTri|Rast.5|350":"Sikah","SikahTri|Hijaz.5|350":"Huzam","SikahTri|Bayati.5|350":"Iraq","SikahTri|Saba.5|350":"Bastanigar"};
+const MURAKKAB_NAMES = {"Rast|Rast|700":"Rast","Rast|Hijaz|700":"Suznak","Rast|Bayati|700":"Nayruz","Bayati|Nahawand|500":"Bayati","Bayati|Hijaz|500":"Bayati Shuri","Bayati|Bayati|700":"Husseini","Hijaz|Nahawand|500":"Hijaz","Hijaz|Hijaz|700":"Hijazkar","Kurd|Nahawand|500":"Kurd","Kurd|Kurd|500":"Lami","Nahawand|Hijaz|700":"Nahawand","Nahawand|Nahawand|500":"Farahfaza","Ajam|Ajam|700":"Ajam","Ajam|Hijaz|700":"Shawq Afza","Rast|Ajam|700":"Mahur","Nikriz|NahawandTri|700":"Nikriz","Saba|Kurd|700":"Saba","SabaZam.P|Kurd|700":"Saba Zamzam","SikahTri|Rast.5|350":"Sikah","SikahTri|Hijaz.5|350":"Huzam","SikahTri|Bayati.5|350":"Iraq","SikahTri|Saba.5|350":"Bastanigar"};
 const MAQAM_INFO = {
   "Rast": ["Rast","dignified, sober and proud; the cornerstone maqam"],
   "Bayati": ["Bayati","warm and tender, very common in folk and devotional song"],
@@ -492,66 +494,66 @@ const MAQAM_INFO = {
   "Sikah": ["Sikah","soft and contemplative, resting on a quarter tone"],
   "Huzam": ["Sikah","passionate and a little melancholic, from the Sikah family"],
   "Iraq": ["Sikah","from the Sikah family; resting on a quarter tone, grave and reflective"],
-  "Bastanigar": ["Sikah","a Sikah base with an upper Saba colour; melancholic and inward"],
   "Suznak": ["Rast","Rast made yearning by an upper Hijaz colour"],
   "Nikriz": ["Nikriz","mysterious and tense, with an augmented step"],
   "Athar Kurd": ["Nikriz","dramatic and exotic, with a raised fourth"],
   "Hijazkar": ["Hijaz","symmetrical and grand, Hijaz on both halves"],
   "Bayati Shuri": ["Bayati","Bayati turning to Hijaz above; complex and expressive"],
   "Farahfaza": ["Nahawand","soft minor colour, a relative of Nahawand"],
-  "Mahur": ["Ajam","bright major, often virtuosic and lively"],
-  "Awj Ara": ["Sikah","a refined Sikah-family maqam, subtle and elevated"],
+  "Mahur": ["Rast","Rast with a natural 7th; bright, often virtuosic and lively"],
+  "Awj Ara": ["Hijaz","the Hijazkar scale set on B half-flat; refined and descending"],
   "Shawq Afza": ["Ajam","major lower half with a Hijaz upper; 'increasing longing'"],
   "Lami": ["Kurd","a gentle Kurd-family maqam"],
   "Saba Zamzam": ["Saba","a brighter cousin of Saba, less severe"],
   "Bayati Husseini": ["Bayati","Bayati doubled at the fifth; the classic Husseini colour, noble and serene"],
   "Nayruz": ["Rast","Rast below, Bayati above the fifth; a gentle, pastoral shading of Rast"],
-  "Yakah": ["Rast","Rast in the deep low-G register; grave, grounded and resonant"],
-  "Awj Iraq": ["Sikah","the Iraq family voiced from Awj (A-half-flat); plaintive and searching"],
+  "Yakah": ["Rast","the old low-G form of Nayruz, Rast below and Bayati above; grave, grounded and resonant"],
+  "Awj Iraq": ["Sikah","Sikah on B half-flat with Hijaz above, opening from the octave; plaintive and searching"],
   "Shadd Araban": ["Hijaz","a double-Hijaz colour from the low Yakah G; ceremonial and stern"],
   "Suzidil": ["Hijaz","the Hijazkar symmetry (Hijaz on tonic and fifth) voiced from A; ornate and tense"],
-  "Hijazkar Kurd": ["Kurd","a Kurd tonic with chromatic Hijaz tension above; dark and dramatic"],
-  "Rahat al-Arwah": ["Sikah","Sikah with a Huzam upper structure; the 'comfort of souls', tender and consoling"]
+  "Hijazkar Kurd": ["Kurd","Kurd coming down from a Hijazkar colour around the octave; dark and dramatic"],
+  "Bastanigar": ["Sikah","a Sikah base with an upper Saba colour; melancholic and inward"],
+  "Rahat al-Arwah": ["Sikah","Huzam set on B half-flat; the 'comfort of souls', tender and consoling"]
 };
 // res = pattern cells per whole note
 const IQAAT = [
-  {"n":"Malfuf","ar":"ملفوف","beats":2,"res":16,"pat":["D","-","T","-","T","-","-","-"]},
+  {"n":"Malfuf","ar":"ملفوف","beats":2,"res":16,"pat":["D","-","-","T","-","-","T","-"]},
   {"n":"Ayyub","ar":"أيوب","beats":2,"res":16,"pat":["D","-","-","T","D","-","T","-"]},
-  {"n":"Fallahi","ar":"فلاحي","beats":2,"res":16,"pat":["D","-","T","-","D","-","T","-"]},
+  {"n":"Fallahi","ar":"فلاحي","beats":2,"res":16,"pat":["D","T","-","T","D","-","T","-"]},
   {"n":"Wahda Saghira","ar":"وحدة صغيرة","beats":2,"res":16,"pat":["D","-","-","-","T","-","-","-"]},
-  {"n":"Karachi","ar":"كراتشي","beats":2,"res":16,"pat":["D","-","-","-","-","T","-","-"]},
+  {"n":"Karachi","ar":"كراتشي","beats":2,"res":16,"pat":["T","-","-","-","T","-","D","-"]},
   {"n":"Maqsum","ar":"مقسوم","beats":4,"res":16,"pat":["D","-","T","-","-","-","T","-","D","-","-","-","T","-","-","-"]},
   {"n":"Baladi","ar":"بلدي","beats":4,"res":16,"pat":["D","-","D","-","-","-","T","-","D","-","-","-","T","-","-","-"]},
   {"n":"Saidi","ar":"صعيدي","beats":4,"res":16,"pat":["D","-","T","-","-","-","D","-","D","-","-","-","T","-","-","-"]},
-  {"n":"Wahda","ar":"وحدة","beats":4,"res":16,"pat":["D","-","-","-","T","-","-","-","T","-","-","-","-","-","-","-"]},
-  {"n":"Wahda wa Nuss","ar":"وحدة ونص","beats":4,"res":16,"pat":["D","-","-","-","T","-","-","-","D","-","-","-","T","-","-","-"]},
+  {"n":"Wahda","ar":"وحدة","beats":4,"res":16,"pat":["D","-","-","-","-","-","T","-","-","-","-","-","T","-","-","-"]},
+  {"n":"Wahda wa Nuss","ar":"وحدة ونص","beats":4,"res":16,"pat":["D","-","-","T","-","-","T","-","D","-","-","-","T","-","-","-"]},
   {"n":"Rumba","ar":"رومبا","beats":4,"res":16,"pat":["D","-","-","T","-","-","D","-","-","-","T","-","D","-","T","-"]},
-  {"n":"Zaffa","ar":"زفة","beats":4,"res":16,"pat":["D","-","-","-","T","-","T","-","D","-","D","-","T","-","-","-"]},
-  {"n":"Nawari","ar":"نواري","beats":4,"res":16,"pat":["D","-","T","-","D","-","T","-","D","D","-","-","T","-","-","-"]},
-  {"n":"Samai Darij","ar":"سماعي دارج","beats":3,"res":8,"pat":["D","-","T","-","T","-"]},
-  {"n":"Samai Saraband","ar":"سماعي سراباند","beats":3,"res":8,"pat":["D","-","-","T","-","-"]},
-  {"n":"Thurayya","ar":"ثريا","beats":5,"res":8,"pat":["D","-","-","T","-","D","-","T","-","-"]},
+  {"n":"Zaffa","ar":"زفة","beats":4,"res":16,"pat":["D","-","t","t","T","-","T","-","D","-","T","-","T","-","-","-"]},
+  {"n":"Nawari","ar":"نواري","beats":4,"res":16,"pat":["T","-","D","-","-","-","T","-","D","-","-","-","T","-","-","-"]},
+  {"n":"Samai Darij","ar":"سماعي دارج","beats":3,"res":8,"pat":["D","-","T","T","T","-"]},
+  {"n":"Samai Saraband","ar":"سماعي سراباند","beats":3,"res":4,"pat":["D","-","T"]},
+  {"n":"Thurayya","ar":"ثريا","beats":5,"res":4,"pat":["D","-","T","-","T"]},
   {"n":"Sudasi","ar":"سداسي","beats":6,"res":8,"pat":["D","-","T","-","D","-","T","-","T","-","-","-"]},
-  {"n":"Yuruk Semai","ar":"يورك سماعي","beats":6,"res":4,"pat":["D","-","T","D","-","T"]},
-  {"n":"Dawr Hindi","ar":"دور هندي","beats":7,"res":4,"pat":["D","-","T","D","-","T","-"]},
-  {"n":"Nawakht","ar":"نواخت","beats":7,"res":8,"pat":["D","-","-","T","-","D","-","T","-","T","-","-","-","-"]},
+  {"n":"Yuruk Semai","ar":"يورك سماعي","beats":6,"res":4,"pat":["D","T","T","D","T","-"]},
+  {"n":"Dawr Hindi","ar":"دور هندي","beats":7,"res":4,"pat":["D","T","T","D","-","T","-"]},
+  {"n":"Nawakht","ar":"نواخت","beats":7,"res":4,"pat":["D","-","T","D","-","T","T"]},
   {"n":"Masmudi Kabir","ar":"مصمودي كبير","beats":8,"res":16,"pat":["D","-","-","-","D","-","-","-","-","-","-","-","T","-","-","-","D","-","-","-","-","-","-","-","T","-","-","-","T","-","-","-"]},
   {"n":"Chiftetelli","ar":"شفتتلي","beats":8,"res":16,"pat":["D","-","-","-","T","-","T","-","-","-","T","-","T","-","-","-","D","-","-","-","D","-","-","-","T","-","-","-","-","-","-","-"]},
   {"n":"Wahda Kabira","ar":"وحدة كبيرة","beats":8,"res":8,"pat":["D","-","-","-","T","-","-","-","D","-","-","-","T","-","T","-"]},
   {"n":"Katakufti","ar":"كتاكفتي","beats":8,"res":4,"pat":["D","T","-","T","D","-","T","-"]},
-  {"n":"Bambi","ar":"بمبي","beats":8,"res":8,"pat":["D","-","-","T","-","-","D","-","T","-","-","T","-","-","-","-"]},
-  {"n":"Aqsaq","ar":"أقصاق","beats":9,"res":4,"pat":["D","-","T","-","D","-","T","T","-"]},
+  {"n":"Bambi","ar":"بمبي","beats":8,"res":8,"pat":["D","-","-","T","-","-","T","-","-","T","-","-","D","-","D","-"]},
+  {"n":"Aqsaq","ar":"أقصاق","beats":9,"res":4,"pat":["D","-","T","-","D","-","T","-","T"]},
   {"n":"Karsilama","ar":"كارشلاما","beats":9,"res":4,"pat":["D","-","T","-","D","-","T","T","-"]},
-  {"n":"Samai Thaqil","ar":"سماعي ثقيل","beats":10,"res":4,"pat":["D","-","-","T","-","D","-","T","-","-"]},
-  {"n":"Jurjina","ar":"جورجينا","beats":10,"res":4,"pat":["D","-","T","D","-","T","-","D","T","-"]},
-  {"n":"Mudawwar Shami","ar":"مدور شامي","beats":10,"res":8,"pat":["D","-","-","T","-","D","-","-","T","-","D","-","T","-","T","-","-","-","-","-"]},
-  {"n":"Awis","ar":"عويص","beats":11,"res":4,"pat":["D","-","T","-","D","-","-","T","-","T","-"]},
-  {"n":"Murabba","ar":"مربع","beats":13,"res":8,"pat":["D","-","-","T","-","D","-","T","-","D","-","T","-","T","-","-","-","-","-","-","-","-","-","-","-","-"]},
-  {"n":"Mukhammas","ar":"مخمس","beats":16,"res":8,"pat":["D","-","-","-","T","-","D","-","T","-","-","-","D","-","T","-","D","-","-","-","T","-","-","-","D","-","T","-","T","-","-","-"]},
-  {"n":"Aksak Semai","ar":"أقصاق سماعي","beats":5,"res":4,"pat":["D","-","-","T","-","D","-","T","-","-"]},
-  {"n":"Zarafat","ar":"ظرافة","beats":13,"res":8,"pat":["D","-","-","T","-","D","-","-","T","-","D","-","T","-","-","-","-","-","-","-","-","-","-","-","-","-"]},
-  {"n":"Muhajjar","ar":"مهجر","beats":14,"res":4,"pat":["D","-","-","-","T","-","D","-","-","-","T","-","D","-","T","-","-","-","D","-","-","-","T","-","T","-","-","-"]},
-  {"n":"Shanbar Kabir","ar":"شنبر كبير","beats":24,"res":4,"pat":["D","-","-","-","T","-","D","-","T","-","-","-","D","-","-","-","T","-","D","-","T","-","-","-","D","-","T","-","D","-","-","-","T","-","D","-","T","-","-","-","D","-","T","-","T","-","-","-"]}
+  {"n":"Samai Thaqil","ar":"سماعي ثقيل","beats":10,"res":4,"pat":["D","-","-","T","-","D","D","T","-","-"]},
+  {"n":"Jurjina","ar":"جورجينا","beats":10,"res":4,"pat":["D","-","T","T","-","D","-","T","-","-"]},
+  {"n":"Mudawwar Shami","ar":"مدور شامي","beats":10,"res":4,"pat":["D","-","T","-","D","D","D","-","T","-"]},
+  {"n":"Awis","ar":"عويص","beats":11,"res":4,"pat":["D","-","T","D","-","T","T","D","D","-","T"]},
+  {"n":"Murabba","ar":"مربع","beats":13,"res":8,"pat":["D","-","T","-","-","-","D","-","-","T","-","-","T","-","T","-","-","-","T","-","T","-","D","-","-","-"]},
+  {"n":"Mukhammas","ar":"مخمس","beats":16,"res":4,"pat":["D","-","D","-","D","-","T","-","T","-","T","T","D","-","T","T"]},
+  {"n":"Aksak Semai","ar":"أقصاق سماعي","beats":10,"res":4,"pat":["D","-","T","T","-","D","-","T","-","T"]},
+  {"n":"Zarafat","ar":"ظرافات","beats":13,"res":4,"pat":["D","-","-","T","-","-","D","-","D","D","T","-","-"]},
+  {"n":"Muhajjar","ar":"مهجر","beats":14,"res":8,"pat":["D","-","D","-","D","-","-","-","T","-","-","-","D","-","-","T","-","-","T","-","T","-","-","-","T","-","T","-"]},
+  {"n":"Shanbar Kabir","ar":"شنبر كبير","beats":48,"res":4,"pat":["D","-","-","-","T","-","T","-","D","-","-","-","D","-","D","-","T","-","-","-","T","-","T","-","T","-","-","-","D","-","-","-","T","-","-","-","D","-","-","-","T","-","-","-","T","-","T","-"]}
 ];
 /* === END OF DATA === */
 

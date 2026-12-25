@@ -43,7 +43,7 @@ MAQAMS = [
     # fit the simple lower/upper model, so it is kept as a fixed scale.
     # Degrees from D: 0, 150, 300, 400(Gb), 700, 800, 1000.
     {"n": "Saba", "ar": u"صبا", "tonic": "D", "q": True,
-     "deg": [0, 150, 300, 400, 700, 800, 1000]},
+     "deg": [0, 150, 300, 400, 700, 800, 1000], "join": 300, "ajnas": ("Saba", "Hijaz")},
     {"n": "Kurd", "ar": u"كرد", "tonic": "D", "q": False,
      "deg": [0, 100, 300, 500, 700, 800, 1000], "lower": "Kurd", "upper": "Nahawand", "join": 500},
     {"n": "Nahawand", "ar": u"نهاوند", "tonic": "C", "q": False,
@@ -63,7 +63,7 @@ MAQAMS = [
     {"n": "Nikriz", "ar": u"نكريز", "tonic": "C", "q": False,
      "deg": [0, 200, 300, 600, 700, 900, 1000], "lower": "Nikriz", "upper": "NahawandTri", "join": 700},
     {"n": "Athar Kurd", "ar": u"أثر كرد", "tonic": "C", "q": False,
-     "deg": [0, 100, 300, 600, 700, 800, 1100]},
+     "deg": [0, 100, 300, 600, 700, 800, 1100], "join": 700, "ajnas": ("Athar Kurd", "Hijaz")},
     {"n": "Hijazkar", "ar": u"حجازكار", "tonic": "C", "q": False,
      "deg": [0, 100, 400, 500, 700, 800, 1100], "lower": "Hijaz", "upper": "Hijaz", "join": 700},
     # Bayati Shuri (= Qarjighar): Bayati tetrachord (D, E-half-flat, F, G) + Hijaz
@@ -75,9 +75,13 @@ MAQAMS = [
     # Mahur: like Rast but with a natural (major) 7th instead of the neutral one.
     # Its upper region isn't a plain Rast jins, so it is kept as a fixed scale.
     {"n": "Mahur", "ar": u"ماهور", "tonic": "C", "q": True,
-     "deg": [0, 200, 350, 500, 700, 900, 1100]},
+     "deg": [0, 200, 350, 500, 700, 900, 1100], "join": 700, "ajnas": ("Rast", "Ajam")},
+    # Awj Ara (Evcara) is the double-Hijaz scale of Hijazkar set on the note Iraq
+    # (B half-flat), descending from its octave, Awj. Source: TDV Islam
+    # Ansiklopedisi, article "Evc-ara" (zirguleli hicaz transposed to Irak). It
+    # was stored as a scale of neutral steps, which no source describes.
     {"n": "Awj Ara", "ar": u"أوج آرا", "tonic": "B", "tonicCents": -50, "q": True,
-     "deg": [0, 150, 350, 500, 700, 850, 1000]},
+     "deg": [0, 100, 400, 500, 700, 800, 1100], "lower": "Hijaz", "upper": "Hijaz", "join": 700},
     # Shawq Afza: Jins Ajam (C, D, E, F) + Jins Hijaz on G (G, Ab, B, C). This
     # differs from Suznak (which has Jins Rast, with a neutral E-half-flat) by
     # using a natural major third. Cents: 0,200,400,500,700,800,1100. No quarter
@@ -88,11 +92,14 @@ MAQAMS = [
      "deg": [0, 100, 300, 500, 600, 800, 1000], "lower": "Kurd", "upper": "Kurd", "join": 500},
     # Saba Zamzam: Kurd trichord (D, Eb, F) + Hijaz + Ajam. Kept as a fixed scale.
     {"n": "Saba Zamzam", "ar": u"صبا زمزم", "tonic": "D", "q": False,
-     "deg": [0, 100, 300, 400, 700, 800, 1000]},
+     "deg": [0, 100, 300, 400, 700, 800, 1000], "join": 300, "ajnas": ("Saba Zamzam", "Hijaz")},
     # Bayati Husseini (Husseini): a Bayati jins on D joined at the FIFTH to a
     # second Bayati jins on A (A, B-half-flat, C, D). It differs from plain Bayati
     # only at the 6th degree — B-half-flat (850) instead of B-flat (800) — giving
     # the upper region its own Bayati colour. Tonic D.
+    # Regional: some (maqamworld) call Bayati with a raised 6th plain Bayati and
+    # keep the name Husayni for its melodic path; the form here is the one Abu
+    # Shumays ties to Turkish, Iraqi and older Syrian practice.
     {"n": "Bayati Husseini", "ar": u"بياتي حسيني", "tonic": "D", "q": True,
      "deg": [0, 150, 300, 500, 700, 850, 1000], "lower": "Bayati", "upper": "Bayati", "join": 700},
     # Nayruz (Nairuz): a Rast pentachord below, joined at the FIFTH to a Bayati
@@ -102,35 +109,39 @@ MAQAMS = [
     {"n": "Nayruz", "ar": u"نيروز", "tonic": "C", "q": True,
      "deg": [0, 200, 350, 500, 700, 850, 1000], "lower": "Rast", "upper": "Bayati", "join": 700},
     # --- Regional / classical additions (3.9.2) ---
-    # Yakah: Rast transposed to the low G register (Yakah = the low G tonic in the
-    # Arabic tone system). Same interval structure as Rast, deeper tessitura.
+    # Yakah: the older, low-G form of Nayruz: Rast on G, then Bayati on the fifth
+    # (D). Its notes are the seven classical positions Yakah, Ushayran, Iraq,
+    # Rast, Dukah, Sikah, Jaharkah. Source: maqamworld.com, "Maqam Nairuz".
     {"n": "Yakah", "ar": u"يكاه", "tonic": "G", "q": True,
-     "deg": [0, 200, 350, 500, 700, 900, 1050], "lower": "Rast", "upper": "Rast", "join": 700},
-    # Awj Iraq: the Iraq family on A-half-flat (Awj). A Sikah-type tonic a
-    # half-flat above A, with a Bayati/Iraq colour above. Tonic A, -50 cents.
-    {"n": "Awj Iraq", "ar": u"أوج عراق", "tonic": "A", "tonicCents": -50, "q": True,
-     "deg": [0, 150, 300, 500, 700, 850, 1000], "lower": "Bayati", "upper": "Bayati", "join": 500},
-    # Shadd Araban: Yakah (low G) tonic with a Hijaz jins on the tonic AND a Hijaz
-    # above — the "double Hijaz" colour. Cents from G: Hijaz (0,100,400,500) then
-    # Hijaz on the fifth (700,800,1100).
+     "deg": [0, 200, 350, 500, 700, 850, 1000], "lower": "Rast", "upper": "Bayati", "join": 700},
+    # Awj Iraq: Sikah on B half-flat (the note Iraq) with Hijaz on the 3rd degree,
+    # opening from the octave, Awj. Same scale as Rahat al-Arwah; what separates
+    # them is the melodic path. Source: maqamworld.com, "Maqam Awj 'Iraq".
+    {"n": "Awj Iraq", "ar": u"أوج عراق", "tonic": "B", "tonicCents": -50, "q": True,
+     "deg": [0, 150, 350, 450, 750, 850, 1050],
+     "lower": "SikahTri", "upper": "Hijaz.5", "join": 350},
+    # Shadd Araban: Hijazkar (Hijaz on the tonic and on the fifth) on low G.
     {"n": "Shadd Araban", "ar": u"شد عربان", "tonic": "G", "q": False,
      "deg": [0, 100, 400, 500, 700, 800, 1100], "lower": "Hijaz", "upper": "Hijaz", "join": 700},
-    # Suzidil: the Hijazkar family transposed to A — a Hijaz jins on the tonic and
-    # a Hijaz jins on the fifth (Hijazkar = symmetric double Hijaz). Tonic A.
+    # Suzidil: Hijazkar on low A.
     {"n": "Suzidil", "ar": u"سوزديل", "tonic": "A", "q": False,
      "deg": [0, 100, 400, 500, 700, 800, 1100], "lower": "Hijaz", "upper": "Hijaz", "join": 700},
-    # Hijazkar Kurd: a Kurd jins on the tonic (G) with chromatic tension above —
-    # Kurd below (0,100,300,500) joined to a Kurd/Hijaz upper for the "kar" tension.
-    {"n": "Hijazkar Kurd", "ar": u"حجازكار كرد", "tonic": "G", "q": False,
-     "deg": [0, 100, 300, 500, 700, 800, 1100], "lower": "Kurd", "upper": "Hijaz", "join": 700},
-    # Bastanigar: a Sikah base (E-half-flat tonic) with an upper Saba colour — the
-    # 4th is lowered (Saba's diminished character) above the Sikah trichord.
+    # Hijazkar Kurd: the notes of Kurd on C. The Hijazkar colour lives only around
+    # the octave tonic, where melodies start before coming down through Kurd, so
+    # the 7th inside the scale is flat. Source: maqamworld.com, "Hijazkar Kurd".
+    {"n": "Hijazkar Kurd", "ar": u"حجازكار كرد", "tonic": "C", "q": False,
+     "deg": [0, 100, 300, 500, 700, 800, 1000], "lower": "Kurd", "upper": "Nahawand", "join": 500},
+    # Bastanigar: Sikah with Saba on the 3rd degree (G, A half-flat, B flat, C
+    # flat). Source: maqamworld.com, "Maqam Bastanikar". Older books place it on
+    # B half-flat; it stays on E half-flat here, beside Sikah and Huzam.
     {"n": "Bastanigar", "ar": u"بستنكار", "tonic": "E", "tonicCents": -50, "q": True,
-     "deg": [0, 150, 350, 450, 700, 850, 1050], "lower": "Rast", "upper": "Saba", "join": 700},
-    # Rahat al-Arwah: Sikah family on E-half-flat with a Huzam (Hijaz-on-3rd)
-    # upper structure — the "comfort of souls", a plaintive Sikah/Huzam colour.
-    {"n": "Rahat al-Arwah", "ar": u"راحة الأرواح", "tonic": "E", "tonicCents": -50, "q": True,
-     "deg": [0, 150, 350, 500, 800, 850, 1050], "lower": "Rast", "upper": "Hijaz", "join": 500},
+     "deg": [0, 150, 350, 500, 650, 750, 1050],
+     "lower": "SikahTri", "upper": "Saba.5", "join": 350},
+    # Rahat al-Arwah: Huzam (Sikah, then Hijaz on the 3rd degree) set on B
+    # half-flat. Source: maqamworld.com, "Maqam Huzam / Rahat al-Arwah".
+    {"n": "Rahat al-Arwah", "ar": u"راحة الأرواح", "tonic": "B", "tonicCents": -50, "q": True,
+     "deg": [0, 150, 350, 450, 750, 850, 1050],
+     "lower": "SikahTri", "upper": "Hijaz.5", "join": 350},
 ]
 
 # Family (the jins on the first degree groups maqamat into families) and a short
@@ -147,27 +158,26 @@ MAQAM_INFO = {
     "Sikah": ("Sikah", "soft and contemplative, resting on a quarter tone"),
     "Huzam": ("Sikah", "passionate and a little melancholic, from the Sikah family"),
     "Iraq": ("Sikah", "from the Sikah family; resting on a quarter tone, grave and reflective"),
-    "Bastanigar": ("Sikah", "a Sikah-family maqam with a Saba colour above; plaintive and intricate"),
     "Suznak": ("Rast", "Rast made yearning by an upper Hijaz colour"),
     "Nikriz": ("Nikriz", "mysterious and tense, with an augmented step"),
     "Athar Kurd": ("Nikriz", "dramatic and exotic, with a raised fourth"),
     "Hijazkar": ("Hijaz", "symmetrical and grand, Hijaz on both halves"),
     "Bayati Shuri": ("Bayati", "Bayati turning to Hijaz above; complex and expressive"),
     "Farahfaza": ("Nahawand", "soft minor colour, a relative of Nahawand"),
-    "Mahur": ("Ajam", "bright major, often virtuosic and lively"),
-    "Awj Ara": ("Sikah", "a refined Sikah-family maqam, subtle and elevated"),
+    "Mahur": ("Rast", "Rast with a natural 7th; bright, often virtuosic and lively"),
+    "Awj Ara": ("Hijaz", "the Hijazkar scale set on B half-flat; refined and descending"),
     "Shawq Afza": ("Ajam", "major lower half with a Hijaz upper; 'increasing longing'"),
     "Lami": ("Kurd", "a gentle Kurd-family maqam"),
     "Saba Zamzam": ("Saba", "a brighter cousin of Saba, less severe"),
     "Bayati Husseini": ("Bayati", "Bayati doubled at the fifth; the classic Husseini colour, noble and serene"),
     "Nayruz": ("Rast", "Rast below, Bayati above the fifth; a gentle, pastoral shading of Rast"),
-    "Yakah": ("Rast", "Rast in the deep low-G register; grave, grounded and resonant"),
-    "Awj Iraq": ("Sikah", "the Iraq family voiced from Awj (A-half-flat); plaintive and searching"),
+    "Yakah": ("Rast", "the old low-G form of Nayruz, Rast below and Bayati above; grave, grounded and resonant"),
+    "Awj Iraq": ("Sikah", "Sikah on B half-flat with Hijaz above, opening from the octave; plaintive and searching"),
     "Shadd Araban": ("Hijaz", "a double-Hijaz colour from the low Yakah G; ceremonial and stern"),
     "Suzidil": ("Hijaz", "the Hijazkar symmetry (Hijaz on tonic and fifth) voiced from A; ornate and tense"),
-    "Hijazkar Kurd": ("Kurd", "a Kurd tonic with chromatic Hijaz tension above; dark and dramatic"),
+    "Hijazkar Kurd": ("Kurd", "Kurd coming down from a Hijazkar colour around the octave; dark and dramatic"),
     "Bastanigar": ("Sikah", "a Sikah base with an upper Saba colour; melancholic and inward"),
-    "Rahat al-Arwah": ("Sikah", "Sikah with a Huzam upper structure; the 'comfort of souls', tender and consoling"),
+    "Rahat al-Arwah": ("Sikah", "Huzam set on B half-flat; the 'comfort of souls', tender and consoling"),
 }
 
 # Ajnas as cents-from-root. Tetrachords span to the 4th (500) or 5th-extended
@@ -185,6 +195,9 @@ LOWER_AJNAS = {
     # joins at its 3rd degree (350), and the upper jins — a pentachord starting
     # on G — decides which Sikah-family maqam results (Sikah, Huzam, Iraq, ...).
     "SikahTri": [0, 150, 350],
+    # Pentachord with a flat 2nd and a raised 4th; fixed to its own maqam.
+    "Athar Kurd": [0, 100, 300, 600, 700],
+    "Saba Zamzam": [0, 100, 300, 400],
 }
 UPPER_AJNAS = {
     "Rast": [0, 200, 350, 500], "Nahawand": [0, 200, 300, 500],
@@ -204,16 +217,19 @@ UPPER_AJNAS = {
 JINS_AR = {
     "Rast": u"راست", "Nahawand": u"نهاوند", "Hijaz": u"حجاز", "Kurd": u"كرد",
     "Ajam": u"عجم", "Bayati": u"بياتي", "Saba": u"صبا", "Nikriz": u"نكريز",
-    "KurdTri": u"كرد", "NahawandTri": u"نهاوند", "HijazTri": u"حجاز", "SabaZam": u"صبا زمزم",
+    "KurdTri": u"كرد", "NahawandTri": u"نهاوند", "HijazTri": u"حجاز", "SabaZam": u"صبا زمزم", "Saba Zamzam": u"صبا زمزم",
+    "Athar Kurd": u"أثر كرد",
     "SikahTri": u"سيكاه", "Rast.5": u"راست", "Hijaz.5": u"حجاز",
     "Bayati.5": u"بياتي", "Saba.5": u"صبا",
 }
 
 # Choices a user may cycle through, by join.
-LOWER_CHOICES_4 = ["Rast", "Bayati", "Hijaz", "Kurd", "Ajam", "Nahawand", "Saba", "Nikriz"]
-LOWER_CHOICES_5 = ["Rast", "Nahawand", "Ajam", "Nikriz", "Hijaz", "Saba"]
+# Nikriz is missing from the join at the 4th on purpose: its raised 4th cannot
+# exist there, so the choice only sounded as Nahawand under the wrong name.
+LOWER_CHOICES_4 = ["Rast", "Bayati", "Hijaz", "Kurd", "Ajam", "Nahawand", "Saba"]
+LOWER_CHOICES_5 = ["Rast", "Nahawand", "Ajam", "Nikriz", "Hijaz", "Saba", "Bayati", "Kurd"]
 UPPER_CHOICES_4 = ["Nahawand", "Hijaz", "Kurd", "Rast", "Ajam", "Bayati"]
-UPPER_CHOICES_5 = ["Hijaz", "Ajam", "Rast", "KurdTri", "NahawandTri", "HijazTri"]
+UPPER_CHOICES_5 = ["Hijaz", "Ajam", "Rast", "KurdTri", "NahawandTri", "HijazTri", "Bayati"]
 # Sikah family: swapping the upper pentachord (on the 3rd) changes the maqam
 # between Sikah, Huzam, Iraq and Bastanigar.
 UPPER_CHOICES_SIKAH = ["Rast.5", "Hijaz.5", "Bayati.5", "Saba.5"]
@@ -221,7 +237,6 @@ UPPER_CHOICES_SIKAH = ["Rast.5", "Hijaz.5", "Bayati.5", "Saba.5"]
 # Known murakkab names by "lower|upper|join" signature.
 MURAKKAB_NAMES = {
     "Rast|Rast|700": "Rast", "Rast|Hijaz|700": "Suznak",
-    "Rast|Ajam|700": "Dalanshin",
     # Nairuz (Nayruz) = Rast lower jins + Bayati upper jins (on the 5th).
     "Rast|Bayati|700": "Nayruz",
     "Bayati|Nahawand|500": "Bayati",
@@ -317,20 +332,153 @@ def active_name(maqam, cur_lower=None, cur_upper=None, cur_join=None):
     lname = cur_lower or maqam["lower"]
     uname = cur_upper or maqam["upper"]
     sig = "%s|%s|%d" % (lname, uname, join)
+    # The maqam's own ajnas: its own name, not that of a relative which shares them
+    # (Suzidil and Shadd Araban are Hijazkar on other notes, Yakah is Nayruz).
+    if sig == "%s|%s|%d" % (maqam["lower"], maqam["upper"], maqam["join"]):
+        return maqam["n"]
     if sig in MURAKKAB_NAMES:
         return MURAKKAB_NAMES[sig]
     return "%s / %s" % (lname, uname.replace("Tri", ""))
 
 
+# ---------------------------------------------------------------------------
+# Intonation. Quarter tones are written on a 24-step grid but not played on it:
+# above all the third of Rast (the note Sikah) sits at a different height in
+# Cairo, Aleppo and Istanbul. Each entry gives the ajnas in cents from their own
+# root; a jins that is absent has no sourced value and stays on the grid.
+#
+#   egyptian  Abu Shumays, Maqam Tuning Presets guide (tuning.ableton.com),
+#             presets Rast 1 and Rast 5; intervals taken from its table of notes.
+#   syrian    the same guide, preset Rast 3 (mid 20th century Syria).
+#   cairo1932 medians of the Egyptian recordings of the 1932 Cairo Congress as
+#             measured by Bozkurt (2025), arXiv:2506.14503: 13 Rast, 20 Bayati,
+#             9 Saba, 4 Hijaz.
+#   turkish   the Arel-Ezgi-Uzdilek theory, 53 commas to the octave. It is a
+#             notation standard: players lower Ushshak's and Saba's 2nd further.
+# ---------------------------------------------------------------------------
+def _commas(*steps):
+    return [round(s * 1200.0 / 53.0, 2) for s in steps]
+
+
+_NILE = {"Nahawand": [0, 204, 291, 498, 702], "Nikriz": [0, 204, 291, 590, 702],
+         "Ajam": [0, 204, 382, 498, 702], "Hijaz": [0, 123, 390, 498],
+         "Kurd": [0, 87, 294, 498]}
+
+INTONATIONS = {
+    "24tet": {"name": "Equal quarter tones", "ar": u"أرباع متساوية",
+              "ajnas": {}, "upper_rast": None},
+    "egyptian": {"name": "Egyptian, later 20th century", "ar": u"مصري",
+                 "ajnas": dict(_NILE, Rast=[0, 204, 342, 498, 702],
+                               Bayati=[0, 138, 294, 498], Sikah=[0, 156, 360]),
+                 "upper_rast": [0, 204, 354, 498]},
+    "syrian": {"name": "Syrian, Aleppo style", "ar": u"سوري حلبي",
+               "ajnas": dict(_NILE, Rast=[0, 204, 356, 498, 702],
+                             Bayati=[0, 152, 294, 498], Sikah=[0, 142, 346]),
+               "upper_rast": [0, 204, 359, 498]},
+    "cairo1932": {"name": "Cairo Congress 1932, measured", "ar": u"مؤتمر القاهرة 1932",
+                  "ajnas": {"Rast": [0, 212, 351, 501, 702],
+                            "Bayati": [0, 151, 302, 497],
+                            "Saba": [0, 147, 300, 406],
+                            "Hijaz": [0, 111, 392, 500],
+                            "Sikah": [0, 150, 351]},
+                  "upper_rast": [0, 204, 347, 498]},
+    "turkish": {"name": "Turkish, 53 commas", "ar": u"تركي، 53 كوما",
+                "ajnas": {"Rast": _commas(0, 9, 17, 22, 31),
+                          "Nahawand": _commas(0, 9, 13, 22, 31),
+                          "Ajam": _commas(0, 9, 18, 22, 31),
+                          "Nikriz": _commas(0, 9, 14, 26, 31),
+                          "Kurd": _commas(0, 4, 13, 22),
+                          "Hijaz": _commas(0, 5, 17, 22),
+                          "Bayati": _commas(0, 8, 13, 22),
+                          "Saba": _commas(0, 8, 13, 18),
+                          "Sikah": _commas(0, 5, 14)},
+                "upper_rast": None},
+}
+INTONATION_ORDER = ["24tet", "egyptian", "syrian", "cairo1932", "turkish"]
+
+
+def jins_base(name):
+    """The plain jins behind a stored key: "Rast.5" and "Rast.P" are Rast,
+    "NahawandTri" is Nahawand."""
+    name = name.split(".")[0]
+    return name[:-3] if name.endswith("Tri") else name
+
+
+def _tuned_jins(name, intonation, upper=False):
+    spec = INTONATIONS.get(intonation) or INTONATIONS["24tet"]
+    base = jins_base(name)
+    if upper and base == "Rast" and spec["upper_rast"]:
+        return spec["upper_rast"]
+    return spec["ajnas"].get(base)
+
+
+def tuned_degrees(maqam, intonation=None, cur_lower=None, cur_upper=None, cur_join=None):
+    """The live scale in one of the INTONATIONS: always the same number of
+    degrees, in the same order, as active_degrees()."""
+    nominal = active_degrees(maqam, cur_lower, cur_upper, cur_join)
+    if not intonation or intonation == "24tet" or intonation not in INTONATIONS:
+        return nominal
+    if "lower" in maqam and "upper" in maqam:
+        lname, uname = cur_lower or maqam["lower"], cur_upper or maqam["upper"]
+        join = cur_join if cur_join is not None else maqam["join"]
+    elif "ajnas" in maqam:
+        (lname, uname), join = maqam["ajnas"], maqam["join"]
+    else:
+        return nominal
+    move = {}
+    low = _tuned_jins(lname, intonation)
+    grid = LOWER_AJNAS.get(lname + ".P") or LOWER_AJNAS.get(lname)
+    if grid:
+        # with no sourced value the lower jins keeps its grid notes, so that an
+        # overlapping upper jins cannot move them (Saba's flat 4th)
+        move.update(zip(grid, low or grid))
+    root = move.get(join)
+    if root is None:
+        # The lower jins says nothing about the note the upper one stands on: a
+        # pure fourth or fifth, as every source here has it.
+        pure = {500: 498.0, 700: 702.0}.get(join, float(join))
+        root = _commas(22 if join == 500 else 31)[0] if (
+            intonation == "turkish" and join in (500, 700)) else pure
+        move[join] = root
+    up = _tuned_jins(uname, intonation, upper=True)
+    grid = UPPER_AJNAS.get(uname)
+    if up and grid:
+        for g, t in zip(grid, up):
+            move.setdefault(join + g, root + t)
+        for g in grid[len(up):]:
+            move.setdefault(join + g, root + (702.0 if g == 700 else g))
+    out = [float(move.get(d, d)) for d in nominal]
+    # A table must never swap two degrees; if one did, the grid is the safe answer.
+    if any(b <= a for a, b in zip(out, out[1:])) or out[-1] >= 1200:
+        return nominal
+    return out
+
+
+def tonic_offset(maqam, intonation=None):
+    """Cents to add to the maqam's named tonic. Half-flat tonics (E, B) follow the
+    height of Rast's 3rd and 7th in the chosen intonation."""
+    off = maqam.get("tonicCents", 0)
+    if off != -50 or not intonation or intonation not in INTONATIONS:
+        return off
+    rast = _tuned_jins("Rast", intonation)
+    if rast and maqam["tonic"] == "E":
+        return rast[2] - 400
+    if rast and maqam["tonic"] == "B":
+        upper = _tuned_jins("Rast", intonation, upper=True)
+        return rast[4] + upper[2] - 1100
+    return off
+
+
 def freq_for(maqam, col, row_octave, transpose=0, accidental=0,
-             cur_lower=None, cur_upper=None, cur_join=None):
+             cur_lower=None, cur_upper=None, cur_join=None, intonation=None):
     """Frequency for a key, given its column and row octave in the vertical
-    layout. accidental is an extra cent offset (0, -100 flat, -50 half-flat)."""
+    layout. accidental is an extra cent offset (0, -100 flat, -50 half-flat).
+    intonation is a key of INTONATIONS; None is the plain quarter-tone grid."""
     base = NOTE_FREQ.get(maqam["tonic"], 261.63) * _TUNING_FACTOR
     base *= 2 ** (transpose / 12.0)
-    base *= 2 ** (maqam.get("tonicCents", 0) / 1200.0)  # quarter-tone tonic offset
+    base *= 2 ** (tonic_offset(maqam, intonation) / 1200.0)  # quarter-tone tonic offset
     base /= 2.0  # drop an octave so the base row sits in a comfortable register
-    degs = active_degrees(maqam, cur_lower, cur_upper, cur_join)
+    degs = tuned_degrees(maqam, intonation, cur_lower, cur_upper, cur_join)
     n = len(degs)
     step = col % n
     col_oct = col // n

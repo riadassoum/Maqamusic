@@ -35,20 +35,16 @@ engine can swap one for the other with no change to tempo or metre.
 # For each iqa' name, an ornamented pattern of the SAME length as its skeleton.
 # 'D' = strong dum, 'T' = strong tak, 't' = soft (ornamental) tak, '-' = rest.
 # Every 'D' and 'T' below is in the same position as in the plain pattern; only
-# some '-' cells have become 't' (or, rarely, a passing 'D'/'T' that the
-# tradition commonly adds).
+# some '-' cells have become 't'.
 ORNAMENTED = {
     # --- 2-beat rhythms -------------------------------------------------
-    # Malfuf  D-T-T---  -> fill the long tail with soft taks
-    "Malfuf":          ['D', '-', 'T', '-', 'T', '-', 't', '-'],
+    "Malfuf": list("D-tT-tT-"),
     # Ayyub   D--TD-T-  -> a soft tak fills the gap after the first dum
     "Ayyub":           ['D', '-', 't', 'T', 'D', '-', 'T', '-'],
-    # Fallahi D-T-D-T-  -> light taks on the off-beats
-    "Fallahi":         ['D', 't', 'T', '-', 'D', 't', 'T', '-'],
+    "Fallahi": list("DTtTDtTt"),
     # Wahda Saghira D---T--- -> gentle taks lead into each strong stroke
     "Wahda Saghira":   ['D', '-', '-', 't', 'T', '-', '-', 't'],
-    # Karachi D----T-- -> a couple of soft taks colour the long rests
-    "Karachi":         ['D', '-', '-', 't', '-', 'T', '-', 't'],
+    "Karachi": list("T-ttT-Dt"),
 
     # --- 4-beat rhythms (res 16) ---------------------------------------
     # Maqsum  D-T---T-D---T--- -> classic maqsum fill: soft taks in the holes
@@ -60,75 +56,44 @@ ORNAMENTED = {
     # Saidi   D-T---D-D---T--- -> taks colour the rests around the double dum
     "Saidi":           ['D', '-', 'T', '-', 't', '-', 'D', '-',
                         'D', '-', 't', '-', 'T', '-', 't', '-'],
-    # Wahda   D---T---T------- -> taks lead into the strong strokes, soft tail
-    "Wahda":           ['D', '-', '-', 't', 'T', '-', '-', 't',
-                        'T', '-', '-', 't', '-', '-', 't', '-'],
-    # Wahda wa Nuss D---T---D---T--- -> a tak before each strong stroke
-    "Wahda wa Nuss":   ['D', '-', '-', 't', 'T', '-', '-', 't',
-                        'D', '-', '-', 't', 'T', '-', '-', 't'],
+    "Wahda": list("D--t--T--t--T-tt"),
+    "Wahda wa Nuss": list("D-tT-tT-D-t-T-tt"),
     # Rumba   D--T--D---T-D-T- -> light taks fill the syncopations
     "Rumba":           ['D', '-', 't', 'T', '-', 't', 'D', '-',
                         '-', 't', 'T', '-', 'D', '-', 'T', '-'],
-    # Zaffa   D---T-T-D-D-T--- -> festive fills, soft taks in the gaps
-    "Zaffa":           ['D', '-', 't', '-', 'T', '-', 'T', '-',
-                        'D', '-', 'D', '-', 'T', '-', 't', '-'],
-    # Nawari  D-T-D-T-DD--T--- -> drive the double dum with taks
-    "Nawari":          ['D', '-', 'T', '-', 'D', '-', 'T', '-',
-                        'D', 'D', '-', 't', 'T', '-', 't', '-'],
+    "Zaffa": list("D-ttT-T-D-T-T-tt"),
+    "Nawari": list("T-D-ttT-D-ttT-tt"),
 
     # --- odd and compound metres ---------------------------------------
-    # Samai Darij D-T-T- (3-beat, res 8) -> a soft tak fills the gap
-    "Samai Darij":     ['D', '-', 'T', 't', 'T', '-'],
-    # Samai Saraband D--T-- (3-beat, res 16) -> taks decorate the rests
-    "Samai Saraband":  ['D', '-', 't', 'T', '-', 't'],
-    # Thurayya D--T-D-T-- (5-beat, len 10) -> light taks in the holes
-    "Thurayya":        ['D', '-', 't', 'T', '-', 'D', '-', 'T', 't', '-'],
+    "Samai Darij": list("DtTTTt"),
+    "Samai Saraband": list("DtT"),
+    "Thurayya": list("DtTtT"),
     # Sudasi D-T-D-T-T--- (6-beat, res 8)
     "Sudasi":          ['D', '-', 'T', '-', 'D', '-', 'T', 't', 'T', '-', 't', '-'],
-    # Yuruk Semai D-TD-T (6-beat, res 8) -> a soft tak fills the first gap
-    "Yuruk Semai":     ['D', 't', 'T', 'D', '-', 'T'],
-    # Dawr Hindi D-TD-T- (7-beat, res 8)
-    "Dawr Hindi":      ['D', '-', 'T', 'D', '-', 'T', 't'],
-    # Nawakht D--T-D-T-T---- (7-beat, len 14, res 8)
-    "Nawakht":         ['D', '-', 't', 'T', '-', 'D', '-', 'T', 't', 'T', '-', 't', '-', '-'],
-    # Masmudi Kabir (8-beat, res 16) — heavy rhythm, fill the long rests softly
-    "Masmudi Kabir":   ['D', '-', '-', '-', 'D', '-', '-', 't',
-                        '-', '-', 'T', '-', 'D', '-', '-', 't',
-                        '-', '-', 'T', '-', 'T', '-', 't', '-',
-                        '-', '-', 'T', '-', 't', '-', 't', '-'],
-    # Chiftetelli (8-beat, res 16) — expressive, taks colour the spaces
-    "Chiftetelli":     ['D', '-', '-', 't', 'T', '-', 'T', '-',
-                        '-', 't', 'T', '-', 'T', '-', 'D', '-',
-                        '-', 't', 'D', '-', '-', 't', 'T', '-',
-                        '-', '-', 't', '-', '-', '-', 't', '-'],
+    "Yuruk Semai": list("DTTDTt"),
+    "Dawr Hindi": list("DTTDtTt"),
+    "Nawakht": list("DtTDtTT"),
+    "Masmudi Kabir": list("D---D--t--t-T--tD--t--t-T-t-T-t-"),
+    "Chiftetelli": list("D--tT-T--tT-T--tD--tD--tT---t-t-"),
     # Wahda Kabira D---T---D---T-T- (8-beat, res 8)
     "Wahda Kabira":    ['D', '-', '-', 't', 'T', '-', '-', 't',
                         'D', '-', '-', 't', 'T', '-', 'T', '-'],
     # Katakufti DT-TD-T- (8-beat, res 8) -> already busy; light fill at the end
     "Katakufti":       ['D', 'T', 't', 'T', 'D', '-', 'T', 't'],
-    # Bambi D--T--D-T--T---- (8-beat, res 8)
-    "Bambi":           ['D', '-', 't', 'T', '-', 't', 'D', '-',
-                        'T', '-', 't', 'T', '-', '-', 't', '-'],
-    # Aqsaq D-T-D-TT- (9-beat, res 8)
-    "Aqsaq":           ['D', '-', 'T', '-', 'D', 't', 'T', 'T', 't'],
+    "Bambi": list("D-tT-tT-tT-tD-Dt"),
+    "Aqsaq": list("DtT-DtTtT"),
     # Karsilama D-T-D-TT- (9-beat, res 8)
     "Karsilama":       ['D', '-', 'T', 't', 'D', '-', 'T', 'T', 't'],
-    # Samai Thaqil D--T-D-T-- (10-beat, res 8) — the great 10/8; gentle fills
-    "Samai Thaqil":    ['D', '-', 't', 'T', '-', 'D', '-', 'T', 't', '-'],
-    # Jurjina D-TD-T-DT- (10-beat, res 8)
-    "Jurjina":         ['D', '-', 'T', 'D', '-', 'T', 't', 'D', 'T', 't'],
-    # Mudawwar Shami D--T-D--T-D-T-T----- (10-beat, res 8)
-    "Mudawwar Shami":  ['D', '-', 't', 'T', '-', 'D', '-', 't', 'T', '-',
-                        'D', '-', 'T', 't', 'T', '-', 't', '-', 't', '-'],
-    # Awis D-T-D--T-T- (11-beat, len 11, res 8)
-    "Awis":            ['D', '-', 'T', '-', 'D', '-', 't', 'T', 't', 'T', 't'],
-    # Murabba (13-beat, res 8)
-    "Murabba":         ['D', '-', 't', 'T', '-', 'D', '-', 'T', '-', 'D', '-', 'T', 't',
-                        'T', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', '-'],
-    # Mukhammas (16-beat, res 8) — long ceremonial cycle, restrained fills
-    "Mukhammas":       ['D', '-', '-', 't', 'T', '-', 'D', '-', 'T', '-', 't', '-',
-                        'D', '-', 'T', '-', 'D', '-', '-', 't', 'T', '-', '-', '-',
-                        'D', '-', 'T', 't', 'T', '-', 't', '-'],
+    "Samai Thaqil": list("D-tT-DDTt-"),
+    "Jurjina": list("DtTT-DtTt-"),
+    "Mudawwar Shami": list("DtT-DDDtTt"),
+    "Awis": list("DtTDtTTDDtT"),
+    "Murabba": list("D-T-t-D-tT-tT-T-t-T-T-D-t-"),
+    "Mukhammas": list("DtD-DtT-TtTTDtTT"),
+    "Aksak Semai": list("DtTT-DtTtT"),
+    "Zarafat": list("D-tT-tD-DDT-t"),
+    "Muhajjar": list("D-D-D-t-T-t-D-tT-tT-T-t-T-T-"),
+    "Shanbar Kabir": list("D-t-T-T-D-t-D-D-T-t-T-T-T-t-D-t-T-t-D-t-T-t-T-T-"),
 }
 
 

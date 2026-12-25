@@ -25,20 +25,20 @@ except Exception:  # pragma: no cover - allow standalone import in tests
 
 # (cents, English name, Arabic name). Tolerant matching picks the nearest.
 _INTERVALS = [
-    (0,    "unison",                  u"الجواب نفسه"),
+    (0,    "unison",                  u"أولى تامّة"),
     (50,   "quarter tone",            u"ربع نغمة"),
     (100,  "semitone",                u"نصف نغمة"),
     (150,  "three-quarter tone",      u"ثلاثة أرباع نغمة"),
     (200,  "whole tone",              u"نغمة كاملة"),
-    (250,  "neutral third (small)",   u"ثلاثة أنصاف وربع"),
+    (250,  "five-quarter tone",       u"خمسة أرباع نغمة"),
     (300,  "minor third",             u"ثالثة صغرى"),
     (350,  "neutral third",           u"ثالثة محايدة"),
     (400,  "major third",             u"ثالثة كبرى"),
     (450,  "neutral fourth",          u"رابعة محايدة"),
     (500,  "perfect fourth",          u"رابعة تامة"),
-    (550,  "augmented fourth (low)",  u"رابعة زائدة منخفضة"),
+    (550,  "half-sharp fourth",       u"رابعة زائدة ربع نغمة"),
     (600,  "tritone",                 u"رابعة زائدة"),
-    (650,  "diminished fifth (high)", u"خامسة ناقصة مرتفعة"),
+    (650,  "half-flat fifth",         u"خامسة ناقصة ربع نغمة"),
     (700,  "perfect fifth",           u"خامسة تامة"),
     (750,  "neutral sixth (low)",     u"سادسة محايدة منخفضة"),
     (800,  "minor sixth",             u"سادسة صغرى"),
@@ -110,11 +110,9 @@ _DEGREE_NAMES = [
 # roughly two octaves from yegah. These are what oud and qanun players call the
 # positions; we map a maqam's absolute pitch onto the nearest one for speech.
 _POSITION_NAMES = [
-    (-1200 + 0,    "Yegah",        u"يكاه"),
-    (-1200 + 200,  "Ushayran",     u"عشيران"),
-    (-1200 + 350,  "Iraq",         u"عراق"),
-    (-1200 + 400,  "Rast (low)",   u"راست منخفض"),
-    (-1200 + 500,  "Dukah (low)",  u"دوكاه منخفض"),
+    (-500,         "Yegah",        u"يكاه"),        # low G, a 4th below Rast
+    (-300,         "Ushayran",     u"عشيران"),
+    (-150,         "Iraq",         u"عراق"),
     (0,            "Rast",         u"راست"),
     (200,          "Dukah",        u"دوكاه"),
     (350,          "Sikah",        u"سيكاه"),
@@ -167,7 +165,7 @@ _JINS_LIB = {
     # identify_jins()/scale_to_steps(), which measure from the root.
     "Sikah":     ("Sikah",     u"سيكاه",   [0, 200, 400], 350),
     "Jiharkah":  ("Jiharkah",  u"جهاركاه", [0, 200, 400, 500, 700], 700),
-    "Athar Kurd":("Athar Kurd",u"أثر كرد", [0, 100, 400, 600, 700], 700),
+    "Athar Kurd":("Athar Kurd",u"أثر كرد", [0, 100, 300, 600, 700], 700),
     "Saba Zamzam":("Saba Zamzam", u"صبا زمزم", [0, 100, 300, 400], 400),
     "Mustaar":   ("Musta'ar",  u"مستعار",  [0, 250, 350], 350),
     "Lami":      ("Lami",      u"لامي",    [0, 100, 300, 500], 500),
@@ -190,6 +188,7 @@ def identify_jins(interval_steps, arabic=False, tolerance=40.0):
     its root, e.g. [0, 150, 300, 500]), return the best-matching jins name and a
     match score 0..1, or (None, 0)."""
     best = None
+    best_m = 0
     for key, (en, ar, steps, span) in _JINS_LIB.items():
         m = min(len(steps), len(interval_steps))
         if m < 3:
@@ -199,8 +198,10 @@ def identify_jins(interval_steps, arabic=False, tolerance=40.0):
             err += abs(steps[i] - interval_steps[i])
         avg = err / m
         score = max(0.0, 1.0 - avg / 200.0)
-        if best is None or score > best[1]:
+        # on a tie the jins that explains more notes wins
+        if best is None or score > best[1] or (score == best[1] and m > best_m):
             best = ((ar if arabic else en), score, key)
+            best_m = m
     if best is None or best[1] < (1.0 - tolerance / 200.0) * 0.5:
         return (None, 0.0, None)
     return best
@@ -217,7 +218,17 @@ def scale_to_steps(degrees_cents):
 
 def maqam_ajnas(maqam):
     """Return (lower_jins, upper_jins, join_cents) for a maqam dict, identified
-    from its degrees when not explicitly given. Each jins is (en, ar, key)."""
+    from its degrees when not explicitly given. Each jins is (name, score, key)."""
+    # Prefer what the maqam says about itself: guessing from the first notes
+    # called Sikah's root jins Rast and Athar Kurd's Kurd.
+    named = maqam.get("ajnas")
+    if named is None and "lower" in maqam and "upper" in maqam:
+        named = (maqam["lower"], maqam["upper"])
+    if named and _maq is not None:
+        keys = [_maq.jins_base(n) for n in named]
+        if all(k in _JINS_LIB for k in keys):
+            low, up = [(_JINS_LIB[k][0], 1.0, k) for k in keys]
+            return (low, up, maqam.get("join", 500))
     degs = maqam.get("deg", [])
     join = maqam.get("join", 500)
     # lower jins: from the tonic
@@ -258,7 +269,9 @@ def generate_sayr(maqam, register_octaves=1):
     family = _MAQAM_FAMILY.get(name)
     # documented descending / high-start sayr
     descending = name in ("Saba", "Saba Zamzam", "Sikah", "Huzam", "Iraq",
-                          "Bastanikar") or family in ("Sikah", "Hijazkar")
+                          "Bastanigar") or family == "Sikah" or name in (
+                              "Hijazkar", "Hijazkar Kurd", "Shadd Araban",
+                              "Suzidil", "Awj Ara")
     join = maqam.get("join", 500)
     ghammaz = 4
     for i, d in enumerate(degs):
@@ -373,11 +386,12 @@ def describe_maqam(maqam, arabic=False):
     ajnas, its ghammaz, the flavour of its scale, and its traditional mood."""
     low, up, join = maqam_ajnas(maqam)
     name = maqam.get("n", "?")
-    join_name = "fifth" if join >= 650 else "fourth"
+    join_name = "fifth" if join >= 650 else "fourth" if join >= 450 else "third"
     fam = maqam_family(name)
     mood = maqam_mood(name, arabic=arabic)
     if arabic:
-        join_ar = u"الخامسة" if join >= 650 else u"الرابعة"
+        join_ar = (u"الخامسة" if join >= 650 else
+                   u"الرابعة" if join >= 450 else u"الثالثة")
         parts = [u"مقام %s." % name]
         if fam:
             parts.append(u"من عائلة %s." % fam)
@@ -402,7 +416,8 @@ def describe_maqam(maqam, arabic=False):
 
 def _jins_ar(key):
     if _maq is not None and hasattr(_maq, "JINS_AR"):
-        return _maq.JINS_AR.get(key)
+        if key in _maq.JINS_AR:
+            return _maq.JINS_AR[key]
     info = _JINS_LIB.get(key)
     return info[1] if info else None
 
@@ -458,18 +473,23 @@ _MAQAM_MOOD = {
     "Athar Kurd":("mystery and gravity", u"الغموض والجدّيّة"),
     "Farahfaza":("gentle melancholy", u"الكآبة اللطيفة"),
     "Saba Zamzam":("plaintive sweetness", u"الحلاوة الشجيّة"),
-    "Bastanikar":("contemplation and sorrow", u"التأمّل والأسى"),
+    "Bastanigar":("contemplation and sorrow", u"التأمّل والأسى"),
 }
 
 # maqam family by lower jins (each maqam belongs to the family of its lower jins).
 _MAQAM_FAMILY = {
     "Rast": "Rast", "Suznak": "Rast", "Mahur": "Rast", "Nayruz": "Rast",
+    "Yakah": "Rast",
     "Bayati": "Bayati", "Bayati Shuri": "Bayati", "Husseini": "Bayati",
-    "Sikah": "Sikah", "Huzam": "Sikah", "Iraq": "Sikah", "Bastanikar": "Sikah",
+    "Bayati Husseini": "Bayati",
+    "Sikah": "Sikah", "Huzam": "Sikah", "Iraq": "Sikah", "Bastanigar": "Sikah",
+    "Awj Iraq": "Sikah", "Rahat al-Arwah": "Sikah",
+    "Shadd Araban": "Hijaz", "Suzidil": "Hijaz", "Awj Ara": "Hijaz",
     "Hijaz": "Hijaz", "Hijazkar": "Hijaz", "Zanjaran": "Hijaz",
     "Nahawand": "Nahawand", "Farahfaza": "Nahawand", "Ushaq Masri": "Nahawand",
     "Nikriz": "Nikriz", "Nawa Athar": "Nikriz",
-    "Kurd": "Kurd", "Athar Kurd": "Athar Kurd",
+    "Athar Kurd": "Nikriz",              # maqamworld.com, Nikriz family
+    "Kurd": "Kurd", "Hijazkar Kurd": "Kurd", "Lami": "Kurd",
     "Ajam": "Ajam", "Shawq Afza": "Ajam",
     "Saba": "Saba", "Saba Zamzam": "Saba",
 }
@@ -542,9 +562,9 @@ def compare_maqamat(name_a, name_b, arabic=False):
         parts = [u"%s و%s: " % (name_a, name_b)]
         parts.append(u"يتّفقان في %d من %d درجة. " % (same, n))
         if shared_low:
-            parts.append(u"ويشتركان في الجنس السفلي %s. " % la[1])
+            parts.append(u"ويشتركان في الجنس السفلي %s. " % (_jins_ar(la[2]) or la[0]))
         if shared_up:
-            parts.append(u"ويشتركان في الجنس العلوي %s. " % ua[1])
+            parts.append(u"ويشتركان في الجنس العلوي %s. " % (_jins_ar(ua[2]) or ua[0]))
         if not diffs:
             parts.append(u"وسلّمهما متطابق في هذه المساحة.")
         else:

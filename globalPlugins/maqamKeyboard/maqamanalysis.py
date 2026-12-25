@@ -187,7 +187,9 @@ def analyze_notes(notes):
     total = sum(hist.values())
     evidence = _tonic_evidence(notes)
     results = []
-    note_names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    note_names = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+    pitch_class = {"C": 0, "D": 200, "E": 400, "F": 500, "G": 700, "A": 900,
+                   "Bb": 1000, "B": 1100}
     for maqam in _maq.MAQAMS:
         best_for_maqam = None
         # try every tonic (every 100 cents) plus quarter-tone tonics (+50)
@@ -196,10 +198,14 @@ def analyze_notes(notes):
                 tonic_cents = semitone * 100.0 + micro
                 s = _score_maqam_at_tonic(hist, total, maqam, tonic_cents,
                                           tonic_evidence=evidence)
+                # Several maqamat are one scale on different notes (Suzidil, Shadd
+                # Araban, Hijazkar): the one written on this tonic breaks the tie.
+                home = pitch_class.get(maqam["tonic"], 0) + maqam.get("tonicCents", 0)
+                if s > 0 and home == tonic_cents:
+                    s += 0.005
                 if best_for_maqam is None or s > best_for_maqam[0]:
-                    tname = note_names[semitone]
-                    if micro:
-                        tname += " half-sharp"
+                    tname = (note_names[(semitone + 1) % 12] + " half-flat"
+                             if micro else note_names[semitone])
                     best_for_maqam = (s, tname)
         results.append((maqam["n"], best_for_maqam[0], best_for_maqam[1]))
     results.sort(key=lambda r: r[1], reverse=True)
@@ -209,7 +215,7 @@ def analyze_notes(notes):
 def detect_maqam(score):
     """Top-level: the single most likely maqam for the whole Score, with its
     confidence and the runner-up alternatives."""
-    notes = score.all_notes()
+    notes = score.pitched_notes()
     ranked = analyze_notes(notes)
     if not ranked:
         return {"maqam": None, "confidence": 0.0, "alternatives": []}
@@ -229,7 +235,7 @@ def detect_modulations(score, window_seconds=8.0, hop_seconds=4.0):
 
     Returns a list of segments: {maqam, tonic, start, end, confidence}.
     """
-    notes = score.all_notes()
+    notes = score.pitched_notes()
     if not notes:
         return []
     total_seconds = score.ticks_to_seconds(score.length_ticks())
@@ -286,13 +292,15 @@ def detect_modulations(score, window_seconds=8.0, hop_seconds=4.0):
             segments[-1]["confidence"] = max(segments[-1]["confidence"], round(conf, 3))
         else:
             if segments:
-                segments[-1]["end"] = round(start, 1)
+                segments[-1]["end"] = round(min(start, segments[-1]["_raw_end"]), 1)
             segments.append({"maqam": maqam, "tonic": tonic,
                             "start": round(start, 1), "end": round(end, 1),
                             "_raw_end": end, "confidence": round(conf, 3)})
     cleaned = []
-    for seg in segments:
-        seg["end"] = round(seg.pop("_raw_end"), 1)
+    for i, seg in enumerate(segments):
+        raw_end = seg.pop("_raw_end")
+        if i == len(segments) - 1:       # the others were cut at the next start
+            seg["end"] = round(raw_end, 1)
         if seg["end"] - seg["start"] >= 1.0:
             cleaned.append(seg)
     return cleaned
