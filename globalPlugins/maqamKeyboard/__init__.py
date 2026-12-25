@@ -7776,7 +7776,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.cur_lower = data.get("lower")
         self.cur_upper = data.get("upper")
         self.cur_join = data.get("join")
-        self.bpm = number("bpm", 100, 20, 300)
+        self.bpm = number("bpm", 100, 40, 240)
         self.iqa_index = number("iqa", 0, 0, len(IQ.IQAAT) - 1)
         # instrument depends on engine
         if getattr(self, "_sf_active", False):
@@ -8087,7 +8087,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             # what made the 9/8, 10/8 and similar cycles come out wrong.
             res = iq.get("res", 8)
             per_beat = max(1, int(res) // 4)
-            interval = (60.0 / max(50, self.bpm)) / per_beat
+            interval = (60.0 / max(40, self.bpm)) / per_beat
             if step == 1:
                 due += interval
             due = self._wait_beat(stop, due, interval)
@@ -8225,7 +8225,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 else:
                     self.synth.play_tone(880.0, partials=[1], decay=0.05, amp=0.18 * cvol)
             beat += 1
-            interval = 60.0 / max(50, self.bpm)
+            interval = 60.0 / max(40, self.bpm)
             if beat == 1:
                 due += interval
             due = self._wait_beat(stop, due, interval)
@@ -8266,7 +8266,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         degs = MAQ.active_degrees(m, self.cur_lower, self.cur_upper, self.cur_join)
         n = len(degs)
         seq = list(range(n + 1)) + list(range(n - 1, -1, -1))  # up an octave then down
-        step_time = 60.0 / max(50, self.bpm) / 2.0
+        step_time = 60.0 / max(40, self.bpm) / 2.0
         speak = getattr(self, "scale_speak", True)
         for s in seq:
             if not self.play_mode:
@@ -8292,7 +8292,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # rooted phrases differ slightly for 7-note scales; clamp to range.
         contour = [0, 1, 0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5, 4, 6, n, 6, 5, 4, 2, 1, 0]
         contour = [d for d in contour if d <= n]
-        beat = 60.0 / max(50, self.bpm) / 2.0
+        beat = 60.0 / max(40, self.bpm) / 2.0
         # give the phrase a little rhythmic life: lengthen the resting points
         self._msg(_("Phrase for {name}").format(name=m["n"]))
         for i, d in enumerate(contour):
@@ -8491,19 +8491,9 @@ class _MidiToolsHost(object):
             pass
 
     def toggle_loop(self):
-        p = self._p
-        p._loop_playback = not p._loop_playback
-        player = p._session_player
-        if player is not None:
-            # a piece that is already playing has to hear about it too
-            if p._loop_playback:
-                p._loop_score_ref = (self._solo_score if self._solo_index is not None
-                                     else None) or p._loaded_score
-            try:
-                player.on_finished = p._on_loop_finished if p._loop_playback else None
-            except Exception:
-                pass
-        return p._loop_playback
+        # read again each time a piece ends, so it applies to what is playing
+        self._p._loop_playback = not self._p._loop_playback
+        return self._p._loop_playback
 
     def _score(self):
         return self._p._current_recording_score()
@@ -8609,20 +8599,19 @@ class _MidiToolsHost(object):
                 solo, prefer_soundfont=getattr(self._p, "soundfont_for_midi", True))
         except Exception:
             return False
-        self._solo_index, self._solo_of, self._solo_score = index, score, solo
+        self._solo_index, self._solo_of = index, score
         return True
 
     # which track is soloed, of which piece: opening another file ends a solo
     _solo_index = None
     _solo_of = None
-    _solo_score = None
 
     def play_all_tracks(self):
         """Play the whole loaded piece again (undo any solo)."""
         score = self._p._loaded_score
         if score is None:
             return False
-        self._solo_index = self._solo_of = self._solo_score = None
+        self._solo_index = self._solo_of = None
         try:
             self._p._play_loaded_score(
                 score, prefer_soundfont=getattr(self._p, "soundfont_for_midi", True))
@@ -9519,7 +9508,7 @@ if _HAVE_GUI:
             # label and value (e.g. "Default tempo 100"), whereas a slider was
             # being read as a bare number with no name.
             self.tempoSlider = helper.addLabeledControl(
-                _("Default &tempo (BPM):"), wx.SpinCtrl, min=50, max=180,
+                _("Default &tempo (BPM):"), wx.SpinCtrl, min=40, max=240,
                 initial=conf["tempo"])
 
             self.volumeSlider = helper.addLabeledControl(
