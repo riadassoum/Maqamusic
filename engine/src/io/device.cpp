@@ -10,6 +10,8 @@
 #define MA_NO_JACK
 #include "miniaudio.h"
 #include "core/graph.h"
+#include "latency.h"
+#include "wasapi.h"
 
 namespace mq {
 
@@ -25,6 +27,11 @@ struct Device::Impl {
     float* inPtr[16];
     int inCh = 0, rate = 48000, slack = 0;
     int64_t lastNs = 0;
+    std::atomic<int64_t> worst{0};
+#ifdef _WIN32
+    WasapiOut fast;
+    bool useFast = false;
+#endif
 
     static void data(ma_device* d, void* out, const void* in, ma_uint32 frames) {
         auto* p = (Impl*)d->pUserData;
@@ -32,6 +39,7 @@ struct Device::Impl {
         float* o = (float*)out;
         // A callback that starts later than the hardware can bridge was heard as a gap.
         int64_t t = nowNs();
+        if (p->lastNs && t - p->lastNs > p->worst.load(std::memory_order_relaxed)) p->worst.store(t - p->lastNs, std::memory_order_relaxed);
         if (p->lastNs && (double)(t - p->lastNs) * 1e-9 * p->rate > (double)frames + p->slack) p->owner->xruns_.fetch_add(1, std::memory_order_relaxed);
         p->lastNs = t;
         while (frames > 0) {
@@ -144,8 +152,36 @@ bool Device::open(const DeviceRequest& rq, Callback cb, std::string& err) {
     close();
     rq_ = rq;
     Impl& p = *p_;
-    if (!p.openContext(rq.type, err)) return false;
     p.cb = std::move(cb);
+#ifdef _WIN32
+    // Playback in shared mode goes our own way. Should that fail for any reason,
+    // miniaudio still gets its try: two chances of a sound are better than one.
+    if ((rq.type.empty() || rq.type == "wasapi") && !rq.wantInput && !rq.exclusive && rq.rate == 0) {
+        WasapiRequest w;
+        bool found = true;
+        if (!rq.output.empty() && rq.output != "default") {
+            w.output = rq.output;
+            if (rq.output.compare(0, 2, "{0") != 0) {           // a name, not an id
+                found = false;
+                for (auto& t : list()) if (t.type == "wasapi") for (auto& e : t.outputs) if (!found && e.name == rq.output) { w.output = e.id; found = true; }
+            }
+        }
+        w.period = rq.block;
+        w.queueMs = rq.queueMs < 0 ? 5 : rq.queueMs;
+        w.raw = rq.raw;
+        w.classic = rq.classic;
+        w.adaptive = rq.adaptive;
+        std::string why;
+        if (found && p.fast.open(w, [this](float* l, float* r, int n) { p_->cb(nullptr, 0, l, r, n); }, why)) {
+            p.useFast = true;
+            describe();
+            lost_ = false;
+            return true;
+        }
+        if (found && !why.empty()) fprintf(stderr, "low-latency output: %s\n", why.c_str());
+    }
+#endif
+    if (!p.openContext(rq.type, err)) return false;
     ma_device_id outId{}, inId{};
     bool haveOut = false, haveIn = false;
     auto wanted = [](const std::string& s) { return !s.empty() && s != "default"; };
@@ -236,6 +272,13 @@ bool Device::open(const DeviceRequest& rq, Callback cb, std::string& err) {
     return true;
 }
 bool Device::start(std::string& err) {
+#ifdef _WIN32
+    if (p_->useFast) {
+        if (p_->fast.start(err)) return true;
+        close();
+        return false;
+    }
+#endif
     ma_result r = ma_device_start(&p_->dev);
     if (r == MA_SUCCESS) return true;
     err = std::string("The audio device did not start: ") + ma_result_description(r) + ".";
@@ -244,9 +287,77 @@ bool Device::start(std::string& err) {
 }
 void Device::close() {
     closing_ = true;
+#ifdef _WIN32
+    if (p_->useFast) { p_->fast.close(); p_->useFast = false; }
+#endif
     if (p_->devOk) { ma_device_uninit(&p_->dev); p_->devOk = false; }
     info_ = DeviceInfo{};
     lost_ = false;
+}
+
+void Device::describe() {
+#ifdef _WIN32
+    const WasapiInfo& w = p_->fast.info();
+    info_ = DeviceInfo{};
+    info_.open = true;
+    info_.type = "wasapi";
+    info_.name = w.name;
+    info_.id = w.id;
+    info_.path = w.path;
+    info_.rate = w.rate;
+    info_.block = w.period;
+    info_.minBlock = w.minPeriod;
+    info_.maxBlock = w.maxPeriod;
+    info_.buffer = w.buffer;
+    info_.outLatency = p_->fast.queue();
+    info_.afterMs = w.streamLatencyMs;
+    info_.raw = w.raw;
+    info_.adaptive = rq_.adaptive;
+    info_.proAudio = p_->fast.proAudio();
+#endif
+}
+bool Device::lost() const {
+#ifdef _WIN32
+    if (p_->useFast) return p_->fast.lost();
+#endif
+    return lost_.load();
+}
+uint64_t Device::xruns() const {
+#ifdef _WIN32
+    if (p_->useFast) return p_->fast.glitches();
+#endif
+    return xruns_.load();
+}
+double Device::measuredMs() const {
+#ifdef _WIN32
+    if (p_->useFast) return p_->fast.measuredMs();
+#endif
+    return 0;
+}
+double Device::worstWakeMs() {
+#ifdef _WIN32
+    if (p_->useFast) return p_->fast.worstWakeMs();
+#endif
+    return (double)p_->worst.exchange(0) * 1e-6;
+}
+Device::Poll Device::poll(bool& moved) {
+    moved = false;
+#ifdef _WIN32
+    if (p_->useFast && !p_->fast.lost()) {
+        if (p_->fast.moved()) { moved = true; return Poll::Reopen; }
+        info_.proAudio = p_->fast.proAudio();
+        if (p_->fast.grew()) {
+            int q = p_->fast.queue();
+            rq_.queueMs = 1000.0 * q / info_.rate;
+            if (q <= info_.buffer) { describe(); return Poll::Tuned; }
+            // The card's buffer is full: only a longer period gives more room.
+            rq_.block = std::min(std::max(info_.maxBlock, info_.block), info_.block * 2);
+            if (rq_.block == info_.block) rq_.classic = true;
+            return Poll::Reopen;
+        }
+    }
+#endif
+    return Poll::Nothing;
 }
 
 }  // namespace mq

@@ -1,6 +1,7 @@
 #include "engine.h"
 #include <cstring>
 #include "dsp/builtin.h"
+#include "dsp/liveboard.h"
 #include "hostglue.h"
 #include "recorder.h"
 #include "render.h"
@@ -81,9 +82,11 @@ Engine::Engine(Emit emit, int workers) : emit_(std::move(emit)) {
     if (workers < 0) workers = clamp((int)std::thread::hardware_concurrency() - 1, 0, 3);
     proc_ = std::make_unique<Processor>(workers);
     proc_->loudness.prepare(rate_);
+    board_ = std::make_unique<LiveBoard>();
     dev_ = std::make_unique<Device>();
     stream_ = std::make_unique<Streamer>(*proc_);
     rec_ = std::make_unique<Recorder>(*proc_);
+    stretcher_ = std::make_unique<Stretcher>();
     glue_ = std::make_unique<HostGlue>();
     glue_->init(emit_);
     projectReset({});
@@ -114,7 +117,7 @@ const std::unordered_map<std::string, Engine::Handler>& Engine::table() {
         {"fx.state", &Engine::fxState}, {"fx.file", &Engine::fxFile}, {"fx.editor", &Engine::fxEditor}, {"fx.meter", &Engine::fxMeter},
         {"transport.play", &Engine::play}, {"transport.stop", &Engine::stop}, {"transport.pause", &Engine::pause}, {"transport.locate", &Engine::locate},
         {"transport.record", &Engine::record}, {"transport.status", &Engine::status},
-        {"live.note", &Engine::liveNote}, {"live.bend", &Engine::liveBend}, {"live.cc", &Engine::liveCc}, {"live.panic", &Engine::livePanic},
+        {"live.note", &Engine::liveNote}, {"live.bend", &Engine::liveBend}, {"live.cc", &Engine::liveCc}, {"live.panic", &Engine::livePanic}, {"live.board", &Engine::liveBoard},
         {"meter.get", &Engine::meterGet}, {"meter.reset", &Engine::meterReset},
         {"render.start", &Engine::renderStart}, {"render.cancel", &Engine::renderCancel},
         {"file.info", &Engine::fileInfo}, {"file.peaks", &Engine::filePeaks}, {"file.analyse", &Engine::fileAnalyse},
@@ -213,6 +216,10 @@ json Engine::deviceOpen(const json& p) {
     if (rq.rate && rq.rate < 8000) rq.rate = 8000;
     rq.block = clamp(jint(p, "block", 0), 0, 8192);
     rq.exclusive = jbool(p, "exclusive", false);
+    rq.queueMs = clamp(jnum(p, "queue", -1), -1.0, 100.0);
+    rq.adaptive = jbool(p, "adaptive", true);
+    rq.raw = jbool(p, "raw", false);
+    rq.classic = jbool(p, "classic", false);
     if (rec_->active()) stop({});
     if (dev_->info().open && proc_->state() != PlayState::Stopped) stopBeat_ = beatOf(proc_->heardPosition());
     dev_->close();
@@ -220,14 +227,18 @@ json Engine::deviceOpen(const json& p) {
     retries_ = 0;
     reopen_ = false;
     std::string err;
-    if (!dev_->open(rq, [this](const float* const* in, int ch, float* l, float* r, int n) { proc_->process(in, ch, l, r, n); }, err)) throw ApiError{"device_failed", err};
+    if (!openDevice(rq, err)) throw ApiError{"device_failed", err};
+    return deviceStatus({});
+}
+bool Engine::openDevice(const DeviceRequest& rq, std::string& err) {
+    if (!dev_->open(rq, [this](const float* const* in, int ch, float* l, float* r, int n) { proc_->process(in, ch, l, r, n); board_->mix(l, r, n); }, err)) return false;
     const DeviceInfo& i = dev_->info();
     virtual_ = false;
     proc_->setOffline(false);
+    board_->prepare(i.rate);
     setRate(i.rate, i.outLatency, i.inLatency);
     flush();
-    if (!dev_->start(err)) throw ApiError{"device_failed", err};
-    return deviceStatus({});
+    return dev_->start(err);
 }
 json Engine::deviceClose(const json&) {
     requireIdle();
@@ -242,10 +253,41 @@ json Engine::deviceStatus(const json&) {
     json r = {{"open", i.open}, {"rate", i.open ? i.rate : (int)rate_}, {"block", i.block}, {"latencyMs", i.open ? 1000.0 * i.outLatency / i.rate : 0.0},
               {"inputLatencyMs", i.open ? 1000.0 * i.inLatency / i.rate : 0.0}, {"cpu", 100.0 * proc_->load()}, {"xruns", dev_->xruns()}, {"starved", proc_->starved()},
               {"type", i.type}, {"name", i.name}, {"input", i.inputName}, {"inputs", i.inputChannels}, {"exclusive", i.exclusive}, {"path", i.path},
+              {"id", i.id}, {"minBlock", i.minBlock}, {"maxBlock", i.maxBlock}, {"buffer", i.buffer}, {"raw", i.raw}, {"adaptive", i.adaptive}, {"proAudio", i.proAudio},
+              {"afterMs", i.afterMs}, {"measuredMs", dev_->measuredMs()}, {"wakeMaxMs", dev_->worstWakeMs()},
               {"pluginLatencyMs", proc_->snapshot() ? 1000.0 * proc_->snapshot()->latency / rate_ : 0.0}};
     return r;
 }
 void Engine::checkDevice() {
+    bool moved = false;
+    switch (dev_->poll(moved)) {
+    case Device::Poll::Nothing: break;
+    case Device::Poll::Tuned: {
+        proc_->setLatency(dev_->info().outLatency, dev_->info().inLatency);
+        json e = deviceStatus({});
+        e["ev"] = "device.tuned";
+        emit_(e);
+        break;
+    }
+    case Device::Poll::Reopen: {
+        if (render_) break;
+        if (proc_->state() != PlayState::Stopped) stopBeat_ = beatOf(proc_->heardPosition());
+        DeviceRequest rq = dev_->request();
+        dev_->close();
+        std::string err;
+        if (openDevice(rq, err)) {
+            json e = deviceStatus({});
+            e["ev"] = moved ? "device.changed" : "device.tuned";
+            emit_(e);
+        } else {
+            emit_({{"ev", "device.lost"}, {"name", ""}});
+            reopen_ = true;
+            retries_ = 0;
+            retryAt_ = nowNs() + 300000000;
+        }
+        break;
+    }
+    }
     if (dev_->takeRerouted()) emit_({{"ev", "device.changed"}, {"name", dev_->info().name}});
     if (dev_->info().open && dev_->lost()) {
         if (proc_->state() != PlayState::Stopped) stopBeat_ = beatOf(proc_->heardPosition());
@@ -264,12 +306,7 @@ void Engine::checkDevice() {
     if (retries_ >= 2) { rq.output.clear(); rq.exclusive = false; rq.block = 0; rq.rate = 0; }
     if (retries_ >= 4) { rq.wantInput = false; rq.input.clear(); }
     std::string err;
-    bool ok = dev_->open(rq, [this](const float* const* in, int ch, float* l, float* r, int n) { proc_->process(in, ch, l, r, n); }, err);
-    if (ok) {
-        setRate(dev_->info().rate, dev_->info().outLatency, dev_->info().inLatency);
-        flush();
-        ok = dev_->start(err);
-    }
+    bool ok = openDevice(rq, err);
     if (ok) {
         reopen_ = false;
         json e = deviceStatus({});
@@ -412,6 +449,7 @@ void Engine::parseTrack(TrackDef& t, const json& j) {
         SendDef d{jstr(s, "to"), jnum(s, "level", 0), jbool(s, "pre", false), jbool(s, "sidechain", false)};
         if (!d.to.empty()) t.sends.push_back(d);
     }
+    const std::vector<ClipDef> old = std::move(t.clips);       // keeps stretched copies that are still wanted
     t.clips.clear();
     for (auto& c : jget(j, "clips")) {
         if (!c.is_object()) continue;
@@ -430,6 +468,14 @@ void Engine::parseTrack(TrackDef& t, const json& j) {
         d.fadeIn = std::max(0.0, jnum(c, "fadeIn", 0));
         d.fadeOut = std::max(0.0, jnum(c, "fadeOut", 0));
         d.file = jstr(c, "file");
+        d.id = jstr(c, "id");
+        d.stretch = clamp(jnum(c, "stretch", 1), 0.25, 4.0);
+        d.pitch = clamp(jnum(c, "pitch", 0), -2400.0, 2400.0);
+        const double factor = d.stretch * d.pitchRatio();
+        if (d.audio && !d.file.empty() && std::fabs(factor - 1) > 1e-7) {
+            d.twin = stretcher_->get(d.file, factor);
+            d.told = d.twin->state != Stretcher::Working;
+        }
         const json& notes = jget(c, "notes");
         if (notes.is_array()) d.notes.reserve(notes.size());
         for (auto& n : notes) {
@@ -507,7 +553,10 @@ json Engine::trackPut(const json& q) {
     routes(&w, id);
     updateAudible();
     touch();
-    return {{"warnings", w}};
+    json r = {{"warnings", w}}, busy = json::array();
+    for (auto& c : t->clips) if (!c.told) busy.push_back(c.id);
+    if (!busy.empty()) r["preparing"] = busy;
+    return r;
 }
 json Engine::trackRemove(const json& p) {
     TrackDef& t = track(p, "id");
@@ -570,15 +619,27 @@ std::shared_ptr<const TrackSeq> Engine::compileSeq(TrackDef& t, double rate) {
         double end = c.pos + c.len;
         if (c.audio) {
             std::string err;
-            auto s = c.file.empty() ? nullptr : source(c.file, err);
+            std::shared_ptr<AudioSource> s;
+            double longer = 1;
+            if (c.twin) {
+                int st = c.twin->state;
+                if (st == Stretcher::Working) continue;          // silent until checkStretched() hears of it
+                err = c.twin->err;
+                if (st == Stretcher::Ready) s = source(c.twin->file, err);
+                // The copy is deleted with its last user, and only after the file is closed.
+                if (s) s = std::shared_ptr<AudioSource>(s.get(), [s, twin = c.twin](AudioSource*) mutable { s.reset(); twin.reset(); });
+                longer = c.twin->factor;
+            } else if (!c.file.empty()) {
+                s = source(c.file, err);
+            }
             if (!s) { t.warnings.push_back(err.empty() ? "An audio clip names no file." : err); continue; }
             AudioClipRt a{};
             a.start = frame(c.pos);
             a.end = frame(end);
             a.src = s;
-            a.offset = c.offset * s->rate;
+            a.offset = c.offset * s->rate * longer;
             if (std::fabs(a.offset - std::round(a.offset)) < 1e-3) a.offset = std::round(a.offset);  // 0.1 s times 48000 is not quite whole
-            a.ratio = clamp(c.rate * s->rate / rate, 0.001, 16.0);
+            a.ratio = clamp(c.rate * c.pitchRatio() * s->rate / rate, 0.001, 64.0);
             a.gain = (float)dbToGain(c.gain);
             a.fadeIn = frame(c.pos + std::min(c.fadeIn, c.len)) - a.start;
             a.fadeOut = a.end - frame(end - std::min(c.fadeOut, c.len));
@@ -1026,6 +1087,12 @@ static bool liveCommand(const std::string& m, const json& p, double tune, Comman
 }
 bool Engine::fastLive(const std::string& m, const json& p) {
     if (m.compare(0, 5, "live.") != 0) return false;
+    if (m == "live.board") {
+        // Its own queue, its own order: nothing the project does holds it up.
+        if (!LiveBoard::quick(p)) return false;
+        try { board_->command(p, nowNs()); } catch (const std::exception& e) { fprintf(stderr, "live: %s\n", e.what()); }
+        return true;
+    }
     if (rendering_.load()) return true;             // nothing would sound; dropping beats a burst afterwards
     // Order matters more than speed: once one waits in the main queue, the
     // rest follow it, or a note-off could overtake its note-on.
@@ -1064,6 +1131,13 @@ json Engine::liveCc(const json& p) {
     proc_->send(c);
     return json::object();
 }
+json Engine::liveBoard(const json& p) {
+    if (!LiveBoard::quick(p)) {
+        try { return board_->command(p, nowNs()); } catch (const std::runtime_error& e) { throw ApiError{"live_failed", e.what()}; }
+    }
+    fastLive("live.board", p);
+    return json::object();
+}
 json Engine::livePanic(const json&) {
     if (render_) return json::object();
     Command c;
@@ -1091,6 +1165,8 @@ json Engine::meterGet(const json& p) {
             e["lufsI"] = proc_->loudness.integrated();
             e["truePeak"] = proc_->loudness.truePeakDb();
         }
+        for (auto& f : t->fx)
+            if (auto* b = dynamic_cast<Builtin*>(f->rt->plug.get())) if (b->reducesGain()) e["reduction"][f->id] = f->rt->bypass ? 0.0 : std::max(0.0, b->reductionDb());
         r[t->id] = e;
     }
     return r;
@@ -1135,6 +1211,14 @@ json Engine::renderStart(const json& p) {
     int rate = clamp(jint(p, "rate", (int)rate_), 8000, 384000);
     if (rec_->active()) throw ApiError{"recording", "A recording is running."};
     if (proc_->state() != PlayState::Stopped) stop({});
+    // A render must not leave out a clip that is still being stretched.
+    for (auto& t : tracks_)
+        for (auto& c : t->clips) {
+            if (!c.twin || c.mute) continue;
+            stretcher_->wait(*c.twin);
+            if (c.twin->state == Stretcher::Failed) throw ApiError{"bad_file", "A clip of " + t->name + " could not be stretched: " + c.twin->err};
+        }
+    checkStretched();
     flush();
     s.job = nextJob_++;
     s.oldRate = rate_;
@@ -1226,7 +1310,23 @@ void Engine::finishRender() {
 
 // ---- housekeeping ----------------------------------------------------------------
 
+// Clips whose stretched copy has been finished start to sound.
+void Engine::checkStretched() {
+    if (!stretcher_->finished()) return;
+    for (auto& t : tracks_)
+        for (auto& c : t->clips) {
+            if (c.told || c.twin->state == Stretcher::Working) continue;
+            c.told = true;
+            t->seq.reset();
+            touch();
+            if (c.twin->state == Stretcher::Ready) emit_({{"ev", "clip.ready"}, {"track", t->id}, {"clip", c.id}});
+            else emit_({{"ev", "clip.failed"}, {"track", t->id}, {"clip", c.id}, {"e", c.twin->err}});
+        }
+}
+
 void Engine::idle() {
+    if (!rendering_) checkStretched();
+    board_->idle();
     if (dirty_) flush();
     proc_->collect();
     glue_->idle();

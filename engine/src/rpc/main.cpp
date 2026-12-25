@@ -6,6 +6,7 @@
 #include <iostream>
 #include "core/engine.h"
 #include "core/hostglue.h"
+#include "io/ring.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
@@ -112,32 +113,36 @@ int engineMain() {
     bool closing = false;
     {
         Engine engine(send);
+        // Runs on the reader's thread and on the one behind the shared memory.
+        auto handle = [&](std::string& line) {
+            while (!line.empty() && (line.back() == '\n' || line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            if (line.empty()) return true;
+            json j = json::parse(line, nullptr, false);
+            Request r;
+            if (!j.is_object()) {
+                r.error = "The line is not a JSON object.";
+            } else {
+                r.id = jget(j, "id");
+                r.method = jstr(j, "m");
+                if (j.contains("p")) r.params = std::move(j["p"]);
+                if (r.method.compare(0, 5, "live.") == 0) {
+                    std::lock_guard<std::mutex> g(gate);
+                    if (closing) return false;
+                    if (engine.fastLive(r.method, r.params)) {
+                        if (!r.id.is_null()) send({{"id", r.id}, {"ok", true}, {"r", json::object()}});
+                        return true;
+                    }
+                    r.live = true;
+                    engine.forwardedLive();
+                }
+            }
+            in.put(std::move(r));
+            return true;
+        };
+        NoteRing ring;
         std::thread reader([&] {
             std::string line;
-            while (readLine(line)) {
-                while (!line.empty() && (line.back() == '\n' || line.back() == '\r' || line.back() == ' ')) line.pop_back();
-                if (line.empty()) continue;
-                json j = json::parse(line, nullptr, false);
-                Request r;
-                if (!j.is_object()) {
-                    r.error = "The line is not a JSON object.";
-                } else {
-                    r.id = jget(j, "id");
-                    r.method = jstr(j, "m");
-                    if (j.contains("p")) r.params = std::move(j["p"]);
-                    if (r.method.compare(0, 5, "live.") == 0) {
-                        std::lock_guard<std::mutex> g(gate);
-                        if (closing) return;
-                        if (engine.fastLive(r.method, r.params)) {
-                            if (!r.id.is_null()) send({{"id", r.id}, {"ok", true}, {"r", json::object()}});
-                            continue;
-                        }
-                        r.live = true;
-                        engine.forwardedLive();
-                    }
-                }
-                in.put(std::move(r));
-            }
+            while (readLine(line)) if (!handle(line)) return;
             in.eof = true;
             in.signal();
             // A plug-in that hangs must not keep the engine alive after NVDA.
@@ -153,6 +158,11 @@ int engineMain() {
                 auto bad = [&](const std::string& code, const std::string& text) { a["ok"] = false; a["e"] = text; a["code"] = code; };
                 try {
                     if (!r.error.empty()) bad("bad_json", r.error);
+                    else if (r.method == "engine.ring") {
+                        std::string why;
+                        if (!ring.open(jstr(r.params, "name"), (size_t)jnum(r.params, "size", 65536), [&](std::string& l) { handle(l); }, why)) bad("ring_failed", why);
+                        else a["r"] = json::object();
+                    }
                     else a["r"] = engine.call(r.method, r.params);
                 } catch (const ApiError& e) {
                     bad(e.code, e.text);
@@ -184,6 +194,7 @@ int engineMain() {
             std::lock_guard<std::mutex> g(gate);
             closing = true;
         }
+        ring.close();
         reader.detach();
         std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(5)); std::_Exit(0); }).detach();
     }

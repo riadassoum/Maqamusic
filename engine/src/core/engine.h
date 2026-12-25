@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <vector>
 #include "graph.h"
+#include "stretch.h"
 #include "io/device.h"
 #include "json.hpp"
 
@@ -41,7 +42,11 @@ struct ClipDef {
     double transpose = 0, rate = 1, gain = 0, fadeIn = 0, fadeOut = 0;
     std::vector<MidiNoteDef> notes;
     std::vector<MidiCcDef> ccs;
-    std::string file;
+    std::string file, id;
+    double stretch = 1, pitch = 0;         // length factor, cents
+    std::shared_ptr<Stretcher::Item> twin; // the stretched copy, when one is needed
+    bool told = true;                      // the client knows how the copy went
+    double pitchRatio() const { return centsToRatio(pitch); }
 };
 struct LaneDef { std::string target; struct Pt { double beat, value; uint8_t shape; }; std::vector<Pt> pts; };
 struct SendDef { std::string to; double level = 0; bool pre = false, sidechain = false; };
@@ -79,6 +84,7 @@ class Streamer;
 class Recorder;
 class RenderJob;
 struct HostGlue;
+class LiveBoard;
 
 class Engine {
 public:
@@ -116,7 +122,7 @@ private:
     json fxParams(const json&); json fxParam(const json&); json fxTuning(const json&); json fxPresets(const json&); json fxPreset(const json&);
     json fxState(const json&); json fxFile(const json&); json fxEditor(const json&); json fxMeter(const json&);
     json play(const json&); json stop(const json&); json pause(const json&); json locate(const json&); json record(const json&); json status(const json&);
-    json liveNote(const json&); json liveBend(const json&); json liveCc(const json&); json livePanic(const json&);
+    json liveNote(const json&); json liveBend(const json&); json liveCc(const json&); json livePanic(const json&); json liveBoard(const json&);
     json meterGet(const json&); json meterReset(const json&);
     json renderStart(const json&); json renderCancel(const json&);
     json fileInfo(const json&); json filePeaks(const json&); json fileAnalyse(const json&);
@@ -144,14 +150,17 @@ private:
     void startTransport(const json& p, bool record);
     void emitState();
     void checkDevice();
+    bool openDevice(const DeviceRequest& rq, std::string& err);   // opens, prepares everything for its rate, starts
     json paramJson(FxEntry& e, uint32_t index, double v);
     void pollPlugins();
     void readRecorded();
     void finishRender();
     void requireIdle() const;
+    void checkStretched();
 
     Emit emit_;
     std::unique_ptr<Processor> proc_;
+    std::unique_ptr<LiveBoard> board_;                    // outlives the device, whose callback plays it
     std::unique_ptr<Device> dev_;
     std::unique_ptr<Streamer> stream_;
     std::unique_ptr<Recorder> rec_;
@@ -172,6 +181,7 @@ private:
     std::unordered_map<std::string, std::shared_ptr<FxEntry>> fx_;
     std::unordered_map<std::string, std::shared_ptr<SendRt>> edges_;
     std::unordered_map<std::string, std::weak_ptr<AudioSource>> sources_;
+    std::unique_ptr<Stretcher> stretcher_;
     uint32_t nextUid_ = 1;
     int nextJob_ = 1;
     int shownState_ = -1;
