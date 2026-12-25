@@ -255,7 +255,7 @@ def test_arrangement():
     a.copy_track_settings(s)
     a.place(clip, 0)
     sec = a.add_section("A", 0, 960)
-    regions, _ = a.duplicate_section(sec, at_tick=480)    # used to add copies for ever
+    regions, _ = a.duplicate_section(sec, at_tick=480)    # used to copy its own copy
     assert len(regions) == 1 and len(a.regions) == 2
     assert a.flatten().tracks[0].program == 40
 
