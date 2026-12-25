@@ -233,6 +233,11 @@ class Menu(Base):
                 self.assertIsNone(it.GetAccel(), it.GetItemLabel())
         self.assertGreater(n, 100)
 
+    def test_the_panel_has_no_name_to_be_read_out(self):
+        for c in every(self.open()):
+            if type(c) is wx.Panel:
+                self.assertEqual((c.GetName(), c.GetLabel()), ("", ""))
+
     def test_a_choice_closes_the_menu_and_runs(self):
         closed = []
         win = self.open(lambda: closed.append(1))

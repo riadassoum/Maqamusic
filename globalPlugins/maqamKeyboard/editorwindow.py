@@ -657,6 +657,12 @@ if _HAVE_WX:
                 pass
 
 
+    def _nameless_panel(parent):
+        """wx calls a panel "panel", in English, and NVDA reads that out."""
+        panel = wx.Panel(parent, name="")
+        panel.SetLabel("")
+        return panel
+
     class MenuBarWindow(wx.Frame):
         """A classic Windows menu bar in its own small window. Using a real
         wx.MenuBar gives exactly the expected behaviour, fully accessible to
@@ -699,7 +705,7 @@ if _HAVE_WX:
             # reliably, which broke opening the menu).
             self.SetClientSize((520, 120))
 
-            panel = wx.Panel(self)
+            panel = _nameless_panel(self)
             sizer = wx.BoxSizer(wx.VERTICAL)
             # a short hint line, so the window reads sensibly if focus lands here
             hint = wx.StaticText(panel, label=_(
@@ -874,7 +880,7 @@ if _HAVE_WX:
                 parent, title=_("Add a note"))
             self._perc = percussion
             self._tpq = int(ticks_per_quarter) or 480
-            panel = wx.Panel(self)
+            panel = _nameless_panel(self)
             grid = wx.FlexGridSizer(0, 2, 6, 8)
 
             def row(text, make, **kw):
@@ -1006,7 +1012,7 @@ if _HAVE_WX:
 
         # -- UI ---------------------------------------------------------------
         def _build_ui(self):
-            panel = wx.Panel(self)
+            panel = _nameless_panel(self)
             root = wx.BoxSizer(wx.VERTICAL)
 
             # top row: the layer list and per-layer controls
