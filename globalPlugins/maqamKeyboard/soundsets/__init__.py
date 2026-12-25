@@ -18,7 +18,7 @@ import threading
 import zipfile
 import zlib
 
-from . import export, korgksf, wavset, yamahastyle
+from . import export, korgksf, korgpa, wavset, yamahastyle
 from .style import CHORDS, ChannelInfo, Section, Style  # noqa: F401
 from .model import (Cancelled, Item, Layer, Program, Sample, SoundSetError, Zone, _, damaged,
                     protected)
@@ -29,6 +29,8 @@ MAX_UNPACKED = 6 << 30
 
 # id, name for the user, extensions
 FORMATS = [
+    # Translators: kind of keyboard sound file, in the file dialog
+    ("korg_pa", _("Korg Pa sets"), (".kst",)),
     # Translators: kind of keyboard sound file, in the file dialog
     ("korg_ksf", _("Korg multisamples"), korgksf.EXT),
     # Translators: kind of keyboard sound file, in the file dialog
@@ -103,6 +105,8 @@ def _identify(path, files):
         # Translators: a file is not any kind of keyboard sound that can be read
         return "", _("This is not a keyboard sound file that Maqamusic can read.")
     exts = {os.path.splitext(f)[1].lower() for f in files}
+    if exts & {".pcg", ".pcm", ".prf"} and any(korgpa.is_korf(_head(f)) for f in files):
+        return "korg_pa", ""
     if exts & {".kmp", ".ksc", ".ksf"}:
         return "korg_ksf", ""
     if exts & set(yamahastyle.EXT):
@@ -136,6 +140,8 @@ def detect(path):
 
 def _identify_zip(names):
     exts = {os.path.splitext(n)[1].lower() for n in names}
+    if exts & {".pcg", ".pcm", ".prf"} and exts & {".kmp", ".pcg", ".sty"}:
+        return "korg_pa", ""
     if exts & {".kmp", ".ksc", ".ksf"}:
         return "korg_ksf", ""
     if exts & set(yamahastyle.EXT):
@@ -328,6 +334,8 @@ def _guard(work, name):
 def _read(ctx, format_id, path, files):
     if format_id == "korg_ksf":
         return korgksf.items(ctx, path, files)
+    if format_id == "korg_pa":
+        return korgpa.items(ctx, path, files)
     if format_id == "yamaha_style":
         return [yamahastyle.item(ctx, f) for f in files
                 if f.lower().endswith(yamahastyle.EXT) and _head(f, 4) == b"MThd" or f == path]
