@@ -380,7 +380,10 @@ class FileActions(Actions):
 
     def cancel_render(self):
         reply = self._render
-        if reply is not None and reply.done and reply.result:
+        if reply is None:
+            # Translators: the answer to cancelling when no sound file is being made.
+            return _("Nothing is being rendered.")
+        if reply.done and reply.result:
             self._render_queue = []
             self.sync.ask("render.cancel", {"job": reply.result.get("job")},
                           lambda ok, result: None)

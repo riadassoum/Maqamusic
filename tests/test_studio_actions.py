@@ -778,3 +778,7 @@ def test_note_velocity_length_and_range(s):
     assert s.select_notes(same_pitch=True) == "2 notes selected"
     s.move_notes(10)
     assert c.len >= 11
+
+
+def test_cancelling_without_a_rendering_says_so(s):
+    assert s.cancel_render() == "Nothing is being rendered."
