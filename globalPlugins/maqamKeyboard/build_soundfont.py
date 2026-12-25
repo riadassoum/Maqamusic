@@ -370,7 +370,7 @@ def build(out_path):
         nm = nm + b"\x00" * (20 - len(nm))
         # fields: start, end, startloop, endloop, sampleRate, originalPitch(root),
         # pitchCorrection(cents), sampleLink, sampleType(1=mono)
-        cc = max(-99, min(99, cents))
+        cc = max(-99, min(99, -cents))      # what must be ADDED to correct it
         shdr += nm + struct.pack("<IIIIIBbHH", start, end, sl, el, SR, root, cc, 0, 1)
     # terminal EOS record
     shdr += b"EOS\x00" + b"\x00" * 16 + struct.pack("<IIIIIBbHH", 0, 0, 0, 0, 0, 0, 0, 0, 0)
@@ -391,11 +391,16 @@ def build(out_path):
         loop_on = 1 if sus > 0.0 else 0  # sustained instruments loop; plucked don't
         igen += struct.pack("<HH", 43, (127 << 8) | 0)        # keyRange 0..127
         igen += struct.pack("<Hh", 34, _sec_to_tc(atk))        # attackVolEnv
-        igen += struct.pack("<Hh", 37, _sec_to_tc(dec))        # decayVolEnv
+        # The spec times the decay over 100 dB, our table over 80, hence 1.25.
+        igen += struct.pack("<Hh", 36, _sec_to_tc(dec * 1.25))  # decayVolEnv
         # sustainVolEnv is attenuation in centibels: 0 = full, higher = quieter
         sus_cb = 1440 if sus <= 0.0 else int(round(-200.0 * math.log10(max(1e-3, sus))))
-        igen += struct.pack("<Hh", 38, max(0, min(1440, sus_cb)))  # sustainVolEnv
-        igen += struct.pack("<Hh", 40, _sec_to_tc(rel))        # releaseVolEnv
+        igen += struct.pack("<Hh", 37, max(0, min(1440, sus_cb)))  # sustainVolEnv
+        igen += struct.pack("<Hh", 38, _sec_to_tc(rel))        # releaseVolEnv
+        # 4 dB of headroom (players count this at 0.4): our samples are stored at
+        # full scale, and without it a six-note chord overloads FluidSynth, where
+        # turning the volume down then only makes it less distorted, not quieter.
+        igen += struct.pack("<Hh", 48, 100)                    # initialAttenuation
         igen += struct.pack("<Hh", 54, loop_on)                # sampleModes
         igen += struct.pack("<HH", 53, si)                     # sampleID (terminal)
         bag_i += 1

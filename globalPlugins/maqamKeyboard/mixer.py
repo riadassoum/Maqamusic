@@ -16,13 +16,15 @@
 
 import threading
 import math
-import struct
-import array as _arraymod
 import os
 
 try:
+    from . import audioout as _out
+except Exception:       # flat import, as the add-on itself does
+    import audioout as _out
+
+try:
     import ctypes
-    from ctypes import wintypes
     _OK_IMPORT = (os.name == "nt")
 except Exception:
     _OK_IMPORT = False
@@ -44,59 +46,6 @@ MAX_VOICES = 24
 PLUCK_SOFT_CAP = 14
 MASTER = 0.9
 NUM_BUFFERS = 6
-
-WHDR_DONE = 0x00000001
-WHDR_PREPARED = 0x00000002
-WAVE_MAPPER = 0xFFFFFFFF
-WAVE_FORMAT_PCM = 1
-
-if _OK_IMPORT:
-    class WAVEFORMATEX(ctypes.Structure):
-        _fields_ = [
-            ("wFormatTag", wintypes.WORD),
-            ("nChannels", wintypes.WORD),
-            ("nSamplesPerSec", wintypes.DWORD),
-            ("nAvgBytesPerSec", wintypes.DWORD),
-            ("nBlockAlign", wintypes.WORD),
-            ("wBitsPerSample", wintypes.WORD),
-            ("cbSize", wintypes.WORD),
-        ]
-
-    class WAVEHDR(ctypes.Structure):
-        pass
-    WAVEHDR._fields_ = [
-        ("lpData", ctypes.c_char_p),
-        ("dwBufferLength", wintypes.DWORD),
-        ("dwBytesRecorded", wintypes.DWORD),
-        ("dwUser", ctypes.c_void_p),
-        ("dwFlags", wintypes.DWORD),
-        ("dwLoops", wintypes.DWORD),
-        ("lpNext", ctypes.c_void_p),
-        ("reserved", ctypes.c_void_p),
-    ]
-
-    HWAVEOUT = ctypes.c_void_p
-    LPWAVEHDR = ctypes.POINTER(WAVEHDR)
-
-    def _bind_winmm(winmm):
-        """Declare argtypes/restype so 64-bit pointer args aren't truncated.
-        This is the critical fix for silent output on modern (64-bit) NVDA."""
-        winmm.waveOutOpen.argtypes = [
-            ctypes.POINTER(HWAVEOUT), wintypes.UINT,
-            ctypes.POINTER(WAVEFORMATEX), ctypes.c_void_p,
-            ctypes.c_void_p, wintypes.DWORD]
-        winmm.waveOutOpen.restype = wintypes.UINT
-        winmm.waveOutPrepareHeader.argtypes = [HWAVEOUT, LPWAVEHDR, wintypes.UINT]
-        winmm.waveOutPrepareHeader.restype = wintypes.UINT
-        winmm.waveOutUnprepareHeader.argtypes = [HWAVEOUT, LPWAVEHDR, wintypes.UINT]
-        winmm.waveOutUnprepareHeader.restype = wintypes.UINT
-        winmm.waveOutWrite.argtypes = [HWAVEOUT, LPWAVEHDR, wintypes.UINT]
-        winmm.waveOutWrite.restype = wintypes.UINT
-        winmm.waveOutReset.argtypes = [HWAVEOUT]
-        winmm.waveOutReset.restype = wintypes.UINT
-        winmm.waveOutClose.argtypes = [HWAVEOUT]
-        winmm.waveOutClose.restype = wintypes.UINT
-
 
 # --- Wavetable cache: one cycle of the summed partials per timbre. Computing
 # the partial sum with sin() is expensive; doing it ONCE per timbre and then
@@ -158,7 +107,7 @@ class Voice(object):
                  "tpos2", "tstep2", "detune", "swell",
                  "_env", "_env_mult", "_bright_mult", "_binc", "_atk_inv", "_rel_inv",
                  "vibrato", "_vphase", "_vinc", "vib_depth", "bend",
-                 "panl", "panr", "no_bend")
+                 "panl", "panr", "no_bend", "_rel_from", "_stolen")
 
     def __init__(self, freq, partials, decay, sustain, noise, amp, loop=False,
                  attack=0.006, breath=False, bright=2.5, detune=0.0, swell=0.0,
@@ -182,7 +131,13 @@ class Voice(object):
         self.detune = detune
         self.tpos2 = 0.0
         if detune:
-            f2 = freq * (2.0 ** (detune / 1200.0))
+            # The two reeds sit either side of the note, not on it and above it:
+            # the same beating, but the pitch the ear takes from the pair is the
+            # exact quarter tone asked for instead of several cents sharp.
+            half = 2.0 ** (detune / 2400.0)
+            self.tstep /= half
+            self.tstep_base = self.tstep
+            f2 = freq * half
             self.tstep2 = f2 * _WAVETABLE_LEN / SAMPLE_RATE
         else:
             self.tstep2 = 0.0
@@ -208,6 +163,8 @@ class Voice(object):
         self._releasing = False
         self._rel_pos = 0
         self._rel_len = int(0.04 * SAMPLE_RATE)
+        self._rel_from = 0.0    # level at the moment of release
+        self._stolen = False
         self._bright_cur = 1.0
         # ---- precomputed values for the cheap per-sample loop ----
         decay_s = max(0.05 * SAMPLE_RATE, self.decay_samp)
@@ -228,12 +185,16 @@ class Voice(object):
         self.set_pan(pan)
 
     def set_pan(self, pan):
-        """Set this voice's stereo position (-1 left .. +1 right) using an
-        equal-power law, so a centred voice is not louder than a panned one."""
+        """Set this voice's stereo position (-1 left .. +1 right). An equal-power
+        curve scaled so that the centre is full level on both sides, which is how
+        unpanned voices are mixed: moving a voice slightly off centre must not
+        make it 3 dB quieter."""
         p = -1.0 if pan < -1.0 else (1.0 if pan > 1.0 else pan)
         angle = (p + 1.0) * (math.pi / 4.0)
-        self.panl = math.cos(angle)
-        self.panr = math.sin(angle)
+        self.panl = min(1.0, math.sqrt(2.0) * math.cos(angle))
+        self.panr = min(1.0, math.sqrt(2.0) * math.sin(angle))
+        if p == 0.0:
+            self.panl = self.panr = 1.0
 
     def set_bend(self, semitones):
         """Bend this voice by a number of semitones (can be fractional and
@@ -245,12 +206,42 @@ class Voice(object):
             self.tstep2 = self.tstep2_base * self.bend
 
     def begin_release(self):
-        """Start a short fade-out (used when a held/looped note ends)."""
-        if not self._releasing:
+        """Start a short fade-out (used when a held/looped note ends), from
+        whatever level the note has reached."""
+        if self.pos == 0 and not self._stolen:
+            # Pressed and let go between two audio blocks: play a short note
+            # rather than nothing.
+            self.atk = min(self.atk, int(0.02 * SAMPLE_RATE))
+            self._atk_inv = 1.0 / self.atk
+            self.length = min(self.length, self.atk + self._rel_len)
+            self.loop = False
+        elif not self._releasing:
             self._releasing = True
             self._rel_pos = 0
+            if self.pos < self.atk:
+                self._rel_from = 0.5 - 0.5 * math.cos(math.pi * self.pos * self._atk_inv)
+            else:
+                self._rel_from = self._env
+
+    def steal(self):
+        """Fade out within 5 ms to give up this voice's place without a click."""
+        if self._stolen:
+            return
+        self._stolen = True
+        if self.pos == 0:
+            self.length = 0         # never sounded: simply drop it
+            return
+        if self._releasing:         # already fading: carry on from there, faster
+            self._rel_from *= 0.5 + 0.5 * math.cos(
+                math.pi * min(1.0, self._rel_pos * self._rel_inv))
+            self._rel_pos = 0
+        self.begin_release()
+        self._rel_len = int(0.005 * SAMPLE_RATE)
+        self._rel_inv = 1.0 / self._rel_len
 
     def done(self):
+        if self.length == 0:
+            return True
         if self._releasing:
             return self._rel_pos >= self._rel_len
         # finished if it ran past its length, or (for decaying notes) once it
@@ -305,12 +296,20 @@ class Voice(object):
             tpos %= tlen
         if tpos2 >= tlen:
             tpos2 %= tlen
+        rel_from = self._rel_from
+        fade_at = self.length - self._rel_len
         for i in range(n):
+            if not self._releasing and self.pos >= fade_at and not looping:
+                # a ringing note reaches the end of its time while still faintly
+                # audible; fade the last moment rather than chop it
+                self._env = env
+                self.begin_release()
+                rel_from = self._rel_from
             if self._releasing:
                 if self._rel_pos >= self._rel_len:
                     break
                 fr = self._rel_pos * self._rel_inv
-                env = 0.5 + 0.5 * math.cos(math.pi * fr)
+                env = rel_from * (0.5 + 0.5 * math.cos(math.pi * fr))
                 self._rel_pos += 1
                 btarget = 0.0 if not looping else bcur
             else:
@@ -391,12 +390,11 @@ class Mixer(object):
         self._voices = []
         self._lock = threading.Lock()
         self._stop = threading.Event()
-        self._hwaveout = None
+        self._device = None
         self._winmm = None
         self._thread = None
-        self._master = MASTER
-        self._buffers = []
-        self._headers = []
+        self._stage = _out.OutputStage(MASTER)
+        self._bend = 0.0
         # algorithmic reverb (Schroeder): parallel comb filters feeding series
         # allpass filters. Off by default; the host can enable it and set the mix.
         self._reverb_on = False
@@ -427,8 +425,8 @@ class Mixer(object):
             self.last_error = "not Windows"
             return
         try:
-            self._winmm = ctypes.windll.winmm
-            _bind_winmm(self._winmm)
+            self._winmm = ctypes.WinDLL("winmm")
+            _out.bind_winmm(self._winmm)
             # Raise the system timer resolution to 1 ms. By default Windows wakes
             # sleeping threads on a ~15 ms tick, which is longer than one audio
             # block — so a short sleep in the mixer thread could overshoot and let
@@ -439,64 +437,16 @@ class Mixer(object):
                 self._timer_raised = True
             except Exception:
                 self._timer_raised = False
-            self._open()
+            self._device = _out.WaveOutDevice(self._winmm, SAMPLE_RATE, BLOCK,
+                                              NUM_BUFFERS, CHANNELS)
+            self._device.open()
             self.available = True
             self._thread = threading.Thread(target=self._run)
             self._thread.daemon = True
-            # raise the mixer thread's priority so audio refills win over other
-            # background work (best-effort; ignored if it fails)
             self._thread.start()
-            self._boost_thread_priority()
         except Exception as e:
             self.last_error = repr(e)
             self.available = False
-
-    def _boost_thread_priority(self):
-        """Best-effort: raise the audio thread to time-critical priority so it
-        refills buffers reliably even when the machine is busy."""
-        try:
-            import ctypes as _c
-            kernel32 = _c.windll.kernel32
-            THREAD_PRIORITY_TIME_CRITICAL = 15
-            handle = kernel32.GetCurrentThread()
-            # the thread that just started calls this indirectly; instead set
-            # priority from within the run loop where we have the right thread.
-            self._want_priority = True
-        except Exception:
-            self._want_priority = False
-
-    def _open(self):
-        fmt = WAVEFORMATEX()
-        fmt.wFormatTag = WAVE_FORMAT_PCM
-        fmt.nChannels = CHANNELS
-        fmt.nSamplesPerSec = SAMPLE_RATE
-        fmt.wBitsPerSample = BITS
-        fmt.nBlockAlign = CHANNELS * BITS // 8
-        fmt.nAvgBytesPerSec = SAMPLE_RATE * fmt.nBlockAlign
-        fmt.cbSize = 0
-        h = HWAVEOUT()
-        res = self._winmm.waveOutOpen(ctypes.byref(h), WAVE_MAPPER,
-                                      ctypes.byref(fmt), None, None, 0)
-        if res != 0:
-            raise RuntimeError("waveOutOpen failed: %d" % res)
-        self._hwaveout = h
-        # each frame is CHANNELS samples; a block holds BLOCK frames
-        nbytes = BLOCK * CHANNELS * (BITS // 8)
-        for _ in range(NUM_BUFFERS):
-            data = ctypes.create_string_buffer(nbytes)
-            hdr = WAVEHDR()
-            hdr.lpData = ctypes.cast(data, ctypes.c_char_p)
-            hdr.dwBufferLength = nbytes
-            hdr.dwFlags = 0
-            res = self._winmm.waveOutPrepareHeader(self._hwaveout,
-                                                   ctypes.byref(hdr),
-                                                   ctypes.sizeof(hdr))
-            if res != 0:
-                raise RuntimeError("waveOutPrepareHeader failed: %d" % res)
-            # mark free so the run loop fills it on the first pass
-            hdr.dwFlags |= WHDR_DONE
-            self._buffers.append(data)
-            self._headers.append(hdr)
 
     def _mix_block(self):
         # mono dry mix of all voices.
@@ -521,7 +471,7 @@ class Mixer(object):
             for v in voices:
                 pl = v.panl
                 pr = v.panr
-                # treat near-centre (both gains ~0.707) as centred → mono path
+                # treat near-centre as centred → mono path
                 if pl is None or abs(pl - pr) < 1e-3:
                     v.render_into(buf)
                 else:
@@ -541,72 +491,46 @@ class Mixer(object):
                     alive.append(v)
             if len(alive) != len(voices):
                 self._voices = alive
-        master = self._master
         reverb_on = self._reverb_on
         echo_on = self._echo_on
 
-        # ---- fast path: no effects -> one tight loop straight to int16 ----
+        # ---- fast path: no reverb or echo ----
         if not reverb_on and not echo_on:
-            ints = [0] * (BLOCK * 2)
-            width = self._stereo_width
-            if panL is None and not width:
-                # all centred, no widening: left == right (plain mono-in-both)
-                for i in range(BLOCK):
-                    s = buf[i] * master
-                    if s > 1.0: s = 1.0
-                    elif s < -1.0: s = -1.0
-                    v = int(s * 32767)
-                    k = i + i
-                    ints[k] = v
-                    ints[k + 1] = v
-            elif panL is None and width:
-                # centred content, widened: subtract a short, DIFFERENTLY-delayed
-                # copy from each side. Because the two delays differ, the left and
-                # right outputs decorrelate into a real stereo image, while the
-                # (L+R) sum stays close to the original for mono listeners.
-                wdL = self._width_delayL
-                wdR = self._width_delayR
-                wbufL = self._width_bufL
-                wbufR = self._width_bufR
-                wposL = self._width_posL
-                wposR = self._width_posR
-                for i in range(BLOCK):
-                    c = buf[i]
-                    dL = wbufL[wposL]
-                    dR = wbufR[wposR]
-                    wbufL[wposL] = c
-                    wbufR[wposR] = c
-                    wposL += 1
-                    if wposL >= wdL:
-                        wposL = 0
-                    wposR += 1
-                    if wposR >= wdR:
-                        wposR = 0
-                    l = (c - 0.35 * dL) * master
-                    r = (c - 0.35 * dR) * master
-                    if l > 1.0: l = 1.0
-                    elif l < -1.0: l = -1.0
-                    if r > 1.0: r = 1.0
-                    elif r < -1.0: r = -1.0
-                    k = i + i
-                    ints[k] = int(l * 32767)
-                    ints[k + 1] = int(r * 32767)
-                self._width_posL = wposL
-                self._width_posR = wposR
-            else:
-                # mix the centred mono buffer (split equally) with the panned L/R
-                for i in range(BLOCK):
-                    c = buf[i]
-                    l = (c + panL[i]) * master
-                    r = (c + panR[i]) * master
-                    if l > 1.0: l = 1.0
-                    elif l < -1.0: l = -1.0
-                    if r > 1.0: r = 1.0
-                    elif r < -1.0: r = -1.0
-                    k = i + i
-                    ints[k] = int(l * 32767)
-                    ints[k + 1] = int(r * 32767)
-            return _arraymod.array("h", ints).tobytes()
+            if not self._stereo_width:
+                if panL is None:        # plain mono in both speakers
+                    return self._stage.finish(buf, buf)
+                return self._stage.finish([c + p for c, p in zip(buf, panL)],
+                                          [c + p for c, p in zip(buf, panR)])
+            # Centred content, widened: subtract a short, DIFFERENTLY-delayed copy
+            # from each side. Because the two delays differ, left and right
+            # decorrelate into a real stereo image. Panned voices are added as they
+            # are, so their coming and going never changes the sound of the rest.
+            left = [0.0] * BLOCK
+            right = [0.0] * BLOCK
+            wdL = self._width_delayL
+            wdR = self._width_delayR
+            wbufL = self._width_bufL
+            wbufR = self._width_bufR
+            wposL = self._width_posL
+            wposR = self._width_posR
+            for i in range(BLOCK):
+                c = buf[i]
+                left[i] = c - 0.35 * wbufL[wposL]
+                right[i] = c - 0.35 * wbufR[wposR]
+                wbufL[wposL] = c
+                wbufR[wposR] = c
+                wposL += 1
+                if wposL >= wdL:
+                    wposL = 0
+                wposR += 1
+                if wposR >= wdR:
+                    wposR = 0
+            self._width_posL = wposL
+            self._width_posR = wposR
+            if panL is not None:
+                left = [c + p for c, p in zip(left, panL)]
+                right = [c + p for c, p in zip(right, panR)]
+            return self._stage.finish(left, right)
 
         # ---- effects path: build stereo L/R, apply reverb and/or echo ----
         # fold any panned voices into the working buffers up front, so reverb and
@@ -652,9 +576,9 @@ class Mixer(object):
             la0i, la1i = Lai[0], Lai[1]
             ra0i, ra1i = Rai[0], Rai[1]
             for i in range(BLOCK):
-                x = buf[i]
                 xl = base_l[i]
                 xr = base_r[i]
+                x = (xl + xr) * 0.5     # panned voices reverberate too
                 # ----- left combs -----
                 y0 = Lc0[li0]; lf0 = y0 * damp1 + lf0 * damp; Lc0[li0] = x + lf0 * fb
                 li0 += 1
@@ -740,57 +664,31 @@ class Mixer(object):
                     pos = 0
             self._echo_pos = pos
 
-        ints = [0] * (BLOCK * 2)
-        for i in range(BLOCK):
-            left = outL[i] * master
-            right = outR[i] * master
-            if left > 1.0: left = 1.0
-            elif left < -1.0: left = -1.0
-            if right > 1.0: right = 1.0
-            elif right < -1.0: right = -1.0
-            k = i + i
-            ints[k] = int(left * 32767)
-            ints[k + 1] = int(right * 32767)
-        return _arraymod.array("h", ints).tobytes()
+        return self._stage.finish(outL, outR)
 
     def _run(self):
-        # Raise this thread to time-critical priority from within the thread
-        # itself (so the handle refers to the right thread).
-        try:
-            if getattr(self, "_want_priority", False):
-                import ctypes as _c
-                kernel32 = _c.windll.kernel32
-                kernel32.SetThreadPriority(kernel32.GetCurrentThread(), 15)
-        except Exception:
-            pass
+        # from within the thread itself, so the handle refers to the right one
+        _out.raise_thread_priority()
+        dev = self._device
         try:
             while not self._stop.is_set():
-                wrote = False
-                for idx in range(len(self._headers)):
-                    hdr = self._headers[idx]
-                    if hdr.dwFlags & WHDR_DONE:
-                        block = self._mix_block()
-                        ctypes.memmove(self._buffers[idx], block, len(block))
-                        hdr.dwFlags &= ~WHDR_DONE  # driver re-sets it when played
-                        res = self._winmm.waveOutWrite(self._hwaveout,
-                                                       ctypes.byref(hdr),
-                                                       ctypes.sizeof(hdr))
-                        if res != 0:
-                            hdr.dwFlags |= WHDR_DONE  # write failed; retry later
-                        else:
-                            wrote = True
-                if not wrote:
-                    # All buffers are full; wake again very soon. With the 1 ms
-                    # timer resolution raised above, this is a real ~1 ms sleep,
-                    # so freed buffers are refilled long before they would drain.
-                    self._stop.wait(0.001)
+                if dev.ready():
+                    for idx in dev.free():
+                        if not dev.write(idx, self._mix_block()):
+                            break
+                # All buffers are full; wake again very soon. With the 1 ms timer
+                # resolution raised above, this is a real ~1 ms sleep, so freed
+                # buffers are refilled long before they would drain.
+                self._stop.wait(0.001)
         except Exception as e:
             self.last_error = repr(e)
 
     def add_voice(self, freq, partials, decay, sustain, noise=0.0, amp=0.22,
                   loop=False, attack=0.006, breath=False, bright=2.5,
-                  detune=0.0, swell=0.0, vibrato=0.0, vib_depth=0.0, pan=0.0):
-        """Add a voice. If loop=True it sustains continuously until released
+                  detune=0.0, swell=0.0, vibrato=0.0, vib_depth=0.0, pan=0.0,
+                  bend=False):
+        """Add a voice. bend=True starts it at the pitch wheel's present position
+        (played notes); drones, clicks and drums start unbent. If loop=True it sustains continuously until released
         (used for continuous instruments held down). pan places it in the stereo
         image (-1 left .. +1 right). Returns the Voice as a handle the caller can
         later release, or None."""
@@ -801,29 +699,27 @@ class Mixer(object):
                   detune=detune, swell=swell, vibrato=vibrato, vib_depth=vib_depth,
                   pan=pan)
         with self._lock:
+            if bend and self._bend:
+                v.set_bend(self._bend)
             voices = self._voices
-            # Cap the free-ringing (non-looping) voices. Fast runs and glides
-            # spawn many of these; left unchecked they pile up and the per-block
-            # mix overruns (lag/glitching). When over the soft cap, drop the
-            # quietest plucked voice — least audible to remove.
-            if not loop:
-                plucked = [ev for ev in voices if not ev.loop]
-                if len(plucked) >= PLUCK_SOFT_CAP:
-                    quietest = min(plucked, key=lambda ev: ev._env)
-                    try:
-                        voices.remove(quietest)
-                    except ValueError:
-                        pass
-            # absolute ceiling (counts everything, including held voices)
-            if len(voices) >= MAX_VOICES:
-                nonloop = [ev for ev in voices if not ev.loop]
-                if nonloop:
-                    try:
-                        voices.remove(min(nonloop, key=lambda ev: ev._env))
-                    except ValueError:
-                        pass
-                else:
-                    voices.pop(0)
+            # Cap the free-ringing (non-looping) voices. Fast runs and glides spawn
+            # many of these; left unchecked they pile up and the per-block mix
+            # overruns. Over the cap, the quietest plucked voice makes way.
+            live = [ev for ev in voices if not ev._stolen]
+            plucked = [ev for ev in live if not ev.loop]
+            victim = None
+            if not loop and len(plucked) >= PLUCK_SOFT_CAP:
+                victim = min(plucked, key=lambda ev: ev._env * ev.amp)
+            elif len(live) >= MAX_VOICES:
+                # the absolute ceiling counts everything. Held notes give way
+                # oldest first, but never the drone.
+                held = [ev for ev in live if ev.loop and not ev.no_bend]
+                if plucked:
+                    victim = min(plucked, key=lambda ev: ev._env * ev.amp)
+                elif held:
+                    victim = held[0]
+            if victim is not None:
+                victim.steal()
             voices.append(v)
         return v
 
@@ -844,6 +740,7 @@ class Mixer(object):
         flagged no_bend (the drone/ison) are skipped so the drone stays put while a
         played note bends."""
         with self._lock:
+            self._bend = float(semitones)
             for v in self._voices:
                 if getattr(v, "no_bend", False):
                     continue
@@ -854,13 +751,19 @@ class Mixer(object):
 
     def clear_voices(self):
         with self._lock:
-            self._voices = []
+            for v in self._voices:
+                v.steal()
 
     def set_master(self, level):
         try:
-            self._master = max(0.05, min(1.0, float(level)))
+            self._stage.master = max(0.05, min(1.0, float(level)))
         except Exception:
             pass
+
+    def set_master_rack(self, rack):
+        """Run an fx.Rack on everything this mixer plays (None = no effects)."""
+        self._stage.set_rack(rack)
+        return True
 
     def set_reverb(self, on, mix=None):
         """Enable/disable reverb and optionally set its wet mix (0..1).
@@ -945,40 +848,6 @@ class Mixer(object):
         self._comb_damp = 0.28       # high-frequency damping per echo
         self._ap_g = 0.5
 
-    def _reverb_channel(self, x, comb_buf, comb_idx, comb_fb, ap_buf, ap_idx):
-        """Run one channel of the reverb on a single dry sample, return the wet
-        sample. Kept as a small helper so left and right share the code with
-        their own independent delay-line state."""
-        feedback = self._comb_feedback
-        damp = self._comb_damp
-        ap_g = self._ap_g
-        out = 0.0
-        ncomb = len(comb_buf)
-        for c in range(ncomb):
-            cb = comb_buf[c]
-            ci = comb_idx[c]
-            y = cb[ci]
-            fbv = y * (1.0 - damp) + comb_fb[c] * damp
-            comb_fb[c] = fbv
-            cb[ci] = x + fbv * feedback
-            ci += 1
-            if ci >= len(cb):
-                ci = 0
-            comb_idx[c] = ci
-            out += y
-        out /= ncomb
-        for a in range(len(ap_buf)):
-            ab = ap_buf[a]
-            ai = ap_idx[a]
-            bo = ab[ai]
-            ab[ai] = out + bo * ap_g
-            out = bo - out * ap_g
-            ai += 1
-            if ai >= len(ab):
-                ai = 0
-            ap_idx[a] = ai
-        return out
-
     def close(self):
         self._stop.set()
         if not self.available:
@@ -998,15 +867,9 @@ class Mixer(object):
                 self._thread.join(timeout=1.0)
         except Exception:
             pass
-        try:
-            self._winmm.waveOutReset(self._hwaveout)
-            for hdr in self._headers:
-                self._winmm.waveOutUnprepareHeader(self._hwaveout,
-                                                   ctypes.byref(hdr),
-                                                   ctypes.sizeof(hdr))
-            self._winmm.waveOutClose(self._hwaveout)
-        except Exception:
-            pass
+        # only once the audio thread is done with it
+        if self._device is not None and not (self._thread and self._thread.is_alive()):
+            self._device.close()
         # restore the system timer resolution we raised at startup — exactly
         # once, so the begin/end calls stay balanced (an unbalanced raise left
         # behind alters system-wide timing and can make typing feel laggy).

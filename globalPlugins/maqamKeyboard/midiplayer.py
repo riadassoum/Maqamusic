@@ -30,13 +30,22 @@ import threading
 import time
 
 try:
+    from . import player as _player
+except Exception:       # flat import, as the add-on itself does
+    import player as _player
+
+try:
     import inspect as _inspect
 except Exception:
     _inspect = None
 
 
 def _accepts_program(engine):
-    """True if the engine's note_on accepts a 'program' keyword, meaning it can
+    return _accepts(engine, "program")
+
+
+def _accepts(engine, name):
+    """True if the engine's note_on accepts this keyword. With 'program' it can
     bind each voice to its own instrument for genuine multi-timbral polyphony."""
     fn = getattr(engine, "note_on", None)
     if fn is None:
@@ -44,13 +53,13 @@ def _accepts_program(engine):
     if _inspect is not None:
         try:
             sig = _inspect.signature(fn)
-            return "program" in sig.parameters
+            return name in sig.parameters
         except (ValueError, TypeError):
             pass
     # fall back to probing the function's argument names
     try:
         code = fn.__func__.__code__ if hasattr(fn, "__func__") else fn.__code__
-        return "program" in code.co_varnames[:code.co_argcount]
+        return name in code.co_varnames[:code.co_argcount]
     except Exception:
         return False
 
@@ -140,8 +149,11 @@ class MultiTimbralPlayer(object):
 
     def play(self, score):
         self.stop()
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._run, args=(score,))
+        # a new flag, not the old one cleared: a previous run that is still on its
+        # way out must not come back to life beside this one
+        self._stop = stop = threading.Event()
+        self._playing = True
+        self._thread = threading.Thread(target=self._run, args=(score, stop))
         self._thread.daemon = True
         self._thread.start()
 
@@ -159,6 +171,7 @@ class MultiTimbralPlayer(object):
         knows its instrument (program) and whether it's percussion, so the player
         sounds every track with the right voice."""
         events = []
+        clock = _player.tick_clock(score)
         # remember each note's own stereo pan, taken from its TRACK (CC10). This
         # is per-note, not per-program, so two tracks that share an instrument but
         # sit on opposite sides of the stereo image both keep their position — a
@@ -173,24 +186,26 @@ class MultiTimbralPlayer(object):
                 note_perc = is_perc or n.channel == 9
                 if abs(tr_pan) > 0.001:
                     self._note_pan[id(n)] = tr_pan
-                on_s = score.ticks_to_seconds(n.start)
-                off_s = score.ticks_to_seconds(n.end)
-                events.append((on_s, 0, n, prog, note_perc))
+                on_s = clock(n.start)
+                off_s = clock(n.end)
+                bank = getattr(tr, "bank", 0) or 0
+                events.append((on_s, 0, n, prog, note_perc, bank))
                 if not note_perc:
-                    events.append((off_s, 1, n, prog, note_perc))
+                    events.append((off_s, 1, n, prog, note_perc, bank))
         events.sort(key=lambda e: (e[0], -e[1]))
         return events
 
-    def _run(self, score):
-        self._playing = True
+    def _run(self, score, stop):
         reached_end = False
+        handles = {}
         try:
             events = self._build_events(score)
-            total = score.ticks_to_seconds(score.length_ticks())
+            total = _player.tick_clock(score)(score.length_ticks())
             # Detect what the engine can do. A genuinely multi-timbral engine
             # accepts the program per note_on (so overlapping instruments never
             # corrupt each other); older engines only have a global set_program.
             note_on_takes_program = _accepts_program(self.engine)
+            takes_bank = _accepts(self.engine, "bank")
             can_set_program = hasattr(self.engine, "set_program")
             can_perc = hasattr(self.engine, "play_perc")
             can_drum = hasattr(self.engine, "play_drum")
@@ -214,7 +229,7 @@ class MultiTimbralPlayer(object):
                     drum_kit_present = True  # assume present if it can't tell us
             cur_program = None
 
-            handles = {}
+            handles.clear()
             # Pre-warm the engine so the very first notes of every instrument are
             # instant and perfectly in sync. Without this, the first note of each
             # program pays a one-time cost to look up its soundfont zone, which can
@@ -256,7 +271,7 @@ class MultiTimbralPlayer(object):
             i = 0
             n = len(events)
             last_progress = 0.0
-            while i < n and not self._stop.is_set():
+            while i < n and not stop.is_set():
                 ev_time = events[i][0]
                 now = time.perf_counter() - start_wall
                 if now < ev_time:
@@ -274,7 +289,7 @@ class MultiTimbralPlayer(object):
                         except Exception:
                             pass
                         last_progress = now
-                    self._stop.wait(min(delay, 0.05))
+                    stop.wait(min(delay, 0.05))
                     continue
                 # Fire every event that is due, as one batch. To keep channels
                 # perfectly in sync we take a single clock reading for the whole
@@ -284,10 +299,10 @@ class MultiTimbralPlayer(object):
                 # momentarily slow (e.g. the first note of an instrument whose
                 # soundfont zone hasn't been cached yet).
                 batch_now = time.perf_counter() - start_wall
-                while i < n and not self._stop.is_set():
+                while i < n and not stop.is_set():
                     if events[i][0] > batch_now:
                         break
-                    ev_time, kind, note, prog, is_perc = events[i]
+                    ev_time, kind, note, prog, is_perc, bank = events[i]
                     if kind == 0:  # note on
                         if is_perc:
                             played = False
@@ -350,8 +365,10 @@ class MultiTimbralPlayer(object):
                             freq = note.frequency(self.a4)
                             if note_on_takes_program:
                                 try:
+                                    extra = {"bank": bank} if takes_bank else {}
                                     h = self.engine.note_on(freq, note.velocity,
-                                                            program=prog, pan=pan)
+                                                            program=prog, pan=pan,
+                                                            **extra)
                                     handles[id(note)] = h
                                 except TypeError:
                                     note_on_takes_program = False
@@ -378,15 +395,17 @@ class MultiTimbralPlayer(object):
                                 pass
                     i += 1
                 continue
+            reached_end = not stop.is_set()
+        finally:
+            # whatever happened, nothing may be left ringing
             for h in handles.values():
                 if h is not None:
                     try:
                         self.engine.note_off(h)
                     except Exception:
                         pass
-            reached_end = not self._stop.is_set()
-        finally:
-            self._playing = False
+            if self._stop is stop:      # else a newer run is already playing
+                self._playing = False
         if reached_end and self.on_finished:
             try:
                 self.on_finished()

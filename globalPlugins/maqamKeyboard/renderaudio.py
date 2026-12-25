@@ -57,12 +57,8 @@ except Exception:  # pragma: no cover
         _player = None
 if _player is not None:
     _gm_to_inst = _player._gm_to_synth_instrument
-    _DRUM_SYNTH = _player._DRUM_SYNTH
-    _DRUM_SYNTH_DEFAULT = _player._DRUM_SYNTH_DEFAULT
 else:
     _gm_to_inst = None
-    _DRUM_SYNTH = {}
-    _DRUM_SYNTH_DEFAULT = (250.0, [1], 0.12, 0.6, 0.6)
 
 # The live built-in engine renders every note through the mixer's Voice class,
 # which does a bright->dark timbre crossfade, an optional detuned second
@@ -153,45 +149,33 @@ def _render_builtin_note(buf, start_sample, dur_samples, freq, velocity, pan,
                                              freq, velocity, pan, n_pairs)
     if start_sample >= n_pairs:
         return
-    panl = getattr(voice, "panl", 0.707)
-    panr = getattr(voice, "panr", 0.707)
-    # cap the total so a stuck voice can't run past the buffer: the held part
-    # (dur_samples) plus a generous release/decay tail.
-    tail_cap = dur_samples + int(3.0 * SAMPLE_RATE)
-    if start_sample + tail_cap > n_pairs:
-        tail_cap = n_pairs - start_sample
-    if tail_cap <= 0:
-        return
-    BLK = 2048
-    mono = [0.0] * BLK
+    # the held part plus a generous release tail, so nothing can run on for ever
+    _mix_voice(buf, voice, start_sample, n_pairs, dur_samples,
+               dur_samples + int(3.0 * SAMPLE_RATE))
+
+
+def _mix_voice(buf, voice, start_sample, n_pairs, hold, limit):
+    """Run a mixer voice to its end and add it to the stereo buffer with its own
+    pan gains, releasing it after exactly `hold` samples (None = never)."""
+    panl, panr = voice.panl, voice.panr
+    limit = min(limit, n_pairs - start_sample)
     done = 0
-    released = False
     j = start_sample * 2
-    while done < tail_cap:
-        if not released and done >= dur_samples:
-            try:
-                voice.begin_release()
-            except Exception:
-                pass
-            released = True
-        take = BLK if (tail_cap - done) >= BLK else (tail_cap - done)
-        # clear the scratch region, render this block, then fold mono -> stereo
-        # with the voice's own equal-power pan gains. For the shorter final block
-        # we render into a right-sized buffer and read back from that same buffer.
-        if take == BLK:
-            for k in range(BLK):
-                mono[k] = 0.0
-            scratch = mono
-        else:
-            scratch = [0.0] * take
+    while done < limit:
+        if hold is not None and done >= hold:
+            voice.begin_release()
+            hold = None
+        take = min(2048, limit - done)
+        if hold is not None:
+            take = min(take, hold - done)
+        scratch = [0.0] * take
         voice.render_into(scratch)
-        for k in range(take):
-            s = scratch[k]
-            buf[j] = buf[j] + s * panl
-            buf[j + 1] = buf[j + 1] + s * panr
+        for s in scratch:
+            buf[j] += s * panl
+            buf[j + 1] += s * panr
             j += 2
         done += take
-        if getattr(voice, "done", None) and voice.done():
+        if voice.done():
             break
 
 
@@ -226,71 +210,29 @@ def _render_builtin_note_fallback(buf, start_sample, dur_samples, freq, velocity
 def _render_builtin_drum(buf, start_sample, midi_key, velocity, pan, n_pairs):
     """Render one drum hit (tuned body + noise burst) into the buffer, matching
     the built-in engine's percussion so the rendered file sounds like playback."""
-    spec = _DRUM_SYNTH.get(int(midi_key), _DRUM_SYNTH_DEFAULT)
-    freq, partials, decay_s, noise, amp = spec
-    vel = max(1, min(127, velocity)) / 127.0
-    # the live engine scales a drum by amp * (0.4 + 0.6*vel) through play_tone,
-    # which applies MAX_AMPL and its own partial normalisation; reproduce that so
-    # the drums sit at the SAME level relative to the melodic instruments as they
-    # do on playback (this is what fixes percussion being too loud).
-    psum = sum(p for p in partials if p > 0) or 1.0
-    norm = 1.0 / max(1.0, psum * 0.5)
-    a = amp * (0.4 + 0.6 * vel) * _MAX_AMPL * norm
-    d = max(0.005, float(decay_s))
-    decay_k = math.exp(-6.9078 / (d * SAMPLE_RATE))
-    total = int(d * SAMPLE_RATE) + 1
-    if start_sample >= n_pairs:
+    if _mixer is None or _synth is None or start_sample >= n_pairs:
         return
-    if start_sample + total > n_pairs:
-        total = n_pairs - start_sample
-    if total <= 0:
-        return
-    two_pi = 2.0 * math.pi
-    incs = [two_pi * (freq * (i + 1)) / SAMPLE_RATE for i, av in enumerate(partials) if av > 0]
-    pamp = [float(av) for av in partials if av > 0]
-    phase = [0.0] * len(incs)
-    np_ = len(incs) if incs else 1
-    inv_np = 1.0 / np_
-    gl = a * (0.5 * (1.0 - pan) + 0.5)
-    gr = a * (0.5 * (1.0 + pan) + 0.5)
-    namt = float(noise)
-    one_minus_n = 1.0 - namt
-    rng = 0x2545F491 ^ (int(freq) * 2654435761 & 0xFFFFFFFF)
-    env = 1.0
-    j = start_sample * 2
-    nrange = range(len(incs))
-    sin = math.sin
-    for i in range(total):
-        if env <= 1.0e-4:
-            break
-        s = 0.0
-        for k in nrange:
-            p = phase[k] + incs[k]
-            phase[k] = p
-            s += pamp[k] * sin(p)
-        s *= inv_np
-        if namt > 0.0:
-            rng ^= (rng << 13) & 0xFFFFFFFF
-            rng ^= rng >> 17
-            rng ^= (rng << 5) & 0xFFFFFFFF
-            s = s * one_minus_n + ((rng / 2147483648.0) - 1.0) * namt
-        vl = s * env
-        buf[j] += vl * gl
-        buf[j + 1] += vl * gr
-        env *= decay_k
-        j += 2
+    # the very voice synth.play_drum gives the live mixer
+    freq, partials, decay_s, noise, amp = _synth._drum_spec(int(midi_key))
+    vel = max(1, min(127, int(velocity))) / 127.0
+    voice = _mixer.Voice(freq, partials, decay_s, False, noise,
+                         amp * (0.4 + 0.6 * vel) * _MAX_AMPL, loop=False,
+                         attack=0.001, pan=pan)
+    _mix_voice(buf, voice, start_sample, n_pairs, None, int(3.0 * SAMPLE_RATE))
 
 
 def _iter_notes(score):
-    """Yield (start_tick, dur_tick, midi, cents, velocity, pan, program, is_perc)
+    """Yield (start_tick, dur_tick, midi, cents, velocity, pan, program, is_perc, bank)
     for every note in the score, across all tracks."""
     for t in getattr(score, "tracks", []):
         prog = getattr(t, "program", 0)
-        perc = getattr(t, "is_percussion", False)
-        pan = getattr(t, "pan", 0.0)
+        perc = getattr(t, "is_percussion", False) or getattr(t, "channel", None) == 9
+        pan = getattr(t, "pan", 0.0) or 0.0
+        bank = getattr(t, "bank", 0) or 0
         for note in getattr(t, "notes", []):
             yield (note.start, note.duration, note.pitch_midi,
-                   getattr(note, "cents", 0), note.velocity, pan, prog, perc)
+                   getattr(note, "cents", 0), note.velocity, pan, prog,
+                   perc or getattr(note, "channel", None) == 9, bank)
 
 
 def _note_freq(midi, cents, a4):
@@ -315,17 +257,18 @@ def render_score(score, out_path, backend="builtin", sf_engine=None,
 
     Returns (out_path_written, info_dict).
     """
-    tempo = getattr(score, "tempo", 120) or 120
-    tpq = getattr(score, "ticks_per_quarter", 480) or 480
-    sec_per_tick = 60.0 / (tempo * tpq)
-
-    # total length
-    end_tick = 0
-    n_notes = 0
-    for (st, du, mid, ce, ve, pan, prog, perc) in _iter_notes(score):
-        end_tick = max(end_tick, st + du)
-        n_notes += 1
-    total_seconds = end_tick * sec_per_tick + tail_seconds
+    # The score's own tempo map, changes included.
+    clock = _player.tick_clock(score)
+    notes = []
+    end_seconds = 0.0
+    for (st, du, mid, ce, ve, pan, prog, perc, bank) in _iter_notes(score):
+        on, off = clock(st), clock(st + du)
+        end_seconds = max(end_seconds, off)
+        start = int(on * SAMPLE_RATE)
+        notes.append((start, max(1, int(off * SAMPLE_RATE) - start),
+                      _note_freq(mid, ce, a4), ve, pan, prog, perc, mid, bank))
+    n_notes = len(notes)
+    total_seconds = end_seconds + tail_seconds
     n_pairs = int(total_seconds * SAMPLE_RATE)
     # Use a typed double array instead of a Python list: this stores each sample
     # as 8 raw bytes rather than a full Python float object (~28 bytes), cutting
@@ -333,36 +276,52 @@ def render_score(score, out_path, backend="builtin", sf_engine=None,
     # render lighter on RAM. array also initialises to zero cheaply.
     buf = array.array('d', bytes(8 * n_pairs * 2))
 
+    def note_progress(f):
+        # notes are ~70% of the work; encoding is the rest
+        if progress is not None:
+            try:
+                progress(0.7 * f)
+            except Exception:
+                pass
+
     use_sf = (backend == "soundfont" and sf_engine is not None
               and getattr(sf_engine, "available", False)
-              and hasattr(sf_engine, "render_note_offline"))
+              and (hasattr(sf_engine, "render_note_offline")
+                   or hasattr(sf_engine, "render_notes_offline")))
+    whole = getattr(sf_engine, "render_notes_offline", None) if use_sf else None
+    if whole is not None:
+        # FluidSynth plays the piece itself; without a drum kit in the font, the
+        # hits are left to the built-in drums below.
+        kit = sf_engine.has_drum_kit()
+        try:
+            got = whole([n for n in notes if kit or not n[6]], n_pairs,
+                        should_cancel, note_progress)
+        except Exception:
+            got = None
+        if should_cancel is not None and should_cancel():
+            raise Cancelled()
+        if got is not None:
+            buf = got
+            notes = [] if kit else [n for n in notes if n[6]]
+        else:
+            use_sf = False      # its samples can't be had: use the built-in sound
 
     done = 0
-    for (st, du, mid, ce, ve, pan, prog, perc) in _iter_notes(score):
-        start_sample = int(st * sec_per_tick * SAMPLE_RATE)
-        dur_samples = max(1, int(du * sec_per_tick * SAMPLE_RATE))
-        if use_sf:
-            # the SoundFont engine renders both melodic notes and its own drum
-            # kit (or a synthesised kit when the font has none)
-            freq = _note_freq(mid, ce, a4)
+    for (start_sample, dur_samples, freq, ve, pan, prog, perc, mid, bank) in notes:
+        rendered = False
+        if use_sf and whole is None:
             try:
-                sf_engine.render_note_offline(buf, start_sample, dur_samples,
-                                              freq, ve, pan, prog, perc, mid,
-                                              SAMPLE_RATE)
+                rendered = sf_engine.render_note_offline(
+                    buf, start_sample, dur_samples, freq, ve, pan, prog, perc, mid,
+                    SAMPLE_RATE, bank)
             except Exception:
-                if perc:
-                    _render_builtin_drum(buf, start_sample, mid, ve, pan, n_pairs)
-                else:
-                    _render_builtin_note(buf, start_sample, dur_samples,
-                                         freq, ve, pan, n_pairs, prog, perc)
-        else:
-            # built-in backend: melodic notes use the real instrument timbres and
-            # percussion uses the drum synthesiser, both at the same levels the
-            # live MIDI player uses, so the rendered audio matches playback.
+                rendered = False
+        # the built-in sound: always for the built-in backend, and for whatever the
+        # SoundFont lacks (the bundled one has no drum kit)
+        if not rendered:
             if perc:
                 _render_builtin_drum(buf, start_sample, mid, ve, pan, n_pairs)
             else:
-                freq = _note_freq(mid, ce, a4)
                 _render_builtin_note(buf, start_sample, dur_samples,
                                      freq, ve, pan, n_pairs, prog, perc)
         done += 1
@@ -375,12 +334,7 @@ def render_score(score, out_path, backend="builtin", sf_engine=None,
                     raise
                 except Exception:
                     pass
-            # notes are ~70% of the work; encoding is the rest
-            if progress is not None and n_notes:
-                try:
-                    progress(0.7 * done / float(n_notes))
-                except Exception:
-                    pass
+            note_progress(done / float(len(notes)))
             # briefly release the GIL / CPU so the rest of the system stays
             # responsive while this runs in the background. A short sleep every so
             # often is enough to let foreground apps breathe without noticeably
@@ -443,6 +397,7 @@ def render_score(score, out_path, backend="builtin", sf_engine=None,
             for i in range(npair):
                 L[i] = buf[2 * i]
                 R[i] = buf[2 * i + 1]
+            master_fx.reset()       # no echo left over from the last render
             master_fx.process_stereo(L, R)
             for i in range(npair):
                 buf[2 * i] = L[i]
@@ -451,6 +406,15 @@ def render_score(score, out_path, backend="builtin", sf_engine=None,
         except Exception:
             # an effect must never be able to lose the user's render
             pass
+
+    # The file may end inside a long release or an echo: fade its last moment, or
+    # it ends with a click.
+    fade = min(n_pairs, int(0.05 * SAMPLE_RATE))
+    for i in range(fade):
+        g = i / float(fade)
+        k = 2 * (n_pairs - 1 - i)
+        buf[k] *= g
+        buf[k + 1] *= g
 
     # normalise to avoid clipping (leave a little headroom). max/min over the
     # array use fast C-level builtins instead of a Python loop.
@@ -490,7 +454,7 @@ def render_score(score, out_path, backend="builtin", sf_engine=None,
         del buf
     except Exception:
         pass
-    if use_sf and sf_engine is not None:
+    if use_sf and whole is None:
         try:
             sf_engine.forget_render_caches()
         except Exception:

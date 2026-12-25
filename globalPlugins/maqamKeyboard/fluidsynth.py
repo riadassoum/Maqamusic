@@ -32,6 +32,7 @@ Requirements
 3.3 targets 64-bit NVDA only, so there is no 32-bit case to worry about.
 """
 
+import array
 import ctypes
 import os
 
@@ -155,22 +156,32 @@ class FluidSynth(object):
         L.fluid_synth_cc.argtypes = [c_vp, c_i, c_i, c_i]
         L.fluid_synth_cc.restype = c_i
         L.fluid_synth_set_gain.argtypes = [c_vp, c_f]
+        L.fluid_synth_set_gain.restype = None
         L.fluid_synth_all_notes_off.argtypes = [c_vp, c_i]
         L.fluid_synth_all_notes_off.restype = c_i
+        L.fluid_synth_all_sounds_off.argtypes = [c_vp, c_i]
+        L.fluid_synth_all_sounds_off.restype = c_i
         L.fluid_synth_system_reset.argtypes = [c_vp]
         L.fluid_synth_system_reset.restype = c_i
+        L.fluid_synth_set_gen.argtypes = [c_vp, c_i, c_i, c_f]
+        L.fluid_synth_set_gen.restype = c_i
         # writing audio to a buffer, for offline rendering
         try:
             L.fluid_synth_write_s16.argtypes = [c_vp, c_i, c_vp, c_i, c_i,
                                                 c_vp, c_i, c_i]
             L.fluid_synth_write_s16.restype = c_i
+            L.fluid_synth_write_float.argtypes = L.fluid_synth_write_s16.argtypes
+            L.fluid_synth_write_float.restype = c_i
         except Exception:
             pass
 
     # -- lifecycle -------------------------------------------------------
     def start(self, soundfont_path=None, sample_rate=44100, gain=0.6,
-              extra_dirs=None, audio_driver=None, polyphony=256):
-        """Create the synth and (optionally) open the audio device."""
+              extra_dirs=None, audio_driver=None, polyphony=256, live=True,
+              channels=16):
+        """Create the synth and, unless live is False, open the audio device.
+        channels is a multiple of 16. Check .driver to know whether sound is
+        actually coming out, and .sfont_id >= 0 for a loaded SoundFont."""
         if self.lib is None and not self.load_library(extra_dirs):
             return False
         L = self.lib
@@ -184,34 +195,36 @@ class FluidSynth(object):
             L.fluid_settings_setint(self.settings, b"synth.polyphony",
                                     int(polyphony))
             L.fluid_settings_setnum(self.settings, b"synth.gain", float(gain))
+            L.fluid_settings_setint(self.settings, b"synth.midi-channels",
+                                    int(channels))
             # a small period count keeps latency low enough to play live
             L.fluid_settings_setint(self.settings, b"audio.period-size", 512)
             L.fluid_settings_setint(self.settings, b"audio.periods", 4)
-            drv = audio_driver or "wasapi"
-            try:
-                L.fluid_settings_setstr(self.settings, b"audio.driver",
-                                        drv.encode("utf-8"))
-            except Exception:
-                pass
-            self.synth = L.new_fluid_synth(self.settings)
-            if not self.synth:
-                self.last_error = "could not create the FluidSynth synth"
-                return False
             self._gain = gain
-            if soundfont_path:
-                if not self.load_soundfont(soundfont_path):
-                    # a missing soundfont is not fatal; the synth still exists
-                    pass
-            self.driver = L.new_fluid_audio_driver(self.settings, self.synth)
-            if not self.driver:
-                # try the safest driver before giving up on live audio
-                try:
+            # WASAPI answers fastest but may refuse a rate other than the sound
+            # card's own, and most run at 48 kHz; so try that before giving up
+            # speed for DirectSound.
+            drv = audio_driver or "wasapi"
+            tries = [(drv, sample_rate), (drv, 48000), ("dsound", sample_rate)] \
+                if live else [(None, sample_rate)]
+            for name, rate in tries:
+                L.fluid_settings_setnum(self.settings, b"synth.sample-rate", float(rate))
+                if name:
                     L.fluid_settings_setstr(self.settings, b"audio.driver",
-                                            b"dsound")
-                    self.driver = L.new_fluid_audio_driver(self.settings,
-                                                           self.synth)
-                except Exception:
-                    pass
+                                            name.encode("utf-8"))
+                if self.synth:
+                    L.delete_fluid_synth(self.synth)
+                self.synth = L.new_fluid_synth(self.settings)
+                if not self.synth:
+                    self.last_error = "could not create the FluidSynth synth"
+                    self.stop()
+                    return False
+                if name:
+                    self.driver = L.new_fluid_audio_driver(self.settings, self.synth)
+                    if self.driver:
+                        break
+            if soundfont_path:
+                self.load_soundfont(soundfont_path)
             self.available = True
             return True
         except Exception as e:
@@ -307,10 +320,24 @@ class FluidSynth(object):
         try:
             span = float(bend_range_semitones) * 100.0
             frac = max(-1.0, min(1.0, float(cents) / span))
-            val = int(round(8192 + frac * 8191))
+            val = int(round(8192 + frac * 8192))
             val = max(0, min(16383, val))
             return self.lib.fluid_synth_pitch_bend(
                 self.synth, int(channel), val) == 0
+        except Exception:
+            return False
+
+    def tune_cents(self, channel, cents):
+        """Offset everything on a channel, sounding or still to come, by an exact
+        number of cents. This moves the SF2 fine-tune generator (52) directly. The
+        MIDI pitch wheel comes out 1 part in 128 flat in FluidSynth, which is 8
+        cents by the end of an octave. FluidSynth drops fractions of a cent, so
+        half a cent is added to land on the nearest one."""
+        if not self.synth:
+            return False
+        try:
+            return self.lib.fluid_synth_set_gen(
+                self.synth, int(channel), 52, float(cents) + 0.5) == 0
         except Exception:
             return False
 
@@ -327,13 +354,18 @@ class FluidSynth(object):
         if not self.synth:
             return
         try:
-            if channel < 0:
-                for c in range(16):
-                    self.lib.fluid_synth_all_notes_off(self.synth, c)
-            else:
-                self.lib.fluid_synth_all_notes_off(self.synth, int(channel))
+            # -1 means every channel, however many there are
+            self.lib.fluid_synth_all_notes_off(self.synth, int(channel))
         except Exception:
             pass
+
+    def all_sounds_off(self, channel=-1):
+        """Silence at once, without waiting for release tails."""
+        if self.synth:
+            try:
+                self.lib.fluid_synth_all_sounds_off(self.synth, int(channel))
+            except Exception:
+                pass
 
     def cc(self, channel, controller, value):
         if not self.synth:
@@ -385,6 +417,16 @@ class FluidSynth(object):
             return bytes(bytearray(buf))
         except Exception:
             return b""
+
+    def render_floats(self, n_frames):
+        """Like render_to_buffer, but unclipped floats in an array('f'), so a loud
+        passage can be turned down afterwards instead of being cut off."""
+        buf = (ctypes.c_float * (int(n_frames) * 2))()
+        out = array.array("f")
+        if self.synth and self.lib.fluid_synth_write_float(
+                self.synth, int(n_frames), buf, 0, 2, buf, 1, 2) == 0:
+            out.frombytes(memoryview(buf).cast("B"))
+        return out
 
     def describe(self):
         if not self.available:

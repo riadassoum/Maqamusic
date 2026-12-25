@@ -30,15 +30,18 @@ SFEngine:
 Quarter tones
 -------------
 Maqam needs exact microtonal pitches. FluidSynth plays equal-tempered MIDI keys,
-so we get the microtones the same way the rest of the add-on does: by pitch-bend.
-To let overlapping notes bend independently (a held drone at one pitch, a bent
+so each channel is detuned by the exact number of cents its note needs.
+To let overlapping notes move independently (a held drone at one pitch, a bent
 melody note at another) each sounding note is given its OWN MIDI channel from a
-small rotating pool, with a wide bend range set once per channel. That is the
-standard MPE-style trick and it makes every quarter tone land exactly.
+pool of 60. A channel is not reused while its note still sounds, and otherwise
+the one released longest ago goes first, because retuning a channel would also
+retune whatever is still fading out on it.
 """
 
+import array
 import math
 import threading
+import time
 
 
 def _freq_to_key_cents(freq):
@@ -126,24 +129,26 @@ def _gm_balance(program):
     return 1.0
 
 
-# The bend range we give every melodic channel, in semitones. Two is plenty for
-# quarter tones and keeps the pitch-wheel resolution fine.
-_BEND_SEMIS = 2
-
-# How many channels we rotate through for independent per-note bends. Channel 9
-# is reserved for percussion by GM convention, so we skip it.
-_POLY_CHANNELS = [c for c in range(16) if c != 9]
+# The channels we give out, one per sounding note. Every sixteenth channel starting
+# at 9 is reserved for percussion by GM convention, so we skip those.
+_CHANNELS = 64
+_POLY_CHANNELS = [c for c in range(_CHANNELS) if c % 16 != 9]
 _DRUM_CHANNEL = 9
+
+# How long a hit that nobody will release is held before its note-off. A drum let
+# go at once can be cut to a click by a font with a short release.
+_HIT_SECONDS = 1.0
 
 
 class _Handle(object):
     """What note_on hands back and note_off takes: the channel and key that are
     sounding, plus whether the pitch wheel is allowed to move them."""
-    __slots__ = ("channel", "key", "no_bend")
+    __slots__ = ("channel", "key", "cents", "no_bend")
 
-    def __init__(self, channel, key):
+    def __init__(self, channel, key, cents=0.0):
         self.channel = channel
         self.key = key
+        self.cents = cents
         self.no_bend = False
 
 
@@ -160,7 +165,18 @@ class FluidEngine(object):
         self._program = 0
         self._bank = 0
         self._lock = threading.Lock()
-        self._rr = 0                     # round-robin index into the channel pool
+        self._idle = list(_POLY_CHANNELS)    # free channels, longest idle first
+        self._wheel = 0.0                # pitch wheel position, semitones
+        self._pan = 0.0                  # position for notes that state none
+        self._ch_pan = {}                # channel -> last CC10 value we sent
+        self._kit = False                # does the font have a drum kit?
+        self._path = soundfont_path
+        self._module = fluidsynth_module
+        self._dirs = extra_dirs
+        self._hits = []                  # (when to release, channel, key)
+        self._hit_timer = None
+        self._pump = None                # output for another engine's voices
+        self._reverb = (False, None)
         self._live = []                  # currently sounding handles
         self._master = max(0.05, min(1.0, float(gain)))
         self._ch_vol = {}                # channel -> last CC7 value we sent
@@ -170,21 +186,18 @@ class FluidEngine(object):
             fs = fluidsynth_module.FluidSynth()
             ok = fs.start(soundfont_path=soundfont_path,
                           gain=self._fs_gain(self._master),
-                          extra_dirs=extra_dirs)
+                          extra_dirs=extra_dirs, channels=_CHANNELS)
+            # A synth without its font or without an audio device "starts" too,
+            # and then plays silence. Refuse, so the built-in player takes over.
+            if ok and (fs.sfont_id < 0 or not fs.driver):
+                ok = False
+                fs.last_error = fs.last_error or "FluidSynth has no sound output"
             if not ok:
                 self.last_error = fs.last_error or "FluidSynth did not start"
+                fs.stop()
                 return
             self._fs = fs
-            # give every melodic channel a wide, known bend range so our cents
-            # maths lands, and select the default program on each
-            for ch in _POLY_CHANNELS:
-                fs.set_bend_range(ch, _BEND_SEMIS)
-                fs.program(ch, self._program, self._bank)
-            # percussion: GM bank 128 on the drum channel
-            try:
-                fs.program(_DRUM_CHANNEL, 0, 128)
-            except Exception:
-                pass
+            self._kit = fs.program(_DRUM_CHANNEL, 0, 128)
             self.available = True
         except Exception as e:
             self.last_error = "FluidSynth engine: %s" % e
@@ -196,29 +209,62 @@ class FluidEngine(object):
         """Map our 0..1 master to FluidSynth's 0..~10 gain, gently."""
         return max(0.0, min(2.5, float(level01) * 2.0))
 
-    def _next_channel(self):
-        ch = _POLY_CHANNELS[self._rr % len(_POLY_CHANNELS)]
-        self._rr += 1
-        return ch
+    def _take_channel(self):
+        """A channel with nothing held on it. With all of them in use, the oldest
+        held note that isn't the drone is let go."""
+        if not self._idle:
+            for h in self._live:
+                if not h.no_bend:
+                    self._drop(h)
+                    break
+        if not self._idle:
+            return None
+        return self._idle.pop(0)
+
+    def _drop(self, h):
+        """Release a sounding note (lock held). Harmless for one already gone."""
+        try:
+            self._live.remove(h)
+        except ValueError:
+            return
+        self._fs.note_off(h.channel, h.key)
+        self._idle.append(h.channel)
+
+    @staticmethod
+    def _setup_channel(fs, ch, prog, bank, pan, progs, vols, pans, balance=True):
+        """Give a channel its instrument, level and place, sending only what
+        changed since its last note."""
+        if progs.get(ch) != (prog, bank):
+            # A font without this variation bank still has the instrument itself
+            if not fs.program(ch, prog, bank) and bank not in (0, 128):
+                fs.program(ch, prog, 0)
+            progs[ch] = (prog, bank)
+        # Balance this instrument against the others via CC7 (channel volume), the
+        # way a DAW's channel fader does. Without this, a flat SoundFont plays a
+        # flute exactly as loud as a trumpet. FluidSynth squares CC7, hence the
+        # root.
+        bal = _gm_balance(prog) if balance and bank != 128 else 1.0
+        cc7 = max(0, min(127, int(round(_BASE_CC7 * math.sqrt(bal)))))
+        if vols.get(ch) != cc7:
+            fs.cc(ch, 7, cc7)
+            vols[ch] = cc7
+        # Always compared: a reused channel would keep its last note's position
+        cc10 = max(0, min(127, int(round(64 + max(-1.0, min(1.0, pan)) * 63))))
+        if pans.get(ch) != cc10:
+            fs.cc(ch, 10, cc10)
+            pans[ch] = cc10
 
     # -- programs --------------------------------------------------------
     def set_program(self, gm_program, bank=0):
         self._program = max(0, min(127, int(gm_program)))
         self._bank = int(bank)
-        if not self._fs:
-            return
+
+    def set_pan(self, pan):
+        """Stereo position (-1 left .. +1 right) for notes that state none."""
         try:
-            for ch in _POLY_CHANNELS:
-                self._fs.program(ch, self._program, self._bank)
-                self._ch_prog[ch] = (self._program, self._bank)
-                # refresh the balance for the new instrument on this channel
-                if self._balance_on:
-                    bal = _gm_balance(self._program) if self._bank != 128 else 1.0
-                    cc7 = max(0, min(127, int(round(_BASE_CC7 * bal))))
-                    self._fs.cc(ch, 7, cc7)
-                    self._ch_vol[ch] = cc7
+            self._pan = max(-1.0, min(1.0, float(pan)))
         except Exception:
-            pass
+            self._pan = 0.0
 
     def program_name(self, gm_program):
         if 0 <= gm_program < len(_GM_NAMES):
@@ -232,41 +278,25 @@ class FluidEngine(object):
         vel = 100 if velocity is None else int(max(1, min(127, velocity)))
         key, cents = _freq_to_key_cents(freq)
         with self._lock:
-            ch = self._next_channel()
-            try:
-                # per-note program/bank if the caller asked for one (multi-timbral).
-                # Only re-select when it actually changes on this channel — a
-                # redundant program change on every note is wasteful and can glitch.
-                p = self._program if program is None else int(program)
-                b = self._bank if bank is None else int(bank)
-                if self._ch_prog.get(ch) != (p, b):
-                    self._fs.program(ch, p, b)
-                    self._ch_prog[ch] = (p, b)
-                # Balance this instrument against the others via CC7 (channel
-                # volume). Without this, a flat SoundFont plays a flute exactly
-                # as loud as a trumpet — the "everything the same volume" problem.
-                # Velocity still shapes each note; this sets the instrument's
-                # overall level in the mix, the way a DAW's channel fader does.
-                if self._balance_on:
-                    bal = _gm_balance(p) if b != 128 else 1.0
-                    cc7 = int(round(_BASE_CC7 * bal))
-                    cc7 = max(0, min(127, cc7))
-                    if self._ch_vol.get(ch) != cc7:
-                        self._fs.cc(ch, 7, cc7)
-                        self._ch_vol[ch] = cc7
-                # pan, if any, via CC 10 (0..127, 64 = centre)
-                if pan:
-                    cc = int(round(64 + max(-1.0, min(1.0, pan)) * 63))
-                    self._fs.cc(ch, 10, max(0, min(127, cc)))
-                # microtone via pitch bend on this note's own channel
-                if cents:
-                    self._fs.bend_cents(ch, cents, _BEND_SEMIS)
-                else:
-                    self._fs.bend_cents(ch, 0.0, _BEND_SEMIS)
-                self._fs.note_on(ch, key, vel)
-            except Exception:
+            ch = self._take_channel()
+            if ch is None:
                 return None
-            h = _Handle(ch, key)
+            try:
+                self._setup_channel(
+                    self._fs, ch,
+                    self._program if program is None else int(program),
+                    self._bank if bank is None else int(bank),
+                    self._pan if pan is None else pan,
+                    self._ch_prog, self._ch_vol, self._ch_pan, self._balance_on)
+                # microtone (and wheel) in force before the note starts
+                self._fs.tune_cents(ch, cents + self._wheel * 100.0)
+                ok = self._fs.note_on(ch, key, vel)
+            except Exception:
+                ok = False
+            if not ok:
+                self._idle.append(ch)
+                return None
+            h = _Handle(ch, key, cents)
             self._live.append(h)
             return h
 
@@ -276,26 +306,17 @@ class FluidEngine(object):
         with self._lock:
             hs = handle if isinstance(handle, (list, tuple)) else (handle,)
             for h in hs:
-                if h is None:
-                    continue
-                try:
-                    self._fs.note_off(h.channel, h.key)
-                except Exception:
-                    pass
-                try:
-                    self._live.remove(h)
-                except ValueError:
-                    pass
+                if h is not None:
+                    self._drop(h)
 
     def stop_all(self):
         if not self._fs:
             return
         with self._lock:
-            try:
-                self._fs.all_notes_off(-1)
-            except Exception:
-                pass
+            self._fs.all_sounds_off(-1)
+            self._idle.extend(h.channel for h in self._live)
             self._live = []
+            self._hits = []
 
     # -- pitch wheel -----------------------------------------------------
     def set_pitch_bend(self, semitones):
@@ -304,11 +325,13 @@ class FluidEngine(object):
         if not self._fs:
             return
         with self._lock:
+            self._wheel = float(semitones)
             for h in self._live:
                 if h.no_bend:
                     continue
                 try:
-                    self._fs.bend_cents(h.channel, semitones * 100.0, _BEND_SEMIS)
+                    # on top of the note's own quarter tone, never instead of it
+                    self._fs.tune_cents(h.channel, h.cents + semitones * 100.0)
                 except Exception:
                     pass
 
@@ -316,9 +339,12 @@ class FluidEngine(object):
         if not handle:
             return
         hs = handle if isinstance(handle, (list, tuple)) else (handle,)
-        for h in hs:
-            if h is not None:
-                h.no_bend = True
+        with self._lock:
+            for h in hs:
+                if h is not None:
+                    h.no_bend = True
+                    if self._wheel and self._fs:    # it began with the wheel held
+                        self._fs.tune_cents(h.channel, h.cents)
 
     # -- master / voicing ------------------------------------------------
     def set_master(self, level):
@@ -330,6 +356,37 @@ class FluidEngine(object):
             # this is the win: FluidSynth applies gain instantly to everything,
             # sounding notes included — no per-block mix scaling needed
             self._fs.set_gain(self._fs_gain(self._master))
+        if self._pump is not None:
+            self._pump.set_master(self._master)
+
+    def set_master_rack(self, rack):
+        """Our effects rack can't reach this sound: FluidSynth sends it to the
+        device itself. Returns False so the caller can say so. (Voices played
+        through set_external_render do get it.)"""
+        if self._pump is not None:
+            self._pump.set_master_rack(rack)
+        return False
+
+    def set_external_render(self, fn):
+        """Play another engine's voices (the SFZ sampler). FluidSynth's output
+        can't be shared, so a plain output of our own is opened beside it."""
+        if fn is None:
+            pump, self._pump = self._pump, None
+            if pump is not None:
+                pump.close()
+            return
+        if self._pump is None:
+            try:
+                from . import sfengine as _sfe
+            except Exception:
+                import sfengine as _sfe
+            pump = _sfe.SFEngine(None)
+            if not pump.available:
+                raise RuntimeError(pump.last_error or "no sound output")
+            pump.set_master(self._master)
+            pump.set_reverb(*self._reverb)
+            self._pump = pump
+        self._pump.set_external_render(fn)
 
     def set_release_scale(self, scale):
         # FluidSynth uses the SF2's own envelopes; there is no per-note release
@@ -337,20 +394,22 @@ class FluidEngine(object):
         pass
 
     def set_reverb(self, on, amount=None):
+        self._reverb = (bool(on), amount)
+        if self._pump is not None:
+            self._pump.set_reverb(on, amount)
         # SF2 reverb send via CC 91 on every channel.
         if not self._fs:
             return
-        val = 40 if on else 0
+        val = 40
         if amount is not None:
             try:
                 val = int(max(0, min(127, round(float(amount) * 127))))
             except Exception:
                 pass
-        try:
-            for ch in _POLY_CHANNELS:
-                self._fs.cc(ch, 91, val)
-        except Exception:
-            pass
+        if not on:
+            val = 0
+        for ch in _POLY_CHANNELS + [_DRUM_CHANNEL]:
+            self._fs.cc(ch, 91, val)
 
     def set_file_mode(self, on):
         # FluidSynth manages its own buffering; nothing to switch. Accepted so
@@ -358,37 +417,164 @@ class FluidEngine(object):
         pass
 
     # -- percussion ------------------------------------------------------
+    def has_drum_kit(self):
+        """True if the font has a percussion bank. When it does not (the bundled
+        one), callers use their own drum sounds instead."""
+        return bool(self._kit)
+
     def play_drum(self, midi_key, velocity=100):
-        if not self._fs:
-            return
-        try:
-            k = int(max(0, min(127, midi_key)))
-            v = int(max(1, min(127, velocity)))
-            self._fs.note_on(_DRUM_CHANNEL, k, v)
-            # drums are one-shots; release promptly so the channel frees up
-            self._fs.note_off(_DRUM_CHANNEL, k)
-        except Exception:
-            pass
+        """One hit from the font's kit. Returns None when there is no kit, which
+        tells the caller to use another drum sound."""
+        if not self._fs or not self._kit:
+            return None
+        k = int(max(0, min(127, midi_key)))
+        v = int(max(1, min(127, velocity)))
+        with self._lock:
+            ok = self._fs.note_on(_DRUM_CHANNEL, k, v)
+        if ok:
+            self._release_later(_DRUM_CHANNEL, k)
+        return True if ok else None
 
     def play_perc(self, freq, gm_program, velocity=100):
-        # Route a pitched-percussion hit through an ordinary melodic voice.
-        h = self.note_on(freq, velocity=velocity, program=gm_program)
-        if h is not None:
-            # a short life; the caller doesn't hold perc handles
-            try:
-                self._fs.note_off(h.channel, h.key)
-            except Exception:
-                pass
+        """A pitched one-shot (metronome, rhythm click) on a melodic program."""
+        h = self.note_on(freq, velocity=velocity, program=gm_program, bank=0, pan=0.0)
+        if h is None:
+            return None
+        self._release_later(h.channel, h.key, h)
+        return h
+
+    def _release_later(self, channel, key, handle=None):
+        """Queue the note-off of a hit nobody else will release. One timer serves
+        them all, so a busy rhythm doesn't start a thread per drum."""
+        with self._lock:
+            # a new hit of the same drum postpones the earlier one's release
+            self._hits = [x for x in self._hits
+                          if handle is not None or x[1:3] != (channel, key)]
+            self._hits.append((time.monotonic() + _HIT_SECONDS, channel, key, handle))
+            if self._hit_timer is None:
+                self._arm(_HIT_SECONDS)
+
+    def _arm(self, delay):
+        t = threading.Timer(delay, self._release_hits)
+        t.daemon = True
+        self._hit_timer = t
+        t.start()
+
+    def _release_hits(self):
+        with self._lock:
+            self._hit_timer = None
+            if not self._fs:
+                return
+            now = time.monotonic()
+            due = [x for x in self._hits if x[0] <= now + 0.01]
+            self._hits = [x for x in self._hits if x[0] > now + 0.01]
+            for _t, ch, key, h in due:
+                if h is not None:
+                    self._drop(h)
+                else:
+                    self._fs.note_off(ch, key)
+            if self._hits:
+                self._arm(max(0.02, self._hits[0][0] - now))
+
+    # -- offline rendering -----------------------------------------------
+    def render_notes_offline(self, notes, n_pairs, should_cancel=None, progress=None):
+        """Render a whole performance with FluidSynth itself, so an exported file
+        is the sound the user heard. Uses a synth of its own: live playing is not
+        disturbed.
+
+        notes: (start_sample, length, freq, velocity, pan, program, is_perc,
+        midi_key, bank). Returns an interleaved stereo array('d'), or None if it
+        can't be done."""
+        fs = self._module.FluidSynth()
+        try:
+            if not fs.start(soundfont_path=self._path, gain=self._fs_gain(0.9),
+                            live=False,
+                            extra_dirs=self._dirs, channels=_CHANNELS) \
+                    or fs.sfont_id < 0:
+                return None
+            fs.program(_DRUM_CHANNEL, 0, 128)
+            events = []
+            for i, n in enumerate(notes):
+                events.append((n[0], 1, i))
+                if n[0] + n[1] < n_pairs:
+                    # long enough for a drum to ring, as in live playing
+                    length = max(n[1], 44100) if n[6] else n[1]
+                    events.append((n[0] + length, 0, i))
+            events.sort()
+            idle = list(_POLY_CHANNELS)
+            held = {}
+            progs, vols, pans = {}, {}, {}
+            out = array.array("d")
+            pos = 0
+
+            def advance(to):
+                """Render up to a sample position, in pieces small enough to stay
+                cancellable."""
+                nonlocal pos
+                while pos < to:
+                    k = min(to - pos, 16384)
+                    pcm = fs.render_floats(k)
+                    if len(pcm) != 2 * k:
+                        raise RuntimeError("FluidSynth stopped rendering")
+                    out.extend(array.array("d", pcm))
+                    pos += k
+                    if should_cancel is not None and should_cancel():
+                        return False
+                return True
+            for done, (at, on, i) in enumerate(events):
+                if at >= n_pairs:
+                    break
+                # 64 samples is FluidSynth's own timing grid
+                if not advance(at):
+                    return None
+                _s, _l, freq, vel, pan, prog, perc, midi_key, bank = notes[i]
+                vel = max(1, min(127, int(vel)))
+                if perc:
+                    if on:
+                        fs.note_on(_DRUM_CHANNEL, int(midi_key), vel)
+                    else:
+                        fs.note_off(_DRUM_CHANNEL, int(midi_key))
+                elif on:
+                    if not idle:        # more notes at once than channels
+                        old = next(iter(held))
+                        ch, key = held.pop(old)
+                        fs.note_off(ch, key)
+                        idle.append(ch)
+                    ch = idle.pop(0)
+                    key, cents = _freq_to_key_cents(freq)
+                    self._setup_channel(fs, ch, prog, bank, pan, progs, vols, pans)
+                    fs.tune_cents(ch, cents)
+                    fs.note_on(ch, key, vel)
+                    held[i] = (ch, key)
+                elif i in held:
+                    ch, key = held.pop(i)
+                    fs.note_off(ch, key)
+                    idle.append(ch)
+                if progress is not None and done % 32 == 0:
+                    progress(done / float(len(events)))
+            if not advance(n_pairs):
+                return None
+            return out
+        finally:
+            fs.stop()
 
     # -- lifecycle -------------------------------------------------------
     def close(self):
         self.available = False
-        if self._fs:
+        # under the lock: a release timer must never reach a freed synth
+        with self._lock:
+            fs, self._fs = self._fs, None
+            timer, self._hit_timer = self._hit_timer, None
+        if timer is not None:
+            timer.cancel()
+        if fs:
             try:
-                self._fs.stop()
+                fs.stop()
             except Exception:
                 pass
-        self._fs = None
+        pump, self._pump = self._pump, None
+        if pump is not None:
+            pump.close()
 
     def describe(self):
         if not self.available:

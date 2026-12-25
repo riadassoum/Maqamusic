@@ -328,6 +328,9 @@ def _render_pcm(freq, inst, dur=None, force_short=False):
     if force_short:
         atk_sec = min(atk_sec, 0.01)
     atk = max(1, int(SAMPLE_RATE * atk_sec))
+    # The note stops while still faintly audible; fade its last moment so the stop
+    # is not a click.
+    tail = max(1, min(int(SAMPLE_RATE * 0.03), n // 4))
     # Sustained voices decay more slowly (smaller rate) so they sing; plucked
     # voices decay faster. The single exponential never plateaus, so no cutoff.
     rate = 2.2 if is_sustained else 4.0
@@ -338,6 +341,8 @@ def _render_pcm(freq, inst, dur=None, force_short=False):
             env = math.exp(-rate * (i / float(SAMPLE_RATE)) / max(0.05, decay))
             if env <= 0.0005:
                 break
+        if n - i < tail:
+            env *= (n - i) / float(tail)
         phase = two_pi * inc * i
         s = 0.0
         for k, amp in enumerate(partials):
@@ -427,6 +432,16 @@ class Synth(object):
             except Exception:
                 pass
 
+    def set_master_rack(self, rack):
+        """Run an fx.Rack on the live sound (None = no effects). Returns True if
+        this machine's output can do it."""
+        if self._mixer is None:
+            return False
+        try:
+            return bool(self._mixer.set_master_rack(rack))
+        except Exception:
+            return False
+
     def set_reverb(self, on, mix=None):
         """Enable/disable reverb on the mixer (no effect on the file fallback)."""
         if self._mixer is not None:
@@ -462,7 +477,10 @@ class Synth(object):
                 pass
 
     def _key(self, inst_idx, freq, short):
-        return (inst_idx, int(round(freq * 2)), 1 if short else 0)  # 0.5 Hz res
+        # to a tenth of a cent: a step fixed in Hz is several cents on a low note,
+        # and would hand back a neighbouring quarter tone's rendering
+        return (inst_idx, int(round(12000.0 * math.log(max(freq, 1.0), 2))),
+                1 if short else 0)
 
     def _wav_path(self, inst_idx, freq, short=False):
         key = self._key(inst_idx, freq, short)
@@ -526,7 +544,8 @@ class Synth(object):
                                          amp=amp, loop=loop,
                                          attack=attack, breath=breath, bright=bright,
                                          detune=detune, swell=swell,
-                                         vibrato=vibrato, vib_depth=vib_depth, pan=pan)
+                                         vibrato=vibrato, vib_depth=vib_depth, pan=pan,
+                                         bend=True)
         path = self._wav_path(inst_idx, freq, short)
         if not path or not self._winmm:
             return None

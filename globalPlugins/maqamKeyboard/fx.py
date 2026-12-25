@@ -815,6 +815,8 @@ class Rack(object):
                 u.reset()
             except Exception:
                 pass
+        if getattr(self, "_mirror", None) is not None:
+            self._mirror.reset()
 
     # -- running ---------------------------------------------------------
     def process(self, buf):
@@ -840,9 +842,15 @@ class Rack(object):
         # the right channel needs its own filter state, so mirror the rack
         if not hasattr(self, "_mirror"):
             self._mirror = None
-        if self._mirror is None or self._mirror_keys != tuple(sorted(self.units)):
+        # Rebuilt when units come or go, and re-synced when a setting changes:
+        # otherwise an adjustment would be heard in the left ear only.
+        now = [(k, id(u)) for k, u in sorted(self.units.items())]
+        if self._mirror is None or self._mirror_keys != now:
             self._mirror = self._clone_for_right()
-            self._mirror_keys = tuple(sorted(self.units))
+            self._mirror_keys = now
+        else:
+            for name, u in self._mirror.units.items():
+                self._copy_settings(self.units[name], u)
         self._mirror.process(right)
         for name in ("autopan", "width"):
             u = self.units.get(name)
@@ -859,27 +867,27 @@ class Rack(object):
             n = r.add(name)
             if n is None:
                 continue
-            for slot in ("enabled", "threshold_db", "ratio", "knee_db",
-                         "makeup_db", "drive", "mode", "mix", "bits",
-                         "time_ms", "feedback", "rate_hz", "depth", "depth_ms",
-                         "base_ms", "shape", "width", "stages", "low_hz",
-                         "high_hz"):
-                if hasattr(u, slot) and hasattr(n, slot):
-                    try:
-                        setattr(n, slot, getattr(u, slot))
-                    except Exception:
-                        pass
-            if isinstance(u, ParametricEQ):
-                n._sections = [_copy_biquad(b) for b in u._sections]
-                n.enabled = u.enabled
-            if isinstance(u, (Compressor, Gate)):
-                try:
-                    n._att, n._rel = u._att, u._rel
-                except Exception:
-                    pass
-            if isinstance(u, Delay):
-                n._damp = _copy_biquad(u._damp)
+            self._copy_settings(u, n)
         return r
+
+    @staticmethod
+    def _copy_settings(u, n):
+        """Copy every setting of effect u to n, leaving n's memory alone."""
+        for slot in ("enabled", "threshold_db", "ratio", "knee_db",
+                     "makeup_db", "drive", "mode", "mix", "bits",
+                     "time_ms", "feedback", "rate_hz", "depth", "depth_ms",
+                     "base_ms", "shape", "stages", "low_hz", "high_hz",
+                     "ceiling", "_att", "_rel"):
+            if hasattr(u, slot):
+                setattr(n, slot, getattr(u, slot))
+        if isinstance(u, ParametricEQ):
+            old = n._sections
+            if len(old) != len(u._sections):
+                old = n._sections = [Biquad() for _ in u._sections]
+            for a, b in zip(u._sections, old):
+                _copy_coefs(a, b)
+        elif isinstance(u, Delay):
+            _copy_coefs(u._damp, n._damp)
 
     # -- presets ---------------------------------------------------------
     def apply_preset(self, name):
@@ -900,10 +908,8 @@ class Rack(object):
         return True
 
 
-def _copy_biquad(src):
-    b = Biquad()
+def _copy_coefs(src, b):
     b.b0, b.b1, b.b2, b.a1, b.a2 = src.b0, src.b1, src.b2, src.a1, src.a2
-    return b
 
 
 # Ready-made racks. Each is a list of (effect, settings).

@@ -147,51 +147,109 @@ def hann_window(n):
 # ---------------------------------------------------------------------------
 # WAV I/O -> plain float lists in [-1, 1]
 # ---------------------------------------------------------------------------
+def read_wav_raw(path, max_bytes=None):
+    """Read a WAV of any common kind: 8/16/24/32-bit integer or 32/64-bit float,
+    plain or "extensible". (The standard wave module refuses float files, which
+    many sample libraries and editors write.) Returns a dict:
+      channels  one array('h') per channel (16-bit values)
+      floats    None, or for float files one array('d') per channel
+      rate, width (bytes per sample), raw (the sample bytes), nch, frames
+      loop      (first, last inclusive) from the file's own loop marker, or None
+      root      the MIDI note the file says it was recorded at, or None
+    """
+    with open(path, "rb") as f:
+        head = f.read(12)
+        if len(head) < 12 or head[:4] not in (b"RIFF", b"RF64") or head[8:] != b"WAVE":
+            raise ValueError("not a WAV file")
+        fmt = raw = smpl = None
+        while True:
+            h = f.read(8)
+            if len(h) < 8:
+                break
+            cid, size = h[:4], struct.unpack("<I", h[4:])[0]
+            if cid == b"data":
+                if max_bytes is not None and size > max_bytes and size != 0xFFFFFFFF:
+                    raise ValueError("WAV file too large")
+                raw = f.read(size)      # a truncated file simply gives less
+                if size & 1:
+                    f.read(1)
+            elif cid in (b"fmt ", b"smpl"):
+                body = f.read(size + (size & 1))
+                if cid == b"fmt ":
+                    fmt = body
+                else:
+                    smpl = body
+            else:
+                f.seek(size + (size & 1), 1)
+    if fmt is None or raw is None or len(fmt) < 16:
+        raise ValueError("incomplete WAV file")
+    tag, nch, rate, _bps, align, bits = struct.unpack_from("<HHIIHH", fmt, 0)
+    if tag == 0xFFFE and len(fmt) >= 26:
+        tag = struct.unpack_from("<H", fmt, 24)[0]
+    width = align // nch if nch else 0
+    if tag not in (1, 3) or not nch or not rate or \
+            (tag == 1 and width not in (1, 2, 3, 4)) or (tag == 3 and width not in (4, 8)):
+        raise ValueError("unsupported WAV format (type %d, %d bits)" % (tag, bits))
+    frames = len(raw) // (width * nch)
+    raw = raw[:frames * width * nch]
+    floats = None
+    ints = array.array("h")
+    if tag == 3:
+        a = array.array("f" if width == 4 else "d")
+        a.frombytes(raw)
+        if sys.byteorder == "big":
+            a.byteswap()
+        floats = [array.array("d", a[c::nch]) for c in range(nch)]
+        ints.extend(int(max(-1.0, min(1.0, x if x == x else 0.0)) * 32767) for x in a)
+    elif width == 1:                    # 8-bit is unsigned
+        ints.extend((b - 128) << 8 for b in raw)
+    else:
+        if width > 2:                   # keep the top 16 bits
+            top = bytearray(2 * (len(raw) // width))
+            top[0::2] = raw[width - 2::width]
+            top[1::2] = raw[width - 1::width]
+            ints.frombytes(bytes(top))
+        else:
+            ints.frombytes(raw)
+        if sys.byteorder == "big":
+            ints.byteswap()
+    loop = root = None
+    if smpl is not None and len(smpl) >= 36:
+        unity = struct.unpack_from("<I", smpl, 12)[0]
+        root = unity if unity <= 127 else None
+        if struct.unpack_from("<I", smpl, 28)[0] >= 1 and len(smpl) >= 60:
+            first, last = struct.unpack_from("<II", smpl, 44)
+            if first < last < frames:
+                loop = (first, last)
+    return {"channels": [ints[c::nch] for c in range(nch)], "floats": floats,
+            "rate": rate, "width": width, "raw": raw, "nch": nch,
+            "frames": frames, "loop": loop, "root": root}
+
+
 def read_wav(path):
-    """Read a PCM WAV file. Returns (samples, sample_rate) where samples is a list
-    of floats in [-1,1], mixed down to mono. Raises on unsupported formats."""
-    with wave.open(path, "rb") as w:
-        nch = w.getnchannels()
-        sw = w.getsampwidth()
-        sr = w.getframerate()
-        n = w.getnframes()
-        raw = w.readframes(n)
-    if sw == 2:
-        fmt = "<%dh" % (len(raw) // 2)
-        ints = struct.unpack(fmt, raw)
-        scale = 1.0 / 32768.0
-    elif sw == 1:
-        # 8-bit WAV is unsigned
-        ints = [b - 128 for b in raw]
-        scale = 1.0 / 128.0
-    elif sw == 4:
-        fmt = "<%di" % (len(raw) // 4)
-        ints = struct.unpack(fmt, raw)
-        scale = 1.0 / 2147483648.0
-    elif sw == 3:
-        # 24-bit packed
-        ints = []
-        for i in range(0, len(raw), 3):
-            b0, b1, b2 = raw[i], raw[i + 1], raw[i + 2]
-            val = b0 | (b1 << 8) | (b2 << 16)
-            if val & 0x800000:
-                val -= 0x1000000
-            ints.append(val)
-        scale = 1.0 / 8388608.0
-    else:
-        raise ValueError("unsupported WAV sample width: %d bytes" % sw)
+    """Read a WAV file. Returns (samples, sample_rate) where samples is a list of
+    floats in [-1,1], mixed down to mono. Raises on unsupported formats."""
+    w = read_wav_raw(path)
+    nch, width, raw = w["nch"], w["width"], w["raw"]
+    if w["floats"] is not None:
+        chans, scale = w["floats"], 1.0
+    elif width <= 2:
+        chans, scale = w["channels"], 1.0 / 32768.0
+    else:                               # full precision for 24 and 32 bit
+        if width == 3:
+            wide = bytearray(4 * (len(raw) // 3))
+            for k in range(3):
+                wide[k + 1::4] = raw[k::3]
+            raw = bytes(wide)
+        a = array.array("i")
+        a.frombytes(raw)
+        if sys.byteorder == "big":
+            a.byteswap()
+        chans, scale = [a[c::nch] for c in range(nch)], 1.0 / 2147483648.0
     if nch == 1:
-        samples = [x * scale for x in ints]
-    else:
-        # downmix to mono by averaging channels
-        samples = [0.0] * (len(ints) // nch)
-        for i in range(len(samples)):
-            s = 0.0
-            base = i * nch
-            for c in range(nch):
-                s += ints[base + c]
-            samples[i] = (s / nch) * scale
-    return samples, sr
+        return [x * scale for x in chans[0]], w["rate"]
+    scale /= nch
+    return [sum(t) * scale for t in zip(*chans)], w["rate"]
 
 
 def write_wav(path, samples, sample_rate=SAMPLE_RATE, stereo=False):

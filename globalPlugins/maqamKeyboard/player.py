@@ -18,6 +18,8 @@ over the built-in synth satisfy this), so it never needs to know which engine is
 in use.
 """
 
+import bisect
+import inspect
 import threading
 import time
 
@@ -153,6 +155,29 @@ except Exception:
     _DRUM_SYNTH_DEFAULT = (250.0, [1], 0.12, 0.6, 0.6)
 
 
+def tick_clock(score):
+    """A fast tick -> seconds function for one pass over a score. The tempo map is
+    walked once here; Score.ticks_to_seconds walks it for every note, which takes
+    many seconds on a file with a tempo change on each beat."""
+    tpq = float(score.ticks_per_quarter or 480)
+    ticks, secs, rates = [0], [0.0], [60.0 / (score.tempos[0].bpm * tpq)]
+    for te in sorted(score.tempos, key=lambda e: e.tick):
+        t = max(0, te.tick)
+        at = secs[-1] + (t - ticks[-1]) * rates[-1]
+        rate = 60.0 / (te.bpm * tpq)
+        if t == ticks[-1]:
+            rates[-1] = rate
+        else:
+            ticks.append(t)
+            secs.append(at)
+            rates.append(rate)
+
+    def clock(tick):
+        i = max(0, bisect.bisect_right(ticks, tick) - 1)
+        return max(0.0, secs[i] + (tick - ticks[i]) * rates[i])
+    return clock
+
+
 class EngineAdapter(object):
     """Wraps the built-in Synth so it presents the same note_on/note_off
     interface the SoundFont engine already has. This lets the player treat both
@@ -263,8 +288,11 @@ class ScorePlayer(object):
     def play(self, score):
         """Start playing the score from the beginning. Non-blocking."""
         self.stop()
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._run, args=(score,))
+        # a new flag, not the old one cleared: a previous run that is still on its
+        # way out must not come back to life beside this one
+        self._stop = stop = threading.Event()
+        self._playing = True
+        self._thread = threading.Thread(target=self._run, args=(score, stop))
         self._thread.daemon = True
         self._thread.start()
 
@@ -277,9 +305,9 @@ class ScorePlayer(object):
                 pass
         self._playing = False
 
-    def _run(self, score):
-        self._playing = True
+    def _run(self, score, stop):
         reached_end = False
+        handles = {}
         try:
             # Build a flat, time-ordered list of events. Each carries its track's
             # GM program so the engine can (optionally) switch instrument per
@@ -287,6 +315,7 @@ class ScorePlayer(object):
             # tracks (channel 9 / is_percussion) are tagged so their notes are
             # played as one-shot drum hits, never as held melodic notes.
             events = []
+            clock = tick_clock(score)
             note_pan = {}   # id(note) -> the note's own track pan (CC10)
             for tr in score.tracks:
                 prog = tr.program
@@ -296,21 +325,30 @@ class ScorePlayer(object):
                 for n in tr.notes:
                     if abs(tr_pan) > 0.001:
                         note_pan[id(n)] = tr_pan
-                    on_s = score.ticks_to_seconds(n.start)
-                    off_s = score.ticks_to_seconds(n.end)
-                    events.append((on_s, 0, n, prog, is_perc))
-                    events.append((off_s, 1, n, prog, is_perc))
+                    on_s = clock(n.start)
+                    off_s = clock(n.end)
+                    bank = getattr(tr, "bank", 0) or 0
+                    events.append((on_s, 0, n, prog, is_perc, bank))
+                    events.append((off_s, 1, n, prog, is_perc, bank))
             # note-offs before note-ons at the same instant keeps voices tidy
             events.sort(key=lambda e: (e[0], -e[1]))
-            total = score.ticks_to_seconds(score.length_ticks())
+            total = clock(score.length_ticks())
 
             # does the engine let us choose the instrument per note?
             can_set_program = hasattr(self.engine, "set_program")
             can_drum = hasattr(self.engine, "play_drum")
             can_perc = hasattr(self.engine, "play_perc")
+            can_synth_drum = hasattr(self.engine, "synth_drum")
+            # An engine that takes the program with each note is never switched
+            # globally: that would leave the user's own instrument changed.
+            try:
+                params = inspect.signature(self.engine.note_on).parameters
+                per_note = "program" in params and "pan" in params
+            except (TypeError, ValueError):
+                per_note = False
             cur_program = None
 
-            handles = {}  # id(note) -> engine handle
+            handles.clear()  # id(note) -> engine handle
             start_wall = time.perf_counter()
             self.audio_start_time = start_wall
             try:
@@ -321,7 +359,7 @@ class ScorePlayer(object):
             i = 0
             n_events = len(events)
             last_progress = 0.0
-            while i < n_events and not self._stop.is_set():
+            while i < n_events and not stop.is_set():
                 ev_time = events[i][0]
                 now = time.perf_counter() - start_wall
                 if now < ev_time:
@@ -337,15 +375,15 @@ class ScorePlayer(object):
                         except Exception:
                             pass
                         last_progress = now
-                    self._stop.wait(min(delay, 0.05))
+                    stop.wait(min(delay, 0.05))
                     continue
                 # fire all events due now in one batch, using a single clock
                 # reading so notes sharing a timestamp start together (no drift)
                 batch_now = time.perf_counter() - start_wall
-                while i < n_events and not self._stop.is_set():
+                while i < n_events and not stop.is_set():
                     if events[i][0] > batch_now:
                         break
-                    ev_time, kind, note, prog, is_perc = events[i]
+                    ev_time, kind, note, prog, is_perc, bank = events[i]
                     if kind == 0:  # note on
                         if is_perc:
                             done = False
@@ -353,6 +391,12 @@ class ScorePlayer(object):
                                 try:
                                     if self.engine.play_drum(note.pitch_midi, note.velocity) is not None:
                                         done = True
+                                except Exception:
+                                    pass
+                            if not done and can_synth_drum:
+                                try:
+                                    done = self.engine.synth_drum(
+                                        note.pitch_midi, note.velocity) is not None
                                 except Exception:
                                     pass
                             if not done and can_perc:
@@ -369,7 +413,7 @@ class ScorePlayer(object):
                                     pass
                             i += 1
                             continue
-                        if can_set_program and prog != cur_program:
+                        if can_set_program and not per_note and prog != cur_program:
                             try:
                                 self.engine.set_program(prog)
                                 cur_program = prog
@@ -378,7 +422,11 @@ class ScorePlayer(object):
                         freq = note.frequency(self.a4)
                         pan = note_pan.get(id(note), 0.0)
                         try:
-                            h = self.engine.note_on(freq, note.velocity, pan=pan)
+                            if per_note:
+                                h = self.engine.note_on(freq, note.velocity, prog,
+                                                        bank, pan)
+                            else:
+                                h = self.engine.note_on(freq, note.velocity, pan=pan)
                         except TypeError:
                             # engine's note_on doesn't accept pan
                             h = self.engine.note_on(freq, note.velocity)
@@ -392,17 +440,17 @@ class ScorePlayer(object):
                                 pass
                     i += 1
                 continue
-            # release anything still ringing
+            reached_end = not stop.is_set()
+        finally:
+            # whatever happened, nothing may be left ringing
             for h in handles.values():
                 if h is not None:
                     try:
                         self.engine.note_off(h)
                     except Exception:
                         pass
-            # notify the host that playback reached the end (not via stop()).
-            reached_end = not self._stop.is_set()
-        finally:
-            self._playing = False
+            if self._stop is stop:      # else a newer run is already playing
+                self._playing = False
         if reached_end and self.on_finished:
             try:
                 self.on_finished()

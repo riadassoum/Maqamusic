@@ -33,7 +33,6 @@ import struct
 import math
 import threading
 import time
-import array as _arraymod
 
 try:
     import ctypes
@@ -41,6 +40,11 @@ try:
     _HAVE_CTYPES = True
 except Exception:
     _HAVE_CTYPES = False
+
+try:
+    from . import audioout as _out
+except Exception:       # flat import, as the add-on itself does
+    import audioout as _out
 
 
 def _now():
@@ -119,11 +123,18 @@ GEN_endAddrsCoarseOffset = 12
 GEN_startloopAddrsCoarseOffset = 45
 GEN_endloopAddrsCoarseOffset = 50
 GEN_pan = 17
+# Volume envelope. These follow the numbering of the SoundFont specification
+# (section 8.1.2); 3.9.3 and earlier were off by one from hold onwards, so every
+# real SoundFont played with its decay read as hold and its sustain as decay.
+GEN_delayVolEnv = 33
 GEN_attackVolEnv = 34
-GEN_holdVolEnv = 36
-GEN_decayVolEnv = 37
-GEN_sustainVolEnv = 38
-GEN_releaseVolEnv = 40
+GEN_holdVolEnv = 35
+GEN_decayVolEnv = 36
+GEN_sustainVolEnv = 37
+GEN_releaseVolEnv = 38
+GEN_keynumToVolEnvHold = 39
+GEN_keynumToVolEnvDecay = 40
+GEN_exclusiveClass = 57
 GEN_instrument = 41
 GEN_keyRange = 43
 GEN_velRange = 44
@@ -157,9 +168,10 @@ _SRC_KEY = 3               # general controller 3 = note-on key number
 #   * velocity -> initial attenuation   (soft notes quieter)
 # Each entry is (src, dest, amount, amt_src, transform) matching the file format.
 _DEFAULT_MODULATORS = [
-    # MIDI note-on velocity to initial filter cutoff: amount -2400 cents,
-    # source = velocity, concave, max->min, unipolar  (0x0502)
-    (0x0502, _MOD_DEST_FILTER_FC, -2400, 0, 0),
+    # MIDI note-on velocity to initial filter cutoff. The spec's figure is -2400
+    # cents on a linear source; most players (FluidSynth included) find that far
+    # too dull, so we keep a gentle concave version of it.
+    (0x0502, _MOD_DEST_FILTER_FC, -1200, 0, 0),
     # MIDI note-on velocity to initial attenuation: amount 960 cB,
     # source = velocity, concave, max->min, unipolar  (0x0502)
     (0x0502, _MOD_DEST_ATTENUATION, 960, 0, 0),
@@ -193,7 +205,9 @@ def _mod_source_value(src, velocity, key):
         elif x >= 1.0:
             x = 1.0
         else:
-            x = -(20.0 / 96.0) * math.log10(1.0 - x) if x < 1.0 else 1.0
+            # 40/96 (the spec squares the value inside its logarithm): this is
+            # what makes loudness follow velocity squared, as in every SF2 player.
+            x = -(40.0 / 96.0) * math.log10(1.0 - x)
             if x > 1.0:
                 x = 1.0
     elif curve == 2:    # convex
@@ -202,7 +216,7 @@ def _mod_source_value(src, velocity, key):
         elif x >= 1.0:
             x = 1.0
         else:
-            x = 1.0 + (20.0 / 96.0) * math.log10(x) if x > 0.0 else 0.0
+            x = 1.0 + (40.0 / 96.0) * math.log10(x)
             if x < 0.0:
                 x = 0.0
     elif curve == 3:    # switch
@@ -230,23 +244,30 @@ def _eval_modulators(mods, velocity, key, dest):
     return total
 
 
+def _mod_key(m):
+    """What makes two modulators "the same" for overriding: source, destination,
+    amount source and transform. A velocity-to-filter modulator counts as the same
+    whatever its curve, because fonts silence the default one by restating it with
+    the spec's own linear source (0x0102) while ours is concave."""
+    src = m[0]
+    if m[1] == _MOD_DEST_FILTER_FC and (src & 0x7F) == _SRC_VELOCITY and not src & 0x80:
+        return (_SRC_VELOCITY, m[1], 0, 0)
+    return (src, m[1], m[3], m[4])
+
+
 def _merge_modulators(*mod_lists):
-    """Combine the default modulators with any zone modulators. A zone modulator
-    with the same (src, dest, amt_src, transform) as a default REPLACES it (per
-    the SF2 spec); others are appended."""
+    """The default modulators overlaid with instrument-level zone modulators: one
+    identical to an earlier entry REPLACES it (per the SF2 spec), others are
+    appended. Preset-level modulators are not merged here: they ADD."""
     merged = list(_DEFAULT_MODULATORS)
     for mods in mod_lists:
-        if not mods:
-            continue
-        for m in mods:
-            key = (m[0], m[1], m[3], m[4])
-            replaced = False
+        for m in mods or ():
+            key = _mod_key(m)
             for i, em in enumerate(merged):
-                if (em[0], em[1], em[3], em[4]) == key:
+                if _mod_key(em) == key:
                     merged[i] = m
-                    replaced = True
                     break
-            if not replaced:
+            else:
                 merged.append(m)
     return merged
 
@@ -524,146 +545,147 @@ class SoundFont(object):
     def _as_range(raw):
         return raw[0], raw[1]  # lo, hi bytes
 
+    # A real preset rarely layers more than a stereo pair or two. The cap keeps an
+    # extravagant font from spending the whole polyphony on a single key.
+    MAX_ZONES = 8
+
+    def _in_range(self, gens, key, vel, global_gens, use_vel=True):
+        """True if a zone's key (and velocity) range covers this note. A range on
+        the global zone applies to every zone that does not state its own."""
+        r = gens.get(GEN_keyRange, global_gens.get(GEN_keyRange))
+        if r is not None and not (r[0] <= key <= r[1]):
+            return False
+        if use_vel:
+            r = gens.get(GEN_velRange, global_gens.get(GEN_velRange))
+            if r is not None and not (r[0] <= vel <= r[1]):
+                return False
+        return True
+
+    @staticmethod
+    def _key_distance(gens, key):
+        r = gens.get(GEN_keyRange)
+        if r is None:
+            return 0
+        if key < r[0]:
+            return r[0] - key
+        return key - r[1] if key > r[1] else 0
+
+    @staticmethod
+    def _split_zones(zones, terminal):
+        """(global zone or None, the playable zones). Only the FIRST zone may be a
+        global one; a later zone without its terminal generator is ignored, as the
+        spec requires."""
+        glob = None
+        if zones and terminal not in zones[0].gens:
+            glob = zones[0]
+        return glob, [z for z in zones if terminal in z.gens]
+
     def select_zone(self, bank, preset, key, vel=64, exact_key=False):
-        """Resolve (bank,preset) + a MIDI key (and velocity) into a concrete
-        sample + the merged generator set. Returns a dict of useful parameters or
-        None. Velocity is honoured so velocity-layered soundfonts pick the right
-        sample for soft vs loud notes.
+        """The first (main) zone for a note, or None. See select_zones."""
+        zs = self.select_zones(bank, preset, key, vel, exact_key)
+        return zs[0] if zs else None
+
+    def select_zones(self, bank, preset, key, vel=64, exact_key=False):
+        """Resolve (bank, preset) + a MIDI key and velocity into every sample that
+        should sound, as a list of parameter dicts (empty when there is none).
+        Layers and the two halves of a stereo sample are separate zones in SF2, so
+        stopping at the first match loses layers and can leave an instrument in
+        one ear only.
 
         exact_key controls ONLY the last-resort nearest-key fallback. For melodic
         notes (exact_key=False) an out-of-range key snaps to the closest sample, so
         every instrument still sounds. For percussion (exact_key=True) it does NOT:
-        a drum key is a distinct instrument, so if no zone's key range actually
-        covers it, we return None (the caller skips it) instead of snapping to a
-        neighbouring drum — which would play the WRONG drum sound. Crucially the
-        normal key-range matching (first and second try below) still runs either
-        way, so drum kits that use multi-key ranges keep working; only the
-        arbitrary nearest-key guess is suppressed for drums.
+        a drum key is a distinct instrument, so a key no zone covers stays silent
+        rather than playing the WRONG drum.
         """
         pzones = self.presets.get((bank, preset))
         if pzones is None and bank != 128:
             # fall back to the same preset in bank 0 — but NEVER for bank 128,
             # the percussion bank: a drum kit has nothing to do with melodic
             # program 0, so if the soundfont has no drum bank we must report that
-            # (None) rather than silently playing a piano sample.
+            # rather than silently playing a piano sample.
             pzones = self.presets.get((0, preset))
         if not pzones:
-            return None
-        # find a preset zone whose key range covers `key` and that points to an
-        # instrument; merge global preset gens if present.
-        global_pgens = {}
-        chosen_inst = None
-        preset_gens = {}
-        chosen_pzone = None       # the preset zone we picked (for its modulators)
-        global_pzone = None       # the global preset zone (for its modulators)
-        for z in pzones:
-            if GEN_instrument not in z.gens:
-                # a zone without an instrument is the global zone
-                global_pgens = z.gens
-                global_pzone = z
-                continue
-            if GEN_keyRange in z.gens:
-                lo, hi = self._as_range(z.gens[GEN_keyRange])
-                if not (lo <= key <= hi):
+            return []
+        pglob, pplay = self._split_zones(pzones, GEN_instrument)
+        pgg = pglob.gens if pglob is not None else {}
+        matched = [z for z in pplay if self._in_range(z.gens, key, vel, pgg)]
+        if not matched and pplay:
+            # nothing covers this key/velocity: the nearest zone, so the note still
+            # plays a close instrument
+            matched = [min(pplay, key=lambda z: self._key_distance(z.gens, key))]
+
+        picks = []     # (preset zone, instrument global zone, instrument zone)
+        for exact_vel in (True, False):      # second pass: fonts with velocity gaps
+            for pz in matched:
+                ii = self._as_ushort(pz.gens[GEN_instrument])
+                if ii >= len(self.instruments):
                     continue
-            if GEN_velRange in z.gens:
-                vlo, vhi = self._as_range(z.gens[GEN_velRange])
-                if not (vlo <= vel <= vhi):
-                    continue
-            chosen_inst = self._as_ushort(z.gens[GEN_instrument])
-            preset_gens = z.gens
-            chosen_pzone = z
-            break
-        if chosen_inst is None:
-            # no preset zone covers this key/vel: pick the instrument-bearing
-            # zone whose key range is nearest, so the note still plays (a close
-            # instrument) rather than grabbing an arbitrary first zone.
-            best = None; best_dist = None
-            for z in pzones:
-                if GEN_instrument not in z.gens:
-                    continue
-                if GEN_keyRange in z.gens:
-                    lo, hi = self._as_range(z.gens[GEN_keyRange])
-                    dist = (lo - key) if key < lo else ((key - hi) if key > hi else 0)
-                else:
-                    dist = 0
-                if best_dist is None or dist < best_dist:
-                    best_dist = dist; best = z
-            if best is not None:
-                chosen_inst = self._as_ushort(best.gens[GEN_instrument])
-                preset_gens = best.gens
-                chosen_pzone = best
-        if chosen_inst is None or chosen_inst >= len(self.instruments):
-            return None
-        _, izones = self.instruments[chosen_inst]
-        global_igens = {}
-        chosen = None
-        # first try: a zone whose key AND velocity ranges both cover this note
-        for z in izones:
-            if GEN_sampleID not in z.gens:
-                global_igens = z.gens
-                continue
-            if GEN_keyRange in z.gens:
-                lo, hi = self._as_range(z.gens[GEN_keyRange])
-                if not (lo <= key <= hi):
-                    continue
-            if GEN_velRange in z.gens:
-                vlo, vhi = self._as_range(z.gens[GEN_velRange])
-                if not (vlo <= vel <= vhi):
-                    continue
-            chosen = z
-            break
-        # second try: ignore velocity, match key only (some fonts have vel gaps)
-        if chosen is None:
-            for z in izones:
-                if GEN_sampleID not in z.gens:
-                    continue
-                if GEN_keyRange in z.gens:
-                    lo, hi = self._as_range(z.gens[GEN_keyRange])
-                    if not (lo <= key <= hi):
-                        continue
-                chosen = z
+                iglob, iplay = self._split_zones(self.instruments[ii][1], GEN_sampleID)
+                igg = iglob.gens if iglob is not None else {}
+                hit = [iz for iz in iplay
+                       if self._in_range(iz.gens, key, vel, igg, exact_vel)]
+                if not exact_vel:
+                    hit = hit[:1]
+                picks.extend((pz, iglob, iz) for iz in hit)
+            if picks:
                 break
-        # third try: the zone whose key range is NEAREST to this key, so an
-        # out-of-range note still plays a sensible (close) sample instead of going
-        # silent or grabbing an arbitrary first zone. This is what makes every
-        # instrument sound on soundfonts whose ranges don't cover the whole file.
-        # For percussion (exact_key) we DON'T do this: a drum key with no covering
-        # zone must stay silent rather than snap to the wrong drum.
-        if chosen is None and not exact_key:
+        if not picks and not exact_key:
             best = None
-            best_dist = None
-            for z in izones:
-                if GEN_sampleID not in z.gens:
+            for pz in matched:
+                ii = self._as_ushort(pz.gens[GEN_instrument])
+                if ii >= len(self.instruments):
                     continue
-                if GEN_keyRange in z.gens:
-                    lo, hi = self._as_range(z.gens[GEN_keyRange])
-                    if key < lo:
-                        dist = lo - key
-                    elif key > hi:
-                        dist = key - hi
-                    else:
-                        dist = 0
-                else:
-                    dist = 0  # no range => covers everything
-                if best_dist is None or dist < best_dist:
-                    best_dist = dist
-                    best = z
-            chosen = best
-        if chosen is None:
-            return None
+                iglob, iplay = self._split_zones(self.instruments[ii][1], GEN_sampleID)
+                for iz in iplay:
+                    d = self._key_distance(iz.gens, key)
+                    if best is None or d < best[0]:
+                        best = (d, (pz, iglob, iz))
+            if best is not None:
+                picks = [best[1]]
 
-        def igen(op, default=None):
-            if op in chosen.gens:
-                return chosen.gens[op]
-            if op in global_igens:
-                return global_igens[op]
-            return default
+        out = []
+        for pz, iglob, iz in picks[:self.MAX_ZONES]:
+            p = self._zone_params(key, vel, pglob, pz, iglob, iz)
+            if p is not None:
+                out.append(p)
+        # A stereo sample whose other half is also in the list needs no partner
+        # voice added for it. Where the font states a pan, that places each half.
+        ids = set(p["sample_id"] for p in out)
+        for p in out:
+            if p["link_range"] is not None and p["link_id"] in ids:
+                p["link_range"] = None
+                if not p["has_pan"]:
+                    p["pan"] = -1.0 if p["sample_type"] == 4 else 1.0
+        return out
 
-        sample_id = self._as_ushort(chosen.gens[GEN_sampleID])
+    def _zone_params(self, key, vel, pglob, pzone, iglob, izone):
+        """The merged, interpreted generators of one instrument zone played
+        through one preset zone."""
+        pgg = pglob.gens if pglob is not None else {}
+        igg = iglob.gens if iglob is not None else {}
+
+        def igen(op):
+            r = izone.gens.get(op)
+            return igg.get(op) if r is None else r
+
+        def pgen(op):
+            # preset-level generators are OFFSETS added to the instrument's
+            r = pzone.gens.get(op)
+            if r is None:
+                r = pgg.get(op)
+            return self._as_short(r) if r is not None else 0
+
+        def total(op, default):
+            r = igen(op)
+            return (self._as_short(r) if r is not None else default) + pgen(op)
+
+        sample_id = self._as_ushort(izone.gens[GEN_sampleID])
         if sample_id >= len(self.samples):
             return None
         smp = self.samples[sample_id]
+        if smp.sample_type & 0x8000:      # a ROM sample: not in the file at all
+            return None
 
         # sample address offsets (coarse*32768 + fine)
         def addr_off(fine_op, coarse_op):
@@ -676,167 +698,107 @@ class SoundFont(object):
                 v += self._as_short(r) * 32768
             return v
 
-        start = smp.start + addr_off(GEN_startAddrsOffset, GEN_startAddrsCoarseOffset)
-        end = smp.end + addr_off(GEN_endAddrsOffset, GEN_endAddrsCoarseOffset)
-        startloop = smp.startloop + addr_off(GEN_startloopAddrsOffset, GEN_startloopAddrsCoarseOffset)
-        endloop = smp.endloop + addr_off(GEN_endloopAddrsOffset, GEN_endloopAddrsCoarseOffset)
+        o_start = addr_off(GEN_startAddrsOffset, GEN_startAddrsCoarseOffset)
+        o_end = addr_off(GEN_endAddrsOffset, GEN_endAddrsCoarseOffset)
+        o_ls = addr_off(GEN_startloopAddrsOffset, GEN_startloopAddrsCoarseOffset)
+        o_le = addr_off(GEN_endloopAddrsOffset, GEN_endloopAddrsCoarseOffset)
 
-        # root key + tuning. Per the SF2 spec, preset-level tuning generators are
-        # ADDED to the instrument-level ones (they are offsets), while the
-        # overriding root key is an absolute instrument-level value. Missing any of
-        # these — especially a preset coarseTune, or a non-default scaleTuning —
-        # makes an instrument play a semitone or more off. FluidR3 and other real
-        # soundfonts do use these, so we read them all.
+        # root key + tuning. Missing any of these — especially a preset coarseTune,
+        # or a non-default scaleTuning — makes an instrument play a semitone or
+        # more off. FluidR3 and other real soundfonts do use them all.
         root = smp.original_pitch
         r = igen(GEN_overridingRootKey)
         if r is not None:
             ov = self._as_short(r)
             if 0 <= ov <= 127:
                 root = ov
+        coarse = total(GEN_coarseTune, 0)
+        fine = total(GEN_fineTune, 0)
+        # cents of pitch change per semitone of key distance from the root (0 =
+        # every key plays the sample at its root pitch: rare, but valid)
+        scale_tuning = total(GEN_scaleTuning, 100)
 
-        def _pgen(op):
-            # preset-level generator value (added on top of instrument level)
-            if op in preset_gens:
-                return self._as_short(preset_gens[op])
-            if op in global_pgens:
-                return self._as_short(global_pgens[op])
-            return 0
-
-        coarse = 0
-        r = igen(GEN_coarseTune)
-        if r is not None:
-            coarse = self._as_short(r)
-        coarse += _pgen(GEN_coarseTune)   # preset offset (semitones)
-        fine = 0
-        r = igen(GEN_fineTune)
-        if r is not None:
-            fine = self._as_short(r)
-        fine += _pgen(GEN_fineTune)        # preset offset (cents)
-
-        # scale tuning: cents of pitch change per semitone of key distance from the
-        # root. Default is 100 (normal chromatic tuning). Instrument and preset
-        # values are summed per the spec; if the result is 0 the font wants every
-        # key to play the sample at its root pitch (rare, but valid).
-        scale_tuning = 100
-        r = igen(GEN_scaleTuning)
-        if r is not None:
-            scale_tuning = self._as_short(r)
-        ps = _pgen(GEN_scaleTuning)
-        if ps:
-            scale_tuning += ps
-
-        # loop mode
-        loop_mode = 0
         r = igen(GEN_sampleModes)
-        if r is not None:
-            loop_mode = self._as_ushort(r) & 3  # 1 or 3 => looping
+        loop_mode = self._as_ushort(r) & 3 if r is not None else 0   # 1 or 3 loop
 
-        # volume envelope (timecents -> seconds); sustain in centibels
-        def tc_to_sec(op, default_tc):
-            r = igen(op)
-            tc = self._as_short(r) if r is not None else default_tc
-            if tc <= -32768:
+        # volume envelope (timecents -> seconds)
+        def seconds(op, key_op=None):
+            tc = total(op, -12000)
+            if key_op is not None:
+                tc += (60 - key) * total(key_op, 0)
+            if tc <= -12000:
                 return 0.0
-            return 2.0 ** (tc / 1200.0)
+            return 2.0 ** (min(tc, 8000) / 1200.0)
 
-        attack = tc_to_sec(GEN_attackVolEnv, -12000)
-        hold = tc_to_sec(GEN_holdVolEnv, -12000)
-        decay = tc_to_sec(GEN_decayVolEnv, -12000)
-        release = tc_to_sec(GEN_releaseVolEnv, -12000)
-        r = igen(GEN_sustainVolEnv)
-        sustain_cb = self._as_short(r) if r is not None else 0
-        sustain = 10.0 ** (-sustain_cb / 200.0)  # centibels of attenuation
-        if sustain > 1.0:
-            sustain = 1.0
+        sustain = min(1.0, 10.0 ** (-total(GEN_sustainVolEnv, 0) / 200.0))
+        if total(GEN_sustainVolEnv, 0) >= 1000:   # the spec's "full attenuation"
+            sustain = 0.0
+        pan = max(-1.0, min(1.0, total(GEN_pan, 0) / 500.0))
 
-        # pan (-500..500 => -1..1)
-        pan = 0.0
-        r = igen(GEN_pan)
-        if r is not None:
-            pan = max(-1.0, min(1.0, self._as_short(r) / 500.0))
+        # Modulators let velocity shape the sound the way the font's author
+        # intended. Instrument-level ones replace the defaults; preset-level ones
+        # add to the result.
+        imods = _merge_modulators(iglob.mods if iglob is not None else None, izone.mods)
+        pmods = list(pzone.mods or ())
+        if pglob is not None and pglob.mods:
+            own = set(_mod_key(m) for m in pmods)
+            pmods += [m for m in pglob.mods if _mod_key(m) not in own]
 
-        # Build the effective modulator set for this note: the SF2 default
-        # modulators, overlaid with any modulators the instrument and preset zones
-        # define. This is what lets velocity actually shape the sound the way the
-        # soundfont's author intended (e.g. FluidR3's velocity->filter, which is
-        # why some of its bright instruments sounded muffled before — we were
-        # ignoring it). Evaluated at this note's velocity and key.
-        izone_mods = getattr(chosen, "mods", None)
-        gizone_mods = None
-        for z in izones:
-            if GEN_keyRange not in z.gens and GEN_sampleID not in z.gens:
-                gizone_mods = getattr(z, "mods", None)
-                break
-        gpzone_mods = getattr(global_pzone, "mods", None) if global_pzone is not None else None
-        pzone_mods = getattr(chosen_pzone, "mods", None) if chosen_pzone is not None else None
-        # order matters: defaults first, then global instrument, instrument zone,
-        # global preset, preset zone — later ones override earlier same-target mods
-        mods = _merge_modulators(gizone_mods, izone_mods, gpzone_mods, pzone_mods)
+        def mod(dest):
+            return (_eval_modulators(imods, vel, key, dest)
+                    + _eval_modulators(pmods, vel, key, dest))
 
-        # initial attenuation: SF2 stores centibels of ATTENUATION (positive =
-        # quieter). The velocity->attenuation modulator is added here so soft notes
-        # are quieter, as on real hardware. Convert the total to a linear gain.
-        atten_cb = 0.0
-        r = igen(GEN_initialAttenuation)
-        if r is not None:
-            cb = self._as_short(r)
-            if cb > 0:
-                atten_cb = float(cb)
-        atten_cb += _eval_modulators(mods, vel, key, _MOD_DEST_ATTENUATION)
-        if atten_cb < 0.0:
-            atten_cb = 0.0
-        atten = 10.0 ** (-atten_cb / 200.0)
-        if atten > 1.0:
-            atten = 1.0
+        # attenuation in centibels -> linear gain. The font's own figure counts for
+        # 0.4 of its face value: that is how the original EMU hardware behaved, so
+        # fonts are balanced for it and every player (FluidSynth too) follows.
+        # Taken literally, whole sections come out 20 dB too quiet.
+        cb = (0.4 * total(GEN_initialAttenuation, 0)
+              + mod(_MOD_DEST_ATTENUATION))
+        atten = min(1.0, 10.0 ** (-cb / 200.0))
 
-        # SF2 low-pass filter: initialFilterFc is the cutoff in absolute cents
-        # (8.176 Hz reference), initialFilterQ is resonance in centibels. The
-        # velocity->filter modulator (default -2400 cents at zero velocity) is
-        # added to the cutoff cents here, so louder notes open the filter and
-        # softer notes close it — the core of a soundfont's expressive tone.
-        fc_cents = 13500  # default: wide open (~20 kHz)
-        r = igen(GEN_initialFilterFc)
-        if r is not None:
-            fc_cents = self._as_short(r)
-        fc_cents += _eval_modulators(mods, vel, key, _MOD_DEST_FILTER_FC)
-        # clamp to the valid SF2 range so a big modulator swing can't send the
-        # cutoff to nonsense
-        if fc_cents < 1500:
-            fc_cents = 1500      # ~20 Hz floor
-        elif fc_cents > 13500:
-            fc_cents = 13500
-        filter_hz = 0.0
-        if fc_cents < 13500:
-            filter_hz = 8.176 * (2.0 ** (fc_cents / 1200.0))
-        filter_q_db = 0.0
-        r = igen(GEN_initialFilterQ)
-        if r is not None:
-            filter_q_db = self._as_short(r) / 10.0  # centibels -> dB
+        # low-pass cutoff in absolute cents (8.176 Hz reference); 13500 is the
+        # spec's "open". Clamped so a big modulator swing can't leave the range.
+        fc_cents = max(1500, min(13500, total(GEN_initialFilterFc, 13500)
+                                 + mod(_MOD_DEST_FILTER_FC)))
+        filter_hz = 8.176 * (2.0 ** (fc_cents / 1200.0)) if fc_cents < 13500 else 0.0
 
-        # Stereo sample handling: SF2 marks a sample as left (4) or right (2);
-        # mono is 1. A stereo pair is two samples that should play to their own
-        # channels. We expose the type and the linked sample's data range so the
-        # voice can play a true stereo pair instead of collapsing to one side.
+        # SF2 marks a sample as left (4) or right (2); mono is 1. The linked
+        # half's range lets the voice play a true stereo pair even when the font
+        # lists only one of them for this key.
         stype = smp.sample_type
         link_range = None
-        if stype in (2, 4) and getattr(smp, "sample_link", 0):
-            li = smp.sample_link
-            if 0 <= li < len(self.samples):
-                lsmp = self.samples[li]
-                link_range = (lsmp.start, lsmp.end, lsmp.startloop, lsmp.endloop)
+        link_id = -1
+        if stype in (2, 4) and 0 <= smp.sample_link < len(self.samples) \
+                and smp.sample_link != sample_id:
+            link_id = smp.sample_link
+            other = self.samples[link_id]
+            if other.sample_type in (2, 4) and other.sample_type != stype:
+                link_range = (other.start + o_start, other.end + o_end,
+                              other.startloop + o_ls, other.endloop + o_le)
 
+        r = igen(GEN_exclusiveClass)
         return {
-            "data_start": start, "data_end": end,
-            "loop_start": startloop, "loop_end": endloop,
+            "data_start": smp.start + o_start, "data_end": smp.end + o_end,
+            "loop_start": smp.startloop + o_ls, "loop_end": smp.endloop + o_le,
             "loop_mode": loop_mode,
             "root": root, "coarse": coarse, "fine": fine,
             "scale_tuning": scale_tuning, "key": key,
             "sample_rate": smp.sample_rate, "pitch_correction": smp.pitch_correction,
-            "attack": max(0.0, attack), "hold": max(0.0, hold),
-            "decay": max(0.0, decay), "release": max(0.001, release),
+            "delay": seconds(GEN_delayVolEnv),
+            "attack": seconds(GEN_attackVolEnv),
+            "hold": seconds(GEN_holdVolEnv, GEN_keynumToVolEnvHold),
+            "decay": seconds(GEN_decayVolEnv, GEN_keynumToVolEnvDecay),
+            # SF2 times the decay as if it fell the whole 100 dB; it stops early
+            # on reaching the sustain level
+            "decay_db": 100.0,
+            "release": max(0.001, seconds(GEN_releaseVolEnv)),
             "sustain": sustain, "pan": pan, "atten": atten,
+            "has_pan": igen(GEN_pan) is not None,
+            "sample_id": sample_id, "link_id": link_id,
             "sample_type": stype, "link_range": link_range,
-            "filter_hz": filter_hz, "filter_q_db": filter_q_db,
+            "filter_hz": filter_hz,
+            "filter_q_db": total(GEN_initialFilterQ, 0) / 10.0,
+            "exclusive_class": self._as_ushort(r) if r is not None else 0,
         }
 
 
@@ -844,24 +806,39 @@ class SoundFont(object):
 # Voice: plays one sample with pitch shifting + a volume envelope
 # ---------------------------------------------------------------------------
 
+# Above this one-pole coefficient the low-pass is inaudible (well under 1 dB at
+# 10 kHz) yet would double the cost of the voice, so it is skipped.
+_LP_OPEN = 0.9
+# Below this level (about -68 dB) a fading voice is finished.
+_ENV_FLOOR = 0.0004
+# Per-sample fade of a voice that has to go NOW (stolen or choked): about 12 ms,
+# fast enough to free its slot and slow enough not to click.
+_CHOKE_MULT = 0.986
+
+
 class _SFVoice(object):
-    __slots__ = ("data", "pos", "ratio", "ratio_base", "data_end", "loop_start", "loop_end",
-                 "looping", "loop_len", "gainL", "gainR",
+    """One sample, pitch-shifted, looped and shaped by an envelope and an optional
+    low-pass filter."""
+    __slots__ = ("data", "pos", "ratio", "ratio_base", "data_end", "loop_start",
+                 "loop_end", "loop_mode", "looping", "loop_len", "gainL", "gainR",
                  "atk", "hold_s", "dec", "sus", "rel",
-                 "_env", "_stage", "_stage_pos",
-                 "_releasing", "_rel_env", "_atk_inc", "_dec_mult", "_rel_mult",
-                 "done", "data2_off", "is_perc", "_choke_group", "_drum_key",
-                 "_lp_a", "_lp_z1", "_lp_z2", "_lp_on", "no_bend")
+                 "_env", "_stage", "_stage_pos", "_delay",
+                 "_releasing", "_rel_pending", "_started",
+                 "_atk_inc", "_dec_mult", "_rel_mult",
+                 "done", "is_perc", "_choke_group", "_drum_key", "_stolen",
+                 "_mates", "_lp_a", "_lp_z1", "_lp_on", "no_bend")
 
     def __init__(self, data, params, freq, velocity=100, master_gain=1.0,
                  release_scale=1.0):
         self.data = data
-        self.data_end = params["data_end"]
-        self.loop_start = params["loop_start"]
-        self.loop_end = params["loop_end"]
+        self.data_end = max(0, min(params["data_end"], len(data)))
+        self.loop_start = max(0, params["loop_start"])
+        # The loop may legally end exactly where the sample does, never past it.
+        self.loop_end = min(params["loop_end"], self.data_end)
         self.loop_len = self.loop_end - self.loop_start
-        self.looping = params["loop_mode"] in (1, 3) and self.loop_len > 1
-        self.pos = float(params["data_start"])
+        self.loop_mode = params["loop_mode"]
+        self.looping = self.loop_mode in (1, 3) and self.loop_len > 1
+        self.pos = float(max(0, params["data_start"]))
 
         # pitch ratio: how fast to step through the sample so it sounds at the
         # right pitch. The SF2 pitch model is:
@@ -870,113 +847,86 @@ class _SFVoice(object):
         # We want to honour the caller's exact `freq` (so quarter tones are exact),
         # then apply only the soundfont's tuning ADJUSTMENTS on top: the coarse/
         # fine/pitch-correction offsets, plus any deviation of scaleTuning from the
-        # normal 100 cents-per-key. Most fonts use scaleTuning=100, so that term is
-        # zero and `freq` is used directly; but when a font sets coarse/fine or a
-        # non-standard scaleTuning (as some FluidR3 presets do), this keeps the
-        # instrument in tune instead of a semitone off.
+        # normal 100 cents-per-key.
         scale = params.get("scale_tuning", 100)
-        key = params.get("key", params["root"])
         root_note = params["root"]
-        # semitone offset the soundfont asks for, beyond plain equal temperament
+        key = params.get("key", root_note)
         offset_semis = (params["coarse"]
                         + (params["fine"] + params["pitch_correction"]) / 100.0)
-        # scaleTuning deviation: (scale-100)/100 cents per semitone of key travel
         if scale != 100:
             offset_semis += (key - root_note) * (scale - 100) / 100.0
         adj = 2.0 ** (offset_semis / 12.0)
         sr_ratio = params["sample_rate"] / float(SAMPLE_RATE)
-        # base pitch from the caller's frequency vs the sample's root frequency,
-        # then the soundfont tuning adjustment, then the sample-rate correction.
         root_freq = 440.0 * (2.0 ** ((root_note - 69) / 12.0))
-        if root_freq <= 0:
-            root_freq = 440.0
         self.ratio = (freq / root_freq) * adj * sr_ratio
         # keep the un-bent ratio so the pitch wheel can set an absolute bend
         self.ratio_base = self.ratio
 
         # ---- gain & stereo placement ----
-        # Loudness comes from the soundfont attenuation, which now already includes
-        # the velocity->attenuation modulator (soft notes quieter, loud notes
-        # louder) computed per the SF2 spec in select_zone. We therefore do NOT
-        # apply a second hand-rolled velocity curve here — that would double the
-        # velocity response and make soft notes far too quiet. A master gain lifts
-        # the overall level; the 0.5-ish headroom leaves room for polyphony.
+        # Loudness comes from the soundfont attenuation, which already includes the
+        # velocity->attenuation modulator, so no second velocity curve is applied
+        # here. The 0.75 leaves some room for polyphony.
         base_gain = 0.75 * params["atten"] * master_gain
-
-        stype = params.get("sample_type", 1)
-        link_range = params.get("link_range")
         pan = params["pan"]
-        if stype in (2, 4) and link_range is not None:
-            # True stereo sample: this voice carries ONE side fully on its own
-            # channel; the engine spawns the partner for the other side. Left
-            # type = 4, right type = 2.
-            if stype == 4:   # left sample -> left channel
-                self.gainL = base_gain
+        stype = params.get("sample_type", 1)
+        if stype in (2, 4) and params.get("link_range") is not None:
+            # One half of a stereo sample: fully on its own side, with the note's
+            # pan acting as a balance between the halves.
+            if stype == 4:
+                self.gainL = base_gain * min(1.0, 1.0 - pan)
                 self.gainR = 0.0
-            else:            # right sample -> right channel
+            else:
                 self.gainL = 0.0
-                self.gainR = base_gain
+                self.gainR = base_gain * min(1.0, 1.0 + pan)
         else:
-            # Mono sample placed by the pan generator with an equal-power law so
-            # centre isn't louder than the sides. pan -1=left .. +1=right.
+            # equal-power law, so centre isn't louder than the sides
             ang = (pan + 1.0) * (math.pi / 4.0)
             self.gainL = base_gain * math.cos(ang)
             self.gainR = base_gain * math.sin(ang)
-        self.data2_off = 0  # (reserved) interleave offset, unused for mono pool
         self.is_perc = False  # set True for one-shot percussion voices
-        self._choke_group = None  # GM exclusive class for hi-hat etc. choke
+        self._choke_group = None  # exclusive class (hi-hat etc.)
         self._drum_key = None
+        self._stolen = False
+        self._mates = ()      # the other voices of the same note
         self.no_bend = False  # drone voices set this so the pitch wheel skips them
-        # SF2 low-pass filter (one-pole per channel). A simple exponential
-        # smoothing whose coefficient comes from the cutoff frequency: this is
-        # what rounds off the harsh high end of raw samples and gives the warm
-        # tone a proper soundfont player produces. Skipped when the cutoff is open.
+
+        # SF2 low-pass filter, as a gentle one-pole. The stored cutoff belongs to
+        # the sample at its root pitch; played higher its spectrum moves up, so the
+        # cutoff follows or a bright one-shot would be swallowed.
         self._lp_on = False
         self._lp_z1 = 0.0
-        self._lp_z2 = 0.0
         self._lp_a = 1.0
-        try:
-            fhz = params.get("filter_hz", 0.0)
-            # The stored cutoff is for the sample at its own root pitch. When the
-            # sample is played higher (ratio > 1) its spectrum shifts up, so a
-            # fixed cutoff would swallow the note and leave only a faint, muffled
-            # sound (this is exactly what made bright one-shots like birdtweet
-            # almost inaudible). Track the cutoff with the playback pitch so a
-            # shifted-up sample keeps its brightness, and never filter below a
-            # sensible floor.
-            if fhz:
-                r = self.ratio if self.ratio and self.ratio > 0 else 1.0
-                if r > 1.0:
-                    fhz *= r
-                if fhz < 200.0:
-                    fhz = 200.0
-                if fhz < (SAMPLE_RATE * 0.48):
-                    self._lp_a = 1.0 - math.exp(-2.0 * math.pi * fhz / SAMPLE_RATE)
-                    if self._lp_a < 1.0:
-                        self._lp_on = True
-        except Exception:
-            self._lp_on = False
+        fhz = params.get("filter_hz", 0.0)
+        if fhz:
+            fhz = max(200.0, fhz * max(1.0, self.ratio))
+            self._lp_a = 1.0 - math.exp(-2.0 * math.pi * fhz / SAMPLE_RATE)
+            self._lp_on = self._lp_a < _LP_OPEN
 
         # ---- volume envelope ----
+        self._delay = int(params.get("delay", 0.0) * SAMPLE_RATE)
         self.atk = max(1, int(params["attack"] * SAMPLE_RATE))
         self.hold_s = max(0, int(params["hold"] * SAMPLE_RATE))
         self.dec = max(1, int(params["decay"] * SAMPLE_RATE))
         self.sus = max(0.0, min(1.0, params["sustain"]))
-        # Release: never shorter than a musical minimum, so releasing a key
-        # fades the note smoothly instead of chopping it off. Many soundfonts
-        # store a very short release; we floor it. `release_scale` lets the host
-        # lengthen the release (e.g. a longer, more natural tail when the user
-        # has sustain on).
-        rel_seconds = max(params["release"], MIN_RELEASE_SEC) * release_scale
-        self.rel = max(1, int(rel_seconds * SAMPLE_RATE))
+        # Release: never shorter than a musical minimum, so letting go of a key
+        # fades the note instead of chopping it. `release_scale` lengthens short
+        # releases, but does not stretch one the font already made long.
+        rel = max(params["release"], MIN_RELEASE_SEC)
+        rel = max(rel, min(rel * release_scale, 1.5)) if release_scale > 1.0 \
+            else rel * release_scale
+        self.rel = max(1, int(rel * SAMPLE_RATE))
         self._env = 0.0
         self._stage = 0  # 0 attack, 1 hold, 2 decay, 3 sustain
         self._stage_pos = 0
         self._releasing = False
-        self._rel_env = 0.0
+        self._rel_pending = False
+        self._started = False
         self._atk_inc = 1.0 / self.atk
-        # decay glides toward the sustain level; release glides toward silence
-        self._dec_mult = (max(1e-4, self.sus)) ** (1.0 / self.dec)
+        decay_db = params.get("decay_db")
+        if decay_db:
+            self._dec_mult = 10.0 ** (-decay_db / 20.0 / self.dec)
+        else:             # SFZ: the decay time is the time to reach sustain
+            self._dec_mult = (max(1e-4, self.sus)) ** (1.0 / self.dec)
         self._rel_mult = (1e-4) ** (1.0 / self.rel)
         self.done = False
 
@@ -985,245 +935,170 @@ class _SFVoice(object):
         un-bent base so repeated sets don't drift."""
         self.ratio = self.ratio_base * (2.0 ** (semitones / 12.0))
 
+    def loudness(self):
+        """How much would be missed if this voice were dropped. A voice still in
+        its attack counts at full level: it is the note just played."""
+        e = self._env if (self._releasing or self._stage) else 1.0
+        return e * (self.gainL + self.gainR)
+
     def begin_release(self):
-        if not self._releasing:
-            self._releasing = True
-            self._rel_env = self._env if self._env > 1e-4 else 1e-4
+        if self._releasing:
+            return
+        if not self._started:
+            # Pressed and let go between two audio blocks: sound first, then
+            # release, or a very short note would be silent.
+            self._rel_pending = True
+            return
+        self._releasing = True
+        if self.loop_mode == 3:     # loops only while held, then plays to the end
+            self.looping = False
 
     def choke(self):
-        """Cut the voice off quickly (used when another drum in the same choke
-        group is struck, e.g. a closed hi-hat silencing the open one). A fast
-        multiplicative fade instead of a hard stop, so there is no click."""
+        """Cut the voice off quickly without a click (another drum of the same
+        choke group was struck, or its slot is needed)."""
+        if not self._started:
+            self.done = True
         self._releasing = True
-        if self._rel_env <= 1e-4:
-            self._rel_env = self._env if self._env > 1e-4 else 1e-4
-        # a short choke fade (~5 ms): multiply the release envelope down fast
-        self._rel_mult = min(self._rel_mult, 0.986)
-
-    def _step_env(self):
-        """Advance the volume envelope by one sample and return its current level
-        (0..1). Mirrors the inline envelope in the main render paths, for use by
-        the filtered path."""
-        if self._releasing:
-            self._rel_env *= self._rel_mult
-            if self._rel_env <= 1e-4:
-                self._rel_env = 0.0
-            return self._rel_env
-        st = self._stage
-        env = self._env
-        if st == 0:      # attack
-            env += self._atk_inc
-            if env >= 1.0:
-                env = 1.0
-                self._stage = 1
-                self._stage_pos = 0
-        elif st == 1:    # hold
-            env = 1.0
-            self._stage_pos += 1
-            if self._stage_pos >= self.hold_s:
-                self._stage = 2
-        elif st == 2:    # decay
-            env *= self._dec_mult
-            if env <= self.sus:
-                env = self.sus
-                self._stage = 3
-        else:            # sustain
-            env = self.sus
-        self._env = env
-        return env
-
-    def _render_filtered(self, outL, outR, n):
-        """Render with the SF2 low-pass filter applied. A single-pole filter per
-        output channel: y += a * (x - y). This is the general (correct) path;
-        it steps the envelope each sample like the slow path, so it stays right
-        for attack/decay/release, just with the extra filter multiply."""
-        data = self.data
-        pos = self.pos
-        ratio = self.ratio
-        dend = self.data_end
-        ls = self.loop_start
-        le = self.loop_end
-        loop_len = self.loop_len
-        looping = self.looping
-        gL = self.gainL
-        gR = self.gainR
-        inv = 1.0 / 32768.0
-        a = self._lp_a
-        z1 = self._lp_z1  # filter memory, left
-        z2 = self._lp_z2  # filter memory, right
-        for i in range(n):
-            # advance / loop the sample position
-            ipos = int(pos)
-            if looping:
-                if pos >= le:
-                    pos -= loop_len
-                    ipos = int(pos)
-                if ipos + 1 >= dend:
-                    pos = float(ls); ipos = ls
-            else:
-                if ipos + 1 >= dend:
-                    self.done = True
-                    break
-            s0 = data[ipos]
-            # wrap the interpolation's next sample at the loop seam (see the note
-            # in render()) so a held note doesn't click once per loop cycle.
-            if looping and ipos + 1 >= le:
-                s1 = data[ls]
-            else:
-                s1 = data[ipos + 1]
-            s = s0 + (s1 - s0) * (pos - ipos)
-            pos += ratio
-            # step the amplitude envelope one sample
-            env = self._step_env()
-            if env <= 0.0 and self._releasing:
-                self.done = True
-                break
-            base = s * env * inv
-            # one-pole low-pass per channel
-            z1 += a * (base * gL - z1)
-            z2 += a * (base * gR - z2)
-            outL[i] += z1
-            outR[i] += z2
-        self.pos = pos
-        self._lp_z1 = z1
-        self._lp_z2 = z2
-        return n
+        self._rel_mult = min(self._rel_mult, _CHOKE_MULT)
 
     def render(self, outL, outR, n):
-        # When an SF2 low-pass filter is active, use a dedicated path that applies
-        # the one-pole filter per sample. Kept separate so the common unfiltered
-        # case still uses the tight fast paths below with no added cost.
-        if self._lp_on:
-            return self._render_filtered(outL, outR, n)
+        """Mix n samples into outL/outR. The block is cut into runs in which the
+        envelope follows a single rule and the sample needs no wrap, so the inner
+        loops carry no branches."""
+        if self.done:
+            return n
+        i = 0
+        if self._delay > 0:
+            i = min(n, self._delay)
+            self._delay -= i
+            if i >= n:
+                return n
+        self._started = True
+        while i < n:
+            env = self._env
+            st = self._stage
+            nxt = None         # (stage, exact level) reached at the end of the run
+            mult = 1.0
+            add = 0.0
+            if self._releasing:
+                mult = self._rel_mult
+                if env <= _ENV_FLOOR:
+                    self.done = True
+                    return i
+                k = int(math.log(_ENV_FLOOR / env) / math.log(mult)) + 1
+            elif st == 0:
+                add = self._atk_inc
+                k = int(math.ceil((1.0 - env) / add - 1e-9))
+                nxt = (1, 1.0)
+            elif st == 1:
+                k = self.hold_s - self._stage_pos
+                nxt = (2, 1.0)
+            elif st == 2:
+                floor = max(self.sus, 1e-5)
+                mult = self._dec_mult
+                k = int(math.ceil(math.log(floor / env) / math.log(mult) - 1e-9)) \
+                    if env > floor else 0
+                nxt = (3, self.sus)
+            else:
+                if env <= 1e-5:      # decayed to nothing: a held key or not
+                    self.done = True
+                    return i
+                k = n - i
+            end = min(n, i + k)
+            if end > i:
+                got = self._run(outL, outR, i, end, env, mult, add)
+                if st == 1 and not self._releasing:
+                    self._stage_pos += end - i
+                if self.done:
+                    return got
+            if nxt is not None and end - i >= k:
+                self._stage, self._env = nxt
+                self._stage_pos = 0
+            i = end
+        if self._rel_pending:
+            self._rel_pending = False
+            self.begin_release()
+        return n
+
+    def _run(self, outL, outR, i, end, env, mult, add):
+        """Render samples i..end-1 with env = env*mult + add per sample, wrapping
+        at the loop. Sets self.done and returns early where the sample ends."""
         data = self.data
         pos = self.pos
         ratio = self.ratio
-        dend = self.data_end
-        ls = self.loop_start
-        le = self.loop_end
-        loop_len = self.loop_len
         looping = self.looping
-        gL = self.gainL
-        gR = self.gainR
-        env = self._env
-        inv = 1.0 / 32768.0
-        releasing = self._releasing
-
-        # ---- fast path: steady sustain (not releasing, envelope already at the
-        # sustain level and staying there). This is the common case for a held
-        # chord, and it lets us skip the whole per-sample envelope branch tree,
-        # which is the single biggest cost in pure-Python mixing. We precompute
-        # the constant gain and run a tight loop.
-        if (not releasing) and self._stage == 3:
-            gLe = gL * env * inv
-            gRe = gR * env * inv
-            if looping:
-                for i in range(n):
-                    if pos >= le:
-                        pos -= loop_len
-                    ipos = int(pos)
-                    if ipos + 1 >= dend:
-                        pos = float(ls)
-                        ipos = ls
-                    s0 = data[ipos]
-                    # wrap the next-sample read at the loop seam so a sustained
-                    # note doesn't click once per loop (see note in render()).
-                    if ipos + 1 >= le:
-                        s1 = data[ls]
-                    else:
-                        s1 = data[ipos + 1]
-                    s = s0 + (s1 - s0) * (pos - ipos)
-                    outL[i] += s * gLe
-                    outR[i] += s * gRe
-                    pos += ratio
-                self.pos = pos
-                return n
-            else:
-                for i in range(n):
-                    ipos = int(pos)
-                    if ipos + 1 >= dend:
-                        self.done = True
-                        self.pos = pos
-                        return i
-                    s0 = data[ipos]
-                    s = s0 + (data[ipos + 1] - s0) * (pos - ipos)
-                    outL[i] += s * gLe
-                    outR[i] += s * gRe
-                    pos += ratio
-                self.pos = pos
-                return n
-
-        rel_mult = self._rel_mult
-        for i in range(n):
-            # ---- envelope ----
-            if releasing:
-                env = self._rel_env
-                self._rel_env = env * rel_mult
-                if env < 0.0004:
+        le = self.loop_end
+        ls = self.loop_start
+        loop_len = self.loop_len
+        lim = le if looping else self.data_end
+        gL = self.gainL / 32768.0
+        gR = self.gainR / 32768.0
+        lp = self._lp_on
+        a = self._lp_a
+        z = self._lp_z1
+        flat = mult == 1.0 and add == 0.0
+        while i < end:
+            if pos >= lim:
+                if not looping:
                     self.done = True
-                    self.pos = pos
-                    self._env = env
-                    return i
+                    break
+                # The modulo, not one subtraction: a high note can step further
+                # than the length of a short loop.
+                pos = ls + (pos - ls) % loop_len
+            ip = int(pos)
+            if ip + 1 >= lim:
+                # The last sample: its neighbour is the first of the loop, or
+                # silence at the end of a one-shot.
+                s1 = data[ls] if looping else 0
+                s = (data[ip] + (s1 - data[ip]) * (pos - ip)) * env
+                if lp:
+                    z += a * (s - z)
+                    s = z
+                outL[i] += s * gL
+                outR[i] += s * gR
+                env = env * mult + add
+                pos += ratio
+                i += 1
+                continue
+            # how many steps stay clear of that last sample
+            stop = min(end, i + int((lim - 1 - pos) / ratio) + 1)
+            if pos + ratio * (stop - i - 1) >= lim - 1 - 1e-6:
+                stop -= 1
+            if stop <= i:
+                stop = i + 1
+            if lp:
+                for j in range(i, stop):
+                    ip = int(pos)
+                    s0 = data[ip]
+                    z += a * ((s0 + (data[ip + 1] - s0) * (pos - ip)) * env - z)
+                    outL[j] += z * gL
+                    outR[j] += z * gR
+                    pos += ratio
+                    env = env * mult + add
+            elif flat:
+                gLe = gL * env
+                gRe = gR * env
+                for j in range(i, stop):
+                    ip = int(pos)
+                    s0 = data[ip]
+                    s = s0 + (data[ip + 1] - s0) * (pos - ip)
+                    outL[j] += s * gLe
+                    outR[j] += s * gRe
+                    pos += ratio
             else:
-                st = self._stage
-                if st == 0:
-                    env += self._atk_inc
-                    if env >= 1.0:
-                        env = 1.0
-                        self._stage = 1
-                        self._stage_pos = 0
-                elif st == 1:
-                    env = 1.0
-                    self._stage_pos += 1
-                    if self._stage_pos >= self.hold_s:
-                        self._stage = 2
-                elif st == 2:
-                    env *= self._dec_mult
-                    if env <= self.sus:
-                        env = self.sus
-                        self._stage = 3
-                else:
-                    env = self.sus
-
-            # ---- sample read with linear interpolation ----
-            ipos = int(pos)
-            # wrap into the loop while sustaining; otherwise stop at sample end
-            if looping:
-                if pos >= le:
-                    pos -= loop_len
-                    ipos = int(pos)
-            if ipos + 1 >= dend:
-                if looping and loop_len > 1:
-                    # safety wrap (e.g. ratio overshoot)
-                    pos = ls + (pos - le if pos > le else 0.0)
-                    ipos = int(pos)
-                    if ipos + 1 >= dend:
-                        ipos = ls
-                        pos = float(ls)
-                else:
-                    self.done = True
-                    self.pos = pos
-                    self._env = env
-                    return i
-
-            frac = pos - ipos
-            s0 = data[ipos]
-            # the NEXT sample for interpolation must wrap back to the loop start
-            # when we're on the loop's last sample — otherwise the interpolation
-            # reads the sample just PAST the loop (a very different value), which
-            # puts a step at the seam and clicks once per loop cycle (faster for
-            # higher notes, since they run the loop faster).
-            if looping and ipos + 1 >= le:
-                s1 = data[ls]
-            else:
-                s1 = data[ipos + 1]
-            s = (s0 + (s1 - s0) * frac) * inv * env
-            outL[i] += s * gL
-            outR[i] += s * gR
-            pos += ratio
+                for j in range(i, stop):
+                    ip = int(pos)
+                    s0 = data[ip]
+                    s = (s0 + (data[ip + 1] - s0) * (pos - ip)) * env
+                    outL[j] += s * gL
+                    outR[j] += s * gR
+                    pos += ratio
+                    env = env * mult + add
+            i = stop
         self.pos = pos
         self._env = env
-        return n
+        self._lp_z1 = z
+        return i
 
 
 # ---------------------------------------------------------------------------
@@ -1359,7 +1234,7 @@ class _SynthDrumVoice(object):
     loop treats it identically. Used by the SoundFont engine's drum fallback."""
     __slots__ = ("_partials", "_phase", "_noise_amt", "_amp", "_decay_k",
                  "_env", "_n", "_done", "is_perc", "_choke_group", "_drum_key", "_releasing",
-                 "_env_min", "_rng")
+                 "_env_min", "_rng", "_delay", "_stolen", "_mates", "no_bend")
 
     def __init__(self, spec, velocity=100, master_gain=1.0):
         freq, partials, decay_s, noise, amp = spec
@@ -1384,6 +1259,10 @@ class _SynthDrumVoice(object):
         self._choke_group = None
         self._drum_key = None
         self._releasing = False
+        self._delay = 0
+        self._stolen = False
+        self._mates = ()
+        self.no_bend = False
         # tiny deterministic PRNG for the noise component (no import needed)
         self._rng = 0x2545F491 ^ (int(freq) * 2654435761 & 0xFFFFFFFF)
 
@@ -1398,6 +1277,12 @@ class _SynthDrumVoice(object):
     def begin_release(self):
         # drums are one-shots; a note-off just lets them keep decaying
         self._releasing = True
+
+    def set_bend(self, semitones):
+        """Drums do not follow the pitch wheel."""
+
+    def loudness(self):
+        return self._env * self._amp * 2.0
 
     def _rand(self):
         # xorshift32 -> [-1, 1)
@@ -1415,7 +1300,9 @@ class _SynthDrumVoice(object):
         namt = self._noise_amt
         amp = self._amp
         emin = self._env_min
-        for i in range(n):
+        first = min(n, self._delay)
+        self._delay -= first
+        for i in range(first, n):
             if env <= emin:
                 self._done = True
                 break
@@ -1448,7 +1335,10 @@ class SFEngine(object):
         self._bank = 0
         self._voices = []
         self._lock = threading.Lock()
-        self._master = 0.9
+        self._stage = _out.OutputStage(0.9)
+        self._bend = 0.0
+        self._external_render = None
+        self._block_t = 0.0        # when the latest block was mixed
         # which output backend to use. WASAPI (via NVDA's nvwave.WavePlayer) can
         # offer lower latency on modern NVDA; the classic waveOut path is the
         # always-available fallback. We record what was requested and what we
@@ -1457,21 +1347,18 @@ class SFEngine(object):
         self._using_wasapi = False
         # a fixed gain applied to every voice, lifting the overall output to a
         # healthy level (soundfonts are mastered conservatively).
-        self._voice_gain = 1.6
+        self._voice_gain = 2.0
         # how much to lengthen note releases (1.0 = the soundfont's own release,
         # floored at the musical minimum; higher = longer, smoother tails).
         self._release_scale = 1.0
         self._zone_cache = {}
-        self._drum_zone_cache = {}   # (drum key, vel bucket) -> params or False
         # studio reverb (decorrelated stereo), off by default
         self._reverb_on = False
         self._reverb_mix = 0.25
         self._init_reverb()
         # audio output (waveOut) members
         self._winmm = None
-        self._hwaveout = None
-        self._buffers = []
-        self._headers = []
+        self._device = None
         self._thread = None
         self._stop = threading.Event()
         # adaptive output latency: how many buffers we keep in flight. Few for
@@ -1485,11 +1372,14 @@ class SFEngine(object):
         self._busy_until = 0.0     # live-play "CPU is loaded" deadline (monotonic)
         self._slow_blocks = 0      # consecutive blocks that rendered slowly
         self._nvwave = None        # NVDA's WavePlayer (WASAPI) when in use
-        try:
-            self._sf = SoundFont(path_or_bytes)
-        except Exception as e:
-            self.last_error = "soundfont: " + repr(e)
-            return
+        # With no file at all the engine is just an audio output, for another
+        # engine to play through (see set_external_render).
+        if path_or_bytes is not None:
+            try:
+                self._sf = SoundFont(path_or_bytes)
+            except Exception as e:
+                self.last_error = "soundfont: " + repr(e)
+                return
         if not _HAVE_CTYPES:
             self.last_error = "no audio (not Windows)"
             return
@@ -1525,34 +1415,93 @@ class SFEngine(object):
             return GM_NAMES[gm_program]
         return "Program %d" % gm_program
 
-    def _zone_for(self, key, bank=None, program=None, vel=64):
+    def _zones_for(self, key, bank=None, program=None, vel=64, exact_key=False):
+        """Every sample zone of a note, cached. The velocity is part of the key:
+        loudness and brightness are worked out from it, so sharing an entry
+        between velocities would flatten the player's dynamics."""
         b = self._bank if bank is None else bank
         p = self._program if program is None else program
-        # bucket velocity into coarse layers so the cache stays small while still
-        # honouring velocity-split soundfonts (soft / medium / loud samples).
-        vbucket = 0 if vel < 48 else (1 if vel < 96 else 2)
-        cache_key = (b, p, key, vbucket)
-        z = self._zone_cache.get(cache_key)
-        if z is not None:
-            return z if z != "miss" else None
-        params = None
-        try:
-            params = self._sf.select_zone(b, p, key, vel=vel)
-        except TypeError:
-            # older select_zone without velocity
+        vel = max(1, min(127, int(vel)))
+        cache_key = (b, p, key, vel)
+        zones = self._zone_cache.get(cache_key)
+        if zones is None:
             try:
-                params = self._sf.select_zone(b, p, key)
+                zones = self._sf.select_zones(b, p, key, vel, exact_key)
             except Exception:
-                params = None
-        except Exception:
-            params = None
-        # keep the cache bounded so it can never grow without limit over a long
-        # session (which would slowly use more memory and could hurt lookups). If
-        # it gets large, clear it — the few entries in active use rebuild at once.
-        if len(self._zone_cache) > 4096:
-            self._zone_cache.clear()
-        self._zone_cache[cache_key] = params if params is not None else "miss"
-        return params
+                zones = []
+            # bounded, so a long session can never grow it without limit
+            if len(self._zone_cache) > 8192:
+                self._zone_cache.clear()
+            self._zone_cache[cache_key] = zones
+        return zones
+
+    def _zone_for(self, key, bank=None, program=None, vel=64):
+        """The main zone of a note, or None."""
+        zones = self._zones_for(key, bank, program, vel)
+        return zones[0] if zones else None
+
+    def _make_voices(self, zones, freq, vel, gain=1.0, pan=0.0, release_scale=1.0):
+        """Build the voices of one note: a voice per zone, plus the other half of
+        a stereo sample where the font names only one. Used live and offline, so a
+        rendered file is the sound the player heard."""
+        voices = []
+        for params in zones:
+            if gain != 1.0 or pan:
+                params = dict(params)
+                params["atten"] = params["atten"] * gain
+                params["pan"] = max(-1.0, min(1.0, params["pan"] + pan))
+            voices.append(_SFVoice(self._sf.sample_data, params, freq, vel,
+                                   self._voice_gain, release_scale))
+            link = params.get("link_range")
+            if link is not None and params["sample_type"] in (2, 4):
+                other = dict(params)
+                (other["data_start"], other["data_end"],
+                 other["loop_start"], other["loop_end"]) = link
+                other["sample_type"] = 2 if params["sample_type"] == 4 else 4
+                voices.append(_SFVoice(self._sf.sample_data, other, freq, vel,
+                                       self._voice_gain, release_scale))
+        group = tuple(voices)
+        for v in voices:
+            v._mates = group
+        return group
+
+    @staticmethod
+    def _natural_freq(params):
+        """The frequency at which a drum sample plays unstretched: each drum key is
+        its own recording, not a pitch."""
+        root = params["root"] + params["coarse"] \
+            + (params["fine"] + params["pitch_correction"]) / 100.0
+        return 440.0 * (2.0 ** ((root - 69) / 12.0))
+
+    def _drum_voices(self, midi_key, velocity, pan=0.0):
+        """The voices of one drum hit from the font's kit (empty when the kit has
+        no such drum)."""
+        voices = []
+        for params in self._zones_for(int(midi_key), 128, 0, velocity, True):
+            # scaleTuning moves a melodic zone with the key; here the pitch is
+            # already the drum's own
+            params = dict(params, scale_tuning=100)
+            group = self._make_voices([params], self._natural_freq(params),
+                                      velocity, pan=pan)
+            cls = params.get("exclusive_class")
+            for v in group:
+                v._choke_group = ("class", cls) if cls else \
+                    self._CHOKE_GROUPS.get(int(midi_key))
+            voices.extend(group)
+        group = tuple(voices)
+        for v in voices:
+            v._mates = group
+        return group
+
+    def _sync(self, voices):
+        """While a file plays, start each voice at its own moment inside the next
+        block. Without this every note waits for a block boundary and a fast
+        passage limps by up to 23 ms. Live playing keeps the lowest latency."""
+        if self._file_mode and self._block_t:
+            late = int((_now() - self._block_t) * SAMPLE_RATE)
+            late = max(0, min(BLOCK - 1, late))
+            for v in voices:
+                v._delay += late
 
     # ---- notes ----
     def prewarm_program(self, program, key=60, bank=0):
@@ -1578,83 +1527,55 @@ class SFEngine(object):
             return
         try:
             for k in (35, 36, 37, 38, 40, 42, 44, 46, 49, 51, 54, 57, 59):
-                try:
-                    self._sf.select_zone(128, 0, k, vel=100, exact_key=True)
-                except Exception:
-                    pass
+                self._zones_for(k, 128, 0, 100, True)
         except Exception:
             pass
 
     def render_note_offline(self, buf, start_sample, dur_samples, freq,
                             velocity, pan, program, is_perc, midi_key,
-                            out_sr=44100):
+                            out_sr=44100, bank=0):
         """Render a single note straight into an interleaved stereo float buffer
         (buf[2i]=L, buf[2i+1]=R), for offline file rendering. This does NOT touch
         the audio device or the live voice list — it builds one voice, runs it to
         its natural end (note held for dur_samples, then its release tail), and
         mixes it into buf starting at start_sample. Used by the MIDI->audio export
-        so the rendered file matches this soundfont's sound."""
-        if not self.available or self._sf is None:
-            return
+        so the rendered file matches this soundfont's sound. Returns False if the
+        font has nothing for this note (no drum kit, say), so the caller can."""
+        if self._sf is None:
+            return False
         total_pairs = len(buf) // 2
         if start_sample >= total_pairs:
-            return
-        try:
-            if is_perc:
-                params = self._sf.select_zone(128, 0, int(midi_key), vel=velocity or 100, exact_key=True)
-                if params is None:
-                    return
-                # drums play at their own root pitch
-                root = (params["root"] + params["coarse"]
-                        + (params["fine"] + params["pitch_correction"]) / 100.0)
-                play_freq = 440.0 * (2.0 ** ((root - 69) / 12.0))
-            else:
-                params = self._zone_for(_freq_to_key(freq), bank=0,
-                                        program=program, vel=velocity or 100)
-                if params is None:
-                    return
-                play_freq = freq
-            voice = _SFVoice(self._sf.sample_data, params, play_freq,
-                             velocity or 100, self._voice_gain)
-        except Exception:
-            return
-        # apply pan as simple L/R gains on top of the voice's own gains
-        try:
-            pl = 0.5 * (1.0 - pan) + 0.5
-            pr = 0.5 * (1.0 + pan) + 0.5
-            voice.gainL *= pl
-            voice.gainR *= pr
-        except Exception:
-            pass
-        # render in blocks: hold for dur_samples, then let it release and ring out
-        BLK = 1024
-        rendered = 0
-        released = False
-        tail_limit = dur_samples + int(2.0 * out_sr)  # safety cap on the tail
-        L = [0.0] * BLK
-        R = [0.0] * BLK
-        while rendered < tail_limit:
-            if not released and rendered >= dur_samples:
-                try:
+            return True
+        vel = max(1, min(127, int(velocity or 100)))
+        if is_perc:
+            voices = self._drum_voices(midi_key, vel, pan)
+        else:
+            zones = self._zones_for(_freq_to_key(freq), bank or 0, program, vel)
+            voices = self._make_voices(zones, freq, vel, _gm_balance(program), pan)
+        if not voices:
+            return False
+        # Hold for exactly dur_samples, then release and ring out. Drums are
+        # one-shots and are left to finish.
+        limit = min(total_pairs - start_sample,
+                    dur_samples + int((6.0 if is_perc else 4.0) * out_sr))
+        for voice in voices:
+            rendered = 0
+            while rendered < limit and not voice.done:
+                if not is_perc and rendered >= dur_samples:
                     voice.begin_release()
-                except Exception:
-                    pass
-                released = True
-            for k in range(BLK):
-                L[k] = 0.0
-                R[k] = 0.0
-            voice.render(L, R, BLK)
-            base = start_sample + rendered
-            for k in range(BLK):
-                idx = base + k
-                if idx >= total_pairs:
-                    break
-                j = idx * 2
-                buf[j] += L[k]
-                buf[j + 1] += R[k]
-            rendered += BLK
-            if getattr(voice, "done", False):
-                break
+                n = min(1024, limit - rendered)
+                if not is_perc and rendered < dur_samples:
+                    n = min(n, dur_samples - rendered)
+                L = [0.0] * n
+                R = [0.0] * n
+                voice.render(L, R, n)
+                j = (start_sample + rendered) * 2
+                for k in range(n):
+                    buf[j] += L[k]
+                    buf[j + 1] += R[k]
+                    j += 2
+                rendered += n
+        return True
 
     def note_on(self, freq, velocity=None, program=None, bank=None, pan=None):
         """Start a note. Each voice is fully bound at creation to the program,
@@ -1666,100 +1587,53 @@ class SFEngine(object):
             return None
         key = _freq_to_key(freq)
         vel = velocity if velocity is not None else 100
-        params = self._zone_for(key, bank=bank, program=program, vel=vel)
-        if params is None:
+        zones = self._zones_for(key, bank, program, vel)
+        if not zones:
             return None
         # Gently balance this instrument's overall level by its GM program, so a
         # flat font (where every preset has the same attenuation) still plays a
-        # flute softer than a trumpet. Applied on top of the font's own level, so
-        # a well-balanced font is barely changed. Drums (percussion bank) are left
-        # alone.
-        eff_prog = program if program is not None else getattr(self, "_program", 0)
-        eff_bank = bank if bank is not None else getattr(self, "_bank", 0)
-        if eff_bank != 128:
-            bal = _gm_balance(eff_prog)
-            if bal != 1.0:
-                params = dict(params)
-                params["atten"] = params.get("atten", 1.0) * bal
-        # apply this voice's stereo pan (explicit, else the host-set instrument
-        # pan) on top of the zone's own pan, so each instrument can sit in its
-        # own place in the stereo image without affecting any other voice.
+        # flute softer than a trumpet. Applied on top of the font's own level.
+        eff_prog = program if program is not None else self._program
+        eff_bank = bank if bank is not None else self._bank
+        bal = _gm_balance(eff_prog) if eff_bank != 128 else 1.0
         voice_pan = pan if pan is not None else getattr(self, "_extra_pan", 0.0)
-        if voice_pan:
-            params = dict(params)
-            base = params.get("pan", 0.0)
-            params["pan"] = max(-1.0, min(1.0, base + voice_pan))
-        rs = self._release_scale
         try:
-            v = _SFVoice(self._sf.sample_data, params, freq, vel,
-                         self._voice_gain, rs)
+            voices = self._make_voices(zones, freq, vel, bal, voice_pan,
+                                       self._release_scale)
         except Exception:
             return None
-        voices_added = [v]
-        # True stereo sample: spawn the partner side so both channels sound.
-        if params.get("sample_type", 1) in (2, 4) and params.get("link_range"):
-            try:
-                ls, le_, lsl, lel = params["link_range"]
-                p2 = dict(params)
-                p2["data_start"] = ls
-                p2["data_end"] = le_
-                p2["loop_start"] = lsl
-                p2["loop_end"] = lel
-                # flip the channel: if this voice was left (4), partner is right (2)
-                p2["sample_type"] = 2 if params["sample_type"] == 4 else 4
-                v2 = _SFVoice(self._sf.sample_data, p2, freq, vel,
-                              self._voice_gain, rs)
-                voices_added.append(v2)
-            except Exception:
-                pass
+        self._sync(voices)
         with self._lock:
-            # keep polyphony in check, but protect sounding melodic notes. Drop,
-            # in order of preference: voices already in their release tail, then
-            # percussion one-shots (short and least missed), then the quietest
-            # remaining voice. This means a melodic note never gets cut for
-            # another melodic note while drums or releasing tails could go first.
-            # The drone (ison) — any no_bend voice — is NEVER a steal victim: it is
-            # a quiet sustained loop, so it would otherwise sort as "quietest" and
-            # be culled the moment polyphony fills up during a fast passage, which
-            # is heard as the drone dropping out or fluttering.
-            def _stealable(x):
-                return not getattr(x, "no_bend", False)
-            need = len(self._voices) + len(voices_added) - MAX_VOICES
-            if need > 0:
-                releasing = [x for x in self._voices
-                             if getattr(x, "_releasing", False) and _stealable(x)]
-                releasing.sort(key=lambda x: x._env)
-                while need > 0 and releasing:
-                    victim = releasing.pop(0)
-                    try:
-                        self._voices.remove(victim)
-                    except ValueError:
-                        pass
+            if self._bend:       # a note struck while the wheel is held
+                for v in voices:
+                    v.set_bend(self._bend)
+            self._make_room(len(voices))
+            self._voices.extend(voices)
+        # return the group as the handle so note_off releases every part of it
+        return voices
+
+    def _make_room(self, incoming):
+        """Free enough of the polyphony for `incoming` voices (lock held). Goes
+        for voices already in their release tail, then percussion one-shots, then
+        the quietest note. The drone (any no_bend voice) is NEVER a victim: being
+        quiet and sustained it would always be first, and a fast passage would
+        make it flutter. Victims fade in a few milliseconds instead of being cut,
+        which would click, and take the rest of their own note with them."""
+        live = [v for v in self._voices if not v._stolen]
+        need = len(live) + incoming - MAX_VOICES
+        if need <= 0:
+            return
+        victims = [v for v in live if not v.no_bend]
+        victims.sort(key=lambda v: (0 if v._releasing else (1 if v.is_perc else 2),
+                                    v.loudness()))
+        for v in victims:
+            if need <= 0:
+                break
+            for m in (v._mates or (v,)):
+                if not m._stolen:
+                    m._stolen = True
+                    m.choke()
                     need -= 1
-                if need > 0:
-                    perc = [x for x in self._voices
-                            if getattr(x, "is_perc", False) and _stealable(x)]
-                    perc.sort(key=lambda x: x._env)
-                    while need > 0 and perc:
-                        victim = perc.pop(0)
-                        try:
-                            self._voices.remove(victim)
-                        except ValueError:
-                            pass
-                        need -= 1
-                if need > 0:
-                    stealable = [x for x in self._voices if _stealable(x)]
-                    stealable.sort(key=lambda x: x._env)
-                    while need > 0 and stealable:
-                        victim = stealable.pop(0)
-                        try:
-                            self._voices.remove(victim)
-                        except ValueError:
-                            pass
-                        need -= 1
-            self._voices.extend(voices_added)
-        # return the group as the handle so note_off releases both sides
-        return tuple(voices_added)
 
     def note_off(self, handle):
         if handle is None:
@@ -1775,8 +1649,11 @@ class SFEngine(object):
                 pass
 
     def stop_all(self):
+        # a few milliseconds of fade: silence all the same, without the click
         with self._lock:
-            self._voices = []
+            for v in self._voices:
+                v._stolen = True
+                v.choke()
         # flush the WASAPI device so a panic/stop silences promptly rather than
         # waiting for already-queued audio to drain
         if self._nvwave is not None:
@@ -1790,9 +1667,15 @@ class SFEngine(object):
         that goes to the speakers. Read fresh each block, so a change takes effect
         immediately on whatever is sounding, held notes included."""
         try:
-            self._master = max(0.05, min(1.0, float(level)))
+            self._stage.master = max(0.05, min(1.0, float(level)))
         except Exception:
             pass
+
+    def set_master_rack(self, rack):
+        """Run an fx.Rack on everything this engine plays (None = no effects).
+        Returns True: this engine can do it."""
+        self._stage.set_rack(rack)
+        return True
 
     def set_release_scale(self, scale):
         """Lengthen (or shorten) how long notes take to fade after release.
@@ -1808,6 +1691,7 @@ class SFEngine(object):
         no_bend (the drone/ison) are left alone, so bending a played note doesn't
         drag the drone with it."""
         with self._lock:
+            self._bend = float(semitones)    # also for notes struck from now on
             for v in self._voices:
                 if getattr(v, "no_bend", False):
                     continue
@@ -1826,6 +1710,7 @@ class SFEngine(object):
             for v in voices:
                 try:
                     v.no_bend = True
+                    v.set_bend(0.0)     # in case it began with the wheel held
                 except Exception:
                     pass
         except Exception:
@@ -1856,16 +1741,15 @@ class SFEngine(object):
     def _choke(self, midi_key):
         """Cut off any ringing percussion voice in the same choke group as this
         key (e.g. a closed hi-hat silences the open hi-hat)."""
-        grp = self._CHOKE_GROUPS.get(int(midi_key))
+        self._choke_group_now(self._CHOKE_GROUPS.get(int(midi_key)))
+
+    def _choke_group_now(self, grp):
         if grp is None:
             return
         with self._lock:
             for v in self._voices:
-                if getattr(v, "is_perc", False) and getattr(v, "_choke_group", None) == grp:
-                    try:
-                        v.choke()
-                    except Exception:
-                        pass
+                if v.is_perc and v._choke_group == grp:
+                    v.choke()
 
     def has_drum_kit(self):
         """True if the loaded soundfont has a percussion bank (bank 128) with at
@@ -1899,52 +1783,21 @@ class SFEngine(object):
         then falls back to a synthesised drum)."""
         if not self.available:
             return None
-        # choke any ringing voice in the same group (hi-hat, triangle, etc.)
-        self._choke(midi_key)
-        # cache the drum-zone lookup per (key, velocity bucket). A busy rhythm hits
-        # the same key hundreds of times; without a cache each hit — especially a
-        # MISSING key — would re-scan the kit's zones and spike the CPU. We store
-        # the resolved params (or False for "not in this kit") so repeats are free.
-        mk = int(midi_key)
-        vbucket = 0 if velocity < 48 else (1 if velocity < 96 else 2)
-        dcache = self._drum_zone_cache
-        ckey = (mk, vbucket)
-        if ckey in dcache:
-            params = dcache[ckey]
-        else:
-            try:
-                params = self._sf.select_zone(128, 0, mk, vel=velocity, exact_key=True)
-            except Exception:
-                params = None
-            dcache[ckey] = params if params is not None else False
-            # bound the drum cache too (there are at most ~128 keys x 3 buckets,
-            # but guard anyway so nothing accumulates without limit)
-            if len(dcache) > 512:
-                dcache.clear()
-                dcache[ckey] = params if params is not None else False
-            params = dcache[ckey]
-        if not params:   # None or False => key not in this kit
-            return None
-        # Play the sample at its own root pitch (no stretching): a drum key is not
-        # a melodic pitch. Derive the root's frequency and hand that to the voice,
-        # which then steps through the sample at its natural rate.
+        vel = max(1, min(127, int(velocity)))
         try:
-            root = (params["root"] + params["coarse"]
-                    + (params["fine"] + params["pitch_correction"]) / 100.0)
-            root_freq = 440.0 * (2.0 ** ((root - 69) / 12.0))
+            voices = self._drum_voices(midi_key, vel)
         except Exception:
-            root_freq = 440.0
-        try:
-            v = _SFVoice(self._sf.sample_data, params, root_freq, velocity,
-                         self._voice_gain)
-            v._choke_group = self._CHOKE_GROUPS.get(int(midi_key))
-        except Exception:
+            voices = ()
+        if not voices:          # this kit has no such drum
             return None
-        self._add_perc_voice(v, drum_key=mk)
-        return v
+        for grp in set(v._choke_group for v in voices):
+            self._choke_group_now(grp)
+        self._sync(voices)
+        self._add_perc_voice(voices, drum_key=int(midi_key))
+        return voices[0]
 
-    def _add_perc_voice(self, v, drum_key=None):
-        """Insert a one-shot percussion voice. Percussion has its own budget
+    def _add_perc_voice(self, voices, drum_key=None):
+        """Insert the voices of one percussion hit. Percussion has its own budget
         (MAX_PERC_VOICES) so a busy drum track can never starve the melodic
         instruments: when the drum budget is full we steal the oldest/quietest
         DRUM voice, and we only touch melodic voices if the overall ceiling is
@@ -1957,56 +1810,36 @@ class SFEngine(object):
         key retriggers while its previous voice is still near full level, we
         quickly fade that previous voice so at most a couple of copies overlap.
         The result is a smooth continuous roll rather than a stack of clicks."""
-        v.is_perc = True
-        if drum_key is not None:
-            try:
-                v._drum_key = drum_key
-            except Exception:
-                pass
+        for v in voices:
+            v.is_perc = True
+            v._drum_key = drum_key
         with self._lock:
-            # fast-fade any still-loud voice of the SAME drum key, so a rapid roll
-            # replaces rather than stacks. We only fade ones still near their peak
-            # (just struck); older, already-decaying hits are left to ring out.
+            # fast-fade still-loud hits of the SAME drum key, so a rapid roll
+            # replaces rather than stacks (the newest one stays)
+            perc = [x for x in self._voices if x.is_perc and not x._stolen]
             if drum_key is not None:
-                same = 0
-                for x in self._voices:
-                    if (getattr(x, "is_perc", False)
-                            and getattr(x, "_drum_key", None) == drum_key
-                            and not getattr(x, "_releasing", False)):
-                        same += 1
-                if same >= 2:
-                    # more than a couple already overlapping: cut the loudest old
-                    # ones quickly (keep the newest so the roll stays present)
-                    loud = [x for x in self._voices
-                            if getattr(x, "is_perc", False)
-                            and getattr(x, "_drum_key", None) == drum_key]
-                    loud.sort(key=lambda x: -x._env)  # loudest first
-                    for x in loud[:max(0, same - 1)]:
-                        try:
-                            x.choke()
-                        except Exception:
-                            pass
-            perc = [x for x in self._voices if getattr(x, "is_perc", False)]
-            if len(perc) >= MAX_PERC_VOICES:
-                # steal the quietest existing drum voice
-                perc.sort(key=lambda x: x._env)
-                try:
-                    self._voices.remove(perc[0])
-                except ValueError:
-                    pass
-            elif len(self._voices) >= MAX_VOICES and self._voices:
-                # overall ceiling: prefer to drop a releasing then quietest voice
-                releasing = [x for x in self._voices if getattr(x, "_releasing", False)]
-                if releasing:
-                    releasing.sort(key=lambda x: x._env)
-                    try:
-                        self._voices.remove(releasing[0])
-                    except ValueError:
-                        pass
-                else:
-                    self._voices.sort(key=lambda x: x._env)
-                    self._voices.pop(0)
-            self._voices.append(v)
+                hits = []
+                for x in perc:
+                    if x._drum_key == drum_key and x._mates not in hits:
+                        hits.append(x._mates)
+                for hit in hits[:-1]:
+                    for x in hit:
+                        x._stolen = True
+                        x.choke()
+                perc = [x for x in perc if not x._stolen]
+            # the percussion budget: the quietest drums make way
+            over = len(perc) + len(voices) - MAX_PERC_VOICES
+            perc.sort(key=lambda x: x.loudness())
+            for x in perc:
+                if over <= 0:
+                    break
+                for m in x._mates or (x,):
+                    if not m._stolen:
+                        m._stolen = True
+                        m.choke()
+                        over -= 1
+            self._make_room(len(voices))
+            self._voices.extend(voices)
 
     def play_perc(self, freq, gm_program, velocity=100):
         """Play a one-shot auxiliary tone using a SPECIFIC GM melodic program
@@ -2015,20 +1848,22 @@ class SFEngine(object):
         play_drum instead. Fire and forget; the note decays on its own."""
         if not self.available:
             return None
-        key = _freq_to_key(freq)
-        params = None
-        try:
-            params = self._zone_for(key, bank=0, program=gm_program)
-        except Exception:
-            params = None
-        if params is None:
+        zones = self._zones_for(_freq_to_key(freq), 0, gm_program, velocity)
+        if not zones:
             return None
         try:
-            v = _SFVoice(self._sf.sample_data, params, freq, velocity, self._voice_gain)
+            voices = self._make_voices(zones, freq, velocity)
         except Exception:
             return None
-        self._add_perc_voice(v)
-        return v
+        # Nobody will release it, and a looped sample would never end by itself.
+        for v in voices:
+            if v.looping:
+                v.rel = int(0.35 * SAMPLE_RATE)
+                v._rel_mult = (1e-4) ** (1.0 / v.rel)
+                v._rel_pending = True
+        self._sync(voices)
+        self._add_perc_voice(voices)
+        return voices[0]
 
     def synth_drum(self, midi_key, velocity=100):
         """Play a PROPERLY SYNTHESISED drum sound (noise + tuned body) for a GM
@@ -2046,7 +1881,9 @@ class SFEngine(object):
             v._choke_group = self._CHOKE_GROUPS.get(int(midi_key))
         except Exception:
             return None
-        self._add_perc_voice(v, drum_key=int(midi_key))
+        v._mates = (v,)
+        self._sync((v,))
+        self._add_perc_voice((v,), drum_key=int(midi_key))
         return v
 
     # ---- audio output ----
@@ -2069,14 +1906,9 @@ class SFEngine(object):
             return False
         try:
             # 16-bit stereo PCM at our sample rate, matching what _mix() produces.
-            try:
-                # newer signature uses keyword args and an outputDevice of None
-                self._nvwave = nvwave.WavePlayer(
-                    channels=CHANNELS, samplesPerSec=SAMPLE_RATE,
-                    bitsPerSample=BITS, outputDevice=None)
-            except TypeError:
-                # older positional signature
-                self._nvwave = nvwave.WavePlayer(CHANNELS, SAMPLE_RATE, BITS, None)
+            # No outputDevice: current NVDA hands it straight to native code,
+            # which expects text, and None there is not "the default device".
+            self._nvwave = nvwave.WavePlayer(CHANNELS, SAMPLE_RATE, BITS)
             self._thread = threading.Thread(target=self._run_nvwave)
             self._thread.daemon = True
             self._thread.start()
@@ -2091,11 +1923,7 @@ class SFEngine(object):
         until the data is accepted, which paces us, so this loop stays simple. The
         adaptive depth still applies: under live play we feed small amounts and
         stay responsive; feed() itself manages the device buffer."""
-        try:
-            kernel32 = ctypes.windll.kernel32
-            kernel32.SetThreadPriority(kernel32.GetCurrentThread(), 15)
-        except Exception:
-            pass
+        _out.raise_thread_priority()
         mmcss_handle = self._begin_mmcss()
         block_seconds = float(BLOCK) / float(SAMPLE_RATE)
         wp = self._nvwave
@@ -2122,46 +1950,15 @@ class SFEngine(object):
 
     # ---- audio output via waveOut (stereo) ----
     def _open_audio_waveout(self):
-        import array  # noqa
-        self._winmm = ctypes.windll.winmm
-        _bind_winmm(self._winmm)
+        self._winmm = ctypes.WinDLL("winmm")
+        _out.bind_winmm(self._winmm)
+        self._device = _out.WaveOutDevice(self._winmm, SAMPLE_RATE, BLOCK, NUM_BUFFERS)
+        self._device.open()
         try:
             self._winmm.timeBeginPeriod(1)
             self._timer_raised = True
         except Exception:
             self._timer_raised = False
-
-        class WAVEFORMATEX(ctypes.Structure):
-            _fields_ = [
-                ("wFormatTag", wintypes.WORD), ("nChannels", wintypes.WORD),
-                ("nSamplesPerSec", wintypes.DWORD), ("nAvgBytesPerSec", wintypes.DWORD),
-                ("nBlockAlign", wintypes.WORD), ("wBitsPerSample", wintypes.WORD),
-                ("cbSize", wintypes.WORD)]
-        fmt = WAVEFORMATEX()
-        fmt.wFormatTag = 1
-        fmt.nChannels = CHANNELS
-        fmt.nSamplesPerSec = SAMPLE_RATE
-        fmt.wBitsPerSample = BITS
-        fmt.nBlockAlign = CHANNELS * BITS // 8
-        fmt.nAvgBytesPerSec = SAMPLE_RATE * fmt.nBlockAlign
-        fmt.cbSize = 0
-        h = ctypes.c_void_p()
-        res = self._winmm.waveOutOpen(ctypes.byref(h), 0xFFFFFFFF,
-                                      ctypes.byref(fmt), None, None, 0)
-        if res != 0:
-            raise RuntimeError("waveOutOpen failed %d" % res)
-        self._hwaveout = h
-        nbytes = BLOCK * CHANNELS * (BITS // 8)
-        for _ in range(NUM_BUFFERS):
-            data = ctypes.create_string_buffer(nbytes)
-            hdr = _WAVEHDR()
-            hdr.lpData = ctypes.cast(data, ctypes.c_char_p)
-            hdr.dwBufferLength = nbytes
-            hdr.dwFlags = 0
-            self._winmm.waveOutPrepareHeader(h, ctypes.byref(hdr), ctypes.sizeof(hdr))
-            hdr.dwFlags |= 0x00000001  # WHDR_DONE so the thread fills it first
-            self._buffers.append(data)
-            self._headers.append(hdr)
         self._thread = threading.Thread(target=self._run)
         self._thread.daemon = True
         self._thread.start()
@@ -2208,23 +2005,27 @@ class SFEngine(object):
     def _mix(self):
         L = [0.0] * BLOCK
         R = [0.0] * BLOCK
+        self._block_t = _now()
         with self._lock:
             alive = []
             for v in self._voices:
-                v.render(L, R, BLOCK)
+                try:
+                    v.render(L, R, BLOCK)
+                except Exception as e:
+                    # one bad sample must not silence the whole engine
+                    self.last_error = "voice: " + repr(e)
+                    continue
                 if not v.done:
                     alive.append(v)
             self._voices = alive
         # let another engine (the SFZ multisampler) mix its voices into the same
         # block, so it shares this audio device instead of opening a second one.
-        ext = getattr(self, "_external_render", None)
+        ext = self._external_render
         if ext is not None:
             try:
                 ext(L, R, BLOCK)
             except Exception:
                 pass
-        m = self._master
-        ints = [0] * (BLOCK * 2)
         if self._reverb_on:
             wet = self._reverb_mix
             dry = 1.0 - wet * 0.5
@@ -2242,7 +2043,6 @@ class SFEngine(object):
             # process the whole block with the reverb inlined (no per-sample method
             # call): combs in parallel, then allpasses in series, per channel.
             for i in range(BLOCK):
-                k = i + i
                 # ---- left channel ----
                 xl = L[i]
                 out = 0.0
@@ -2267,10 +2067,7 @@ class SFEngine(object):
                     if idx >= len(b):
                         idx = 0
                     Lai[a] = idx
-                l = (xl * dry + out * wet) * m
-                if l > 1.0: l = 1.0
-                elif l < -1.0: l = -1.0
-                ints[k] = int(l * 32767)
+                L[i] = xl * dry + out * wet
                 # ---- right channel ----
                 xr = R[i]
                 out = 0.0
@@ -2295,24 +2092,8 @@ class SFEngine(object):
                     if idx >= len(b):
                         idx = 0
                     Rai[a] = idx
-                r = (xr * dry + out * wet) * m
-                if r > 1.0: r = 1.0
-                elif r < -1.0: r = -1.0
-                ints[k + 1] = int(r * 32767)
-        else:
-            # tight output loop: scale, clamp, write interleaved int16
-            k = 0
-            for i in range(BLOCK):
-                l = L[i] * m
-                r = R[i] * m
-                if l > 1.0: l = 1.0
-                elif l < -1.0: l = -1.0
-                if r > 1.0: r = 1.0
-                elif r < -1.0: r = -1.0
-                ints[k] = int(l * 32767)
-                ints[k + 1] = int(r * 32767)
-                k += 2
-        return _arraymod.array("h", ints).tobytes()
+                R[i] = xr * dry + out * wet
+        return self._stage.finish(L, R)
 
     def _target_queue(self):
         """How many buffers to keep in flight right now.
@@ -2345,11 +2126,7 @@ class SFEngine(object):
             self._slow_blocks = 0
 
     def _run(self):
-        try:
-            kernel32 = ctypes.windll.kernel32
-            kernel32.SetThreadPriority(kernel32.GetCurrentThread(), 15)
-        except Exception:
-            pass
+        _out.raise_thread_priority()
         # Register with the Multimedia Class Scheduler Service as pro-audio work.
         # This is what real audio applications use so Windows keeps scheduling the
         # thread even when other programs are hammering the CPU — the single most
@@ -2361,25 +2138,17 @@ class SFEngine(object):
         # can drain. A small fixed wait keeps latency low without busy-spinning;
         # at ~23 ms/block, waking every ~2 ms means we refill many times per block.
         poll = min(0.002, block_seconds * 0.1)
+        dev = self._device
         try:
             while not self._stop.is_set():
                 depth = self._target_queue()
-                wrote_any = False
                 # Refill every free buffer up to the target depth in one pass, so
                 # after any thread stall we immediately restore the full cushion
                 # rather than one buffer at a time.
-                while not self._stop.is_set():
-                    in_flight = 0
-                    free_idx = -1
-                    for i, hdr in enumerate(self._headers):
-                        if hdr.dwFlags & 0x00000001:  # WHDR_DONE -> free
-                            if free_idx < 0:
-                                free_idx = i
-                        else:
-                            in_flight += 1
-                    if in_flight >= depth or free_idx < 0:
+                while dev.ready() and not self._stop.is_set():
+                    free = dev.free()
+                    if not free or NUM_BUFFERS - len(free) >= depth:
                         break
-                    hdr = self._headers[free_idx]
                     t0 = _now()
                     block = self._mix()
                     render = _now() - t0
@@ -2400,15 +2169,8 @@ class SFEngine(object):
                         # dropout is absorbed. Recovers to low latency when idle.
                         if render > block_seconds * 0.5:
                             self._busy_until = _now() + 1.0
-                    ctypes.memmove(self._buffers[free_idx], block, len(block))
-                    hdr.dwFlags &= ~0x00000001
-                    res = self._winmm.waveOutWrite(self._hwaveout,
-                                                   ctypes.byref(hdr),
-                                                   ctypes.sizeof(hdr))
-                    if res != 0:
-                        hdr.dwFlags |= 0x00000001
+                    if not dev.write(free[0], block):
                         break
-                    wrote_any = True
                 # wait briefly before checking again; short enough that the queue
                 # never empties between wake-ups.
                 self._stop.wait(poll)
@@ -2423,7 +2185,9 @@ class SFEngine(object):
         (or None). Safe everywhere: any failure just means we fall back to ordinary
         thread priority."""
         try:
-            avrt = ctypes.windll.avrt
+            avrt = ctypes.WinDLL("avrt")
+            avrt.AvSetMmThreadCharacteristicsW.argtypes = [
+                wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
             task_index = wintypes.DWORD(0)
             avrt.AvSetMmThreadCharacteristicsW.restype = wintypes.HANDLE
             h = avrt.AvSetMmThreadCharacteristicsW("Pro Audio",
@@ -2438,7 +2202,9 @@ class SFEngine(object):
         if not handle:
             return
         try:
-            ctypes.windll.avrt.AvRevertMmThreadCharacteristics(handle)
+            avrt = ctypes.WinDLL("avrt")
+            avrt.AvRevertMmThreadCharacteristics.argtypes = [wintypes.HANDLE]
+            avrt.AvRevertMmThreadCharacteristics(handle)
         except Exception:
             pass
 
@@ -2452,10 +2218,6 @@ class SFEngine(object):
             self._zone_cache.clear()
         except Exception:
             self._zone_cache = {}
-        try:
-            self._drum_zone_cache.clear()
-        except Exception:
-            self._drum_zone_cache = {}
 
     def close(self):
         self._stop.set()
@@ -2476,17 +2238,11 @@ class SFEngine(object):
             except Exception:
                 pass
             self._nvwave = None
-        if self._hwaveout is not None:
-            try:
-                self._winmm.waveOutReset(self._hwaveout)
-                for hdr in self._headers:
-                    self._winmm.waveOutUnprepareHeader(self._hwaveout,
-                                                       ctypes.byref(hdr),
-                                                       ctypes.sizeof(hdr))
-                self._winmm.waveOutClose(self._hwaveout)
-            except Exception:
-                pass
-            self._hwaveout = None
+        # Only once the audio thread is done with it: closing under a thread that is
+        # still writing would crash. (It normally ends within a few ms.)
+        if self._device is not None and not (self._thread and self._thread.is_alive()):
+            self._device.close()
+            self._device = None
         # release the raised 1 ms timer exactly once (balanced begin/end)
         try:
             if getattr(self, "_timer_raised", False):
@@ -2495,40 +2251,3 @@ class SFEngine(object):
         except Exception:
             pass
 
-
-# ---- waveOut ctypes plumbing (kept local to this module) ----
-if _HAVE_CTYPES:
-    class _WAVEHDR(ctypes.Structure):
-        pass
-    _WAVEHDR._fields_ = [
-        ("lpData", ctypes.c_char_p),
-        ("dwBufferLength", wintypes.DWORD),
-        ("dwBytesRecorded", wintypes.DWORD),
-        ("dwUser", ctypes.c_void_p),
-        ("dwFlags", wintypes.DWORD),
-        ("dwLoops", wintypes.DWORD),
-        ("lpNext", ctypes.c_void_p),
-        ("reserved", ctypes.c_void_p),
-    ]
-
-    def _bind_winmm(winmm):
-        winmm.waveOutOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint,
-                                      ctypes.c_void_p, ctypes.c_void_p,
-                                      ctypes.c_void_p, ctypes.c_uint]
-        winmm.waveOutOpen.restype = ctypes.c_uint
-        winmm.waveOutPrepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint]
-        winmm.waveOutPrepareHeader.restype = ctypes.c_uint
-        winmm.waveOutWrite.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint]
-        winmm.waveOutWrite.restype = ctypes.c_uint
-        winmm.waveOutUnprepareHeader.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint]
-        winmm.waveOutUnprepareHeader.restype = ctypes.c_uint
-        winmm.waveOutReset.argtypes = [ctypes.c_void_p]
-        winmm.waveOutReset.restype = ctypes.c_uint
-        winmm.waveOutClose.argtypes = [ctypes.c_void_p]
-        winmm.waveOutClose.restype = ctypes.c_uint
-else:
-    class _WAVEHDR(object):
-        pass
-
-    def _bind_winmm(winmm):
-        pass
