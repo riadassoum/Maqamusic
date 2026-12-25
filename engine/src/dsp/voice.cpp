@@ -38,6 +38,8 @@ inline float dot8(const float* a, const float* b) {
 }
 }  // namespace
 
+const float* sincRow(double f) { return kernel().t[(int)(f * kPh + 0.5)]; }
+
 void ZoneSynth::prepare(double sr) { sr_ = sr; kernel(); kill(); }
 void ZoneSynth::kill() {
     for (auto& v : v_) v.z = nullptr;

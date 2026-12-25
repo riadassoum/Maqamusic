@@ -51,6 +51,10 @@ public:
     std::string tuning() const override { return desc_.instrument ? "expression" : "none"; }
     bool tuningVerified() const override { return desc_.instrument; }  // measured by our own tests
 
+    // Main thread, after parameters were set by hand rather than by automation:
+    // the place to load what a new setting needs.
+    virtual void settled() {}
+
     // A sample or SoundFont file, for the instruments that use one.
     virtual bool takesFile() const { return false; }
     virtual bool setFile(const std::string&, std::string& err) { err = "This built-in does not use a file."; return false; }

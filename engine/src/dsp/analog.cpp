@@ -3,6 +3,7 @@
 #include <cstring>
 #include "filters.h"
 #include "registry.h"
+#include "violin.h"
 namespace mq {
 namespace {
 
@@ -26,7 +27,7 @@ struct Body {
 };
 
 class Analog : public Builtin {
-    enum P { Wave1, Wave2, Semi2, Detune, Mix2, Pulse, Noise, Cutoff, Res, FEnv, FAtt, FDec, FSus, Track, Att, Dec, Sus, Rel, Vib, VibHz, VibDelay, Trem, BodyMix, Glide_, Drift, Spread, Vol };
+    enum P { Wave1, Wave2, Semi2, Detune, Mix2, Pulse, Noise, Cutoff, Res, FEnv, FAtt, FDec, FSus, Track, Att, Dec, Sus, Rel, Vib, VibHz, VibDelay, Trem, BodyMix, Glide_, Drift, Spread, Vol, Source };
     static constexpr int kV = 32, kStep = 16;
 public:
     Analog() : Builtin("analog", "Analog synthesizer", "Instrument", true, {
@@ -57,11 +58,12 @@ public:
         {ParamSpec::Linear, "drift", "Analog drift", "", "cents", 0, 10, 0, {}},
         {ParamSpec::Linear, "spread", "Stereo spread", "", "%", 0, 100, 30, {}},
         {ParamSpec::Linear, "volume", "Volume", "", "dB", -60, 12, 0, {}},
+        {ParamSpec::Choice, "source", "Sound source", "Oscillators", "", 0, 1, 0, {"Oscillators", "Recorded violin"}},
     }, {
         {"Clear tone", {{"detune", 0}, {"mix2", 0}, {"cutoff", 5000}, {"spread", 0}}},
         {"Warm lead", {{"wave1", 0}, {"wave2", 0}, {"detune", 9}, {"cutoff", 2500}, {"filterEnv", 18}, {"glide", 30}, {"vibrato", 12}}},
         {"Ney", {{"wave1", 3}, {"wave2", 2}, {"semitones2", 0}, {"detune", 0}, {"mix2", 35}, {"noise", 30}, {"cutoff", 2600}, {"resonance", 5}, {"filterTrack", 70}, {"filterEnv", 6}, {"attack", 70}, {"filterAttack", 90}, {"sustain", 90}, {"release", 180}, {"vibrato", 14}, {"vibratoRate", 5}, {"vibratoDelay", 500}, {"tremolo", 8}, {"glide", 25}, {"spread", 0}}},
-        {"Violin", {{"wave1", 0}, {"wave2", 0}, {"detune", 2}, {"mix2", 20}, {"noise", 3}, {"cutoff", 5200}, {"resonance", 0}, {"filterEnv", 8}, {"filterAttack", 90}, {"attack", 80}, {"sustain", 95}, {"release", 160}, {"vibrato", 18}, {"vibratoRate", 5.8}, {"vibratoDelay", 350}, {"body", 90}, {"glide", 20}, {"spread", 0}, {"volume", 4}}},
+        {"Violin", {{"source", 1}, {"cutoff", 18000}, {"filterEnv", 0}, {"attack", 3}, {"sustain", 100}, {"release", 170}, {"vibrato", 14}, {"vibratoDelay", 0}, {"glide", 55}, {"spread", 0}, {"wave1", 0}, {"wave2", 0}, {"mix2", 20}, {"detune", 2}}},
         {"Violin section", {{"wave1", 0}, {"wave2", 0}, {"detune", 14}, {"mix2", 90}, {"cutoff", 4500}, {"attack", 200}, {"sustain", 95}, {"release", 450}, {"vibrato", 12}, {"body", 70}, {"drift", 4}, {"spread", 90}, {"volume", 2}}},
         {"Drone", {{"wave1", 0}, {"wave2", 0}, {"semitones2", -12}, {"detune", 4}, {"mix2", 80}, {"cutoff", 900}, {"resonance", 15}, {"filterTrack", 30}, {"attack", 900}, {"sustain", 100}, {"release", 1500}, {"tremolo", 6}, {"vibratoRate", 0.5}, {"drift", 3}, {"spread", 60}}},
         {"Pad", {{"wave1", 0}, {"wave2", 1}, {"detune", 12}, {"cutoff", 1400}, {"filterEnv", 12}, {"filterAttack", 1500}, {"attack", 700}, {"sustain", 90}, {"release", 1800}, {"drift", 4}, {"spread", 80}, {"volume", -4}}},
@@ -71,7 +73,16 @@ public:
         {"Plucked synth", {{"wave1", 0}, {"wave2", 1}, {"detune", 6}, {"cutoff", 700}, {"resonance", 20}, {"filterEnv", 42}, {"filterDecay", 220}, {"filterSustain", 0}, {"decay", 700}, {"sustain", 0}, {"release", 300}}},
     }) {}
     double tailSeconds() const override { return 10; }
+    bool loadPreset(int i) override { bool ok = Builtin::loadPreset(i); settled(); return ok; }
+    bool loadState(const uint8_t* d, size_t n) override { bool ok = Builtin::loadState(d, n); settled(); return ok; }
+    // Without the recordings the violin falls back on the oscillators.
+    void settled() override {
+        std::string why;
+        if (!violin_.load() && getParam(Source) >= 0.5) violin_.store(ViolinData::get(why));
+    }
 protected:
+    const ViolinData* recorded() const { return choice(Source) == 1 ? violin_.load(std::memory_order_acquire) : nullptr; }
+    BowedViolin::Settings bow() const { return {val(Att) / 1000, val(Rel) / 1000, val(Vib), val(VibDelay) / 1000, val(Glide_) / 1000, val(Cutoff)}; }
     struct Voice {
         bool used = false, on = false, held = false, choke = false, fresh = true;
         int32_t id = 0; int64_t age = 0;
@@ -83,10 +94,14 @@ protected:
         Svf f, f2; Body body;
         Rng rng;
     };
-    void setup() override { for (auto& v : v_) v.body.prepare(sr_); level_.setTime(sr_, 20); }
-    void clear() override { for (auto& v : v_) v.used = false; wheel_ = 0; bend_ = 0; pedal_ = false; expr_ = 1; lfo_ = 0; last_ = -1; level_.snap((float)dbToGain(val(Vol))); left_ = 0; cut_ = std::log2(val(Cutoff)); }
+    void setup() override { settled(); bow_.prepare(sr_); for (auto& v : v_) v.body.prepare(sr_); level_.setTime(sr_, 20); }
+    void clear() override { bow_.clear(); for (auto& v : v_) v.used = false; wheel_ = 0; bend_ = 0; pedal_ = false; expr_ = 1; lfo_ = 0; last_ = -1; level_.snap((float)dbToGain(val(Vol))); left_ = 0; cut_ = std::log2(val(Cutoff)); }
     void changed() override { level_.set((float)dbToGain(val(Vol))); }
     void note(const NoteEvent& e) override {
+        if (const ViolinData* d = recorded()) {
+            bow_.note(*d, e, bow());
+            if (e.type == NoteEvent::On) return;
+        }
         if (e.type == NoteEvent::On) {
             Voice* b = nullptr;
             for (auto& v : v_) if (!v.used) { b = &v; break; }
@@ -119,7 +134,7 @@ protected:
     void cc(int n, float x) override {
         if (n == 1) wheel_ = x;
         else if (n == 11 || n == 7) expr_ = x * x;
-        else if (n == 64) { pedal_ = x >= 0.5f; if (!pedal_) for (auto& v : v_) if (v.used && v.held) { v.held = false; v.on = false; v.as = v.fs = 3; } }
+        else if (n == 64) { pedal_ = x >= 0.5f; bow_.pedal(pedal_); if (!pedal_) for (auto& v : v_) if (v.used && v.held) { v.held = false; v.on = false; v.as = v.fs = 3; } }
         else if (n == 129) bend_ = x * 200;
     }
     // One control step of an envelope: linear attack, exponential fall.
@@ -169,6 +184,7 @@ protected:
         }
     }
     void render(const float* const*, const float* const*, float* const* out, int n) override {
+        if (const ViolinData* d = recorded()) bow_.render(*d, out, n, bow(), bend_, wheel_);
         int w1 = choice(Wave1), w2 = choice(Wave2);
         for (int at = 0; at < n;) {
             if (left_ == 0) { control(); left_ = kStep; }
@@ -206,6 +222,8 @@ private:
     float wheel_ = 0, expr_ = 1;
     bool pedal_ = false;
     Ramp level_;
+    std::atomic<const ViolinData*> violin_{nullptr};
+    BowedViolin bow_;
 };
 }  // namespace
 std::unique_ptr<Builtin> makeAnalog() { return std::make_unique<Analog>(); }

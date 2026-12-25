@@ -60,12 +60,13 @@ REQUIRED = [
 ]
 REQUIRED_FROM_4 = [
     "enginelink.py", "engine/maqamengine.exe", "engine/maqamengine32.exe",
+    "engine/violin/violin.flac", "engine/violin/violin.json",
     "studio/__init__.py", "studio/window.py",
 ]
 
 # What may lie in the plugin folder; anything else is refused by name.
 KNOWN_TYPES = (".py", ".html", ".sf2", ".txt", ".json", ".dll", ".exe", ".pyd",
-               ".zip", ".cat", "._pth")
+               ".zip", ".cat", "._pth", ".flac")
 
 IGNORED_DIRS = {"__pycache__", ".git", ".pytest_cache", "tests"}
 

@@ -160,6 +160,7 @@ json Engine::fxParam(const json& p) {
     } else {
         v = q.getParam(i);
     }
+    if (auto* b = dynamic_cast<Builtin*>(&q)) b->settled();
     return paramJson(*e, i, clamp(v, 0.0, 1.0));
 }
 json Engine::fxTuning(const json& p) {

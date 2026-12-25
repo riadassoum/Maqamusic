@@ -32,6 +32,10 @@ struct Zone {
     int trigger = 0;                       // 0 attack, 1 release
 };
 
+// Weights of the eight samples around a position, from three before it to four
+// after; frac 0..1. The first call builds the table, so make it off the audio thread.
+const float* sincRow(double frac);
+
 class ZoneSynth {
 public:
     static constexpr int kVoices = 96;

@@ -34,3 +34,12 @@ globalPlugins/maqamKeyboard/python32/ to run 32-bit VST plug-ins on 64-bit NVDA)
   (c) Python Software Foundation. https://docs.python.org/3/license.html
   The bundled build is python 3.13.14, the official 32-bit embeddable
   redistributable from python.org.
+
+Solo violin recordings (globalPlugins/maqamKeyboard/engine/violin/)
+  From "VS Chamber Orchestra: Community Edition" (VSCO 2 CE) by Versilian
+  Studios / Sam Gossner and Ivy Audio / Simon Dalzell; sample cutting by Elan
+  Hickler / Soundemote. http://vis.versilstudios.net/vsco-community.html
+  Source:  https://github.com/sgossner/VSCO-2-CE
+  Licence: CC0 1.0 Universal (public domain dedication).
+  Changed for Maqamusic: trimmed, levelled, looped, mixed to mono and
+  re-encoded by tools/make_violin.py.
