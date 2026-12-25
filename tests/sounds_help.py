@@ -23,7 +23,7 @@ def item(kind, name, problem=""):
 
 def info(ch, part, program=0, drums=False):
     return types.SimpleNamespace(ch=ch, name=part, part=part, program=program, bank_msb=0,
-                                 bank_lsb=0, drums=drums, volume=100, pan=0)
+                                 bank_lsb=0, drums=drums, volume=100, pan=64)
 
 
 class Style(object):

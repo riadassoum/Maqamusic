@@ -11,6 +11,7 @@ import sounds_help
 from nvda_stubs import SilentSF
 from test_live_intonation import wait
 from test_soundsets_core import kmp, ksf
+from test_soundsets_style import make_style
 
 
 @pytest.fixture
@@ -224,3 +225,26 @@ def test_keys_and_reference(env, playing):
     names = [n for n in playing._command_map.values()]
     assert {"loadSounds", "nextStylePart", "endStyle"} <= set(names)
     assert "Other commands" not in text
+
+
+def test_a_real_yamaha_style_as_rhythm(env, playing, tmp_path):
+    (tmp_path / "Baladi.sty").write_bytes(make_style())
+    playing.sf_engine = sf = SilentSF()
+    sf.play_drum = lambda key, velocity=0: drums.append((key, velocity))
+    drums = []
+    sounds = playing._ensure_sounds()
+    (entry, _w), error = run(env, sounds.load, str(tmp_path / "Baladi.sty"))
+    assert error == ""
+    item = next(i for i in entry["items"] if i["kind"] == "style")
+    style, error = run(env, sounds.use, entry, item)
+    assert error == ""
+    playing._use_style(style, "all")
+    playing.bpm = 240
+    wait(env, lambda: drums and sf.log)
+    assert all(1 <= v <= 127 for _k, v in drums)
+    assert all(0 <= v.what < 128 for v in sf.log)
+    assert playing._style_running.error is None
+    playing._stop_everything()
+    wait(env, lambda: not sf.ringing)
+    score, marks = env.mod.SOUNDLIB.style_score(style, env.mod.SCORE)
+    assert marks and score.tracks

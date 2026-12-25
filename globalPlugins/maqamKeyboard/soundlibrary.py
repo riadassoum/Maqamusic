@@ -478,7 +478,8 @@ class StyleSink(object):
             self._engine.play_drum(key, velocity=vel)
             return None             # a drum ends by itself
         freq = self._a4 * 2 ** ((key - 69 + cents / 100.0) / 12.0)
-        return self._engine.note_on(freq, velocity=vel, program=info.program)
+        return self._engine.note_on(freq, velocity=vel, program=info.program,
+                                    pan=max(-1.0, min(1.0, (info.pan - 64) / 63.0)))
 
     def note_off(self, handle):
         self._engine.note_off(handle)
