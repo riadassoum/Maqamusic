@@ -60,7 +60,7 @@ jobs:
           cmake -S engine -B engine/build-native -G Ninja
           cmake --build engine/build-native
           if ls engine/tests/test_*.cpp >/dev/null 2>&1; then engine/build-native/mqtests; else echo "No engine tests yet."; fi
-          if [ -x engine/build-native/hosttests ]; then engine/build-native/hosttests engine/build-native; fi
+          if [ "${{ steps.look.outputs.host }}" = yes ]; then engine/build-native/tests/plugins/hosttests engine/build-native; fi
 
       - name: Build the engine for Windows, 64 and 32 bits
         if: ${{ !cancelled() && steps.look.outputs.engine == 'yes' }}
@@ -149,7 +149,7 @@ jobs:
           Test "built/build-64/mqtests.exe" @()
           Test "built/build-32/mqtests.exe" @()
           if ("${{ needs.linux.outputs.host }}" -eq "yes") {
-            Test "built/build-64/hosttests.exe" @("built/build-64", "built/build-32", "--engine32", "shipped/maqamengine32.exe")
+            Test "built/build-64/tests/plugins/hosttests.exe" @("built/build-64", "built/build-32", "--engine32", "shipped/maqamengine32.exe")
           }
           exit $failed
 
@@ -161,7 +161,7 @@ jobs:
         run: |
           python -m pip install --quiet numpy
           $folders = Get-ChildItem built -Recurse -Directory -Filter plugins | ForEach-Object { "--plugins"; $_.FullName }
-          $real = if ("${{ needs.linux.outputs.host }}" -eq "yes") { @("--real") } else { @() }
+          $real = @(if ("${{ needs.linux.outputs.host }}" -eq "yes") { "--real" })
           python tests/windows/run_engine.py --engine shipped/maqamengine.exe --out engine-logs @real @folders
 
       - name: Upload the logs

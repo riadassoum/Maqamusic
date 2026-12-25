@@ -16,12 +16,15 @@ user32 = ctypes.windll.user32
 NOT_IN_THE_WALK = {"window.Close", "window.device", "window.restart_engine",
                    "window.new_project", "studio.record", "window.toggle_keys",
                    "window.toggle_key_help", "studio.keep_exclusive"}
+# The music itself is the answer, or the first of several taps.
+QUIET_BY_DESIGN = {"Play or stop", "Play the time selection", "Tap tempo"}
 ARABIC = "00000401"
 
 SETUP = """
 import sys
 _pkg = type(addon).__module__
 from importlib import import_module
+import_module(_pkg + '.enginelink')
 import_module(_pkg + '.studio.window')
 W = sys.modules[_pkg + '.studio.window']
 E = sys.modules[_pkg + '.enginelink']
@@ -141,7 +144,7 @@ W._frame.refresh()""")
                 break
             text = said_after(key)
             done += 1
-            if not text:
+            if not text and name not in QUIET_BY_DESIGN:
                 silent.append("%s (%s)" % (name, key))
             if not run("bool(W._frame)"):
                 stuck.append(name + " closed the studio")
@@ -181,12 +184,29 @@ W._frame.tracks.SetFocus()""" % tracks)
         named = [t for t in text if "Track 2" in t or "Track 1" in t or "Master" in t]
         assert run("s.track_id") != start, "Down did not change the track: %r" % text
         assert len(named) == 1, "Down said %r" % text
-        mute = said_after("f5")
-        told = sum(len(re.findall("mute", t, re.I)) for t in mute)
-        assert told == 1, "F5 said %r" % mute
-        said_after("f5")
-        return "%s; %s" % (text, mute)
-    results.check("studio: Down reads a track once, F5 says muted once", once)
+        assert run("s.project.tracks[1].id == s.track_id"), "not on track 2"
+        return str(text)
+    results.check("studio: Down reads the next track once", once)
+
+    def changes():
+        """What a key changed is said once: not by the row as well."""
+        fresh()
+        said_after("down")
+        wrong, heard = [], []
+        for key in ("f5", "f6", "f7", "f8", "alt+up", "alt+right"):
+            text = said_after(key)
+            heard.append("%s %r" % (key, text))
+            if len(text) != 1:
+                wrong.append(heard[-1])
+        assert not wrong, "; ".join(wrong)
+        return "; ".join(heard)
+    results.check("studio: a changed track is announced once", changes)
+
+    def report_focus():
+        text = " ".join(said_after("capslock+tab"))
+        assert "Track 2" in text and "muted" in text, "NVDA+Tab said %r" % text
+        return text
+    results.check("studio: NVDA+Tab reads the row as it is now", report_focus)
 
     def layout(name):
         """[ ] M , . by position, under this keyboard layout."""
@@ -270,6 +290,7 @@ s._adopt(__import__(_pkg + '.studio.model', fromlist=['x']).Project())
 have = [d['uid'] for d in (BUILTINS if isinstance(BUILTINS, list) else BUILTINS['plugins'])]
 result = s.add_track('Oud', desc=P.builtin('pluck') if 'pluck' in have else P.soundfont())
 s.insert_midi_item()
+s.preview = False
 for i, p in enumerate((6900, 6950, 6850, 7150)):
     s.add_note(p, 1.0, 0.8, float(i))
 W._frame.refresh()""")
@@ -283,8 +304,27 @@ W._frame.refresh()""")
         assert r["beat"] > 0.5, "the engine's clock stands at %s" % r
         keys.press("space")
         wait_for("the transport stopping", lambda: run("s.transport") == "stopped", 5)
-        return "beat %.1f; said %s" % (r["beat"], " / ".join(nvda.said_since(mark))[:200])
+        said = " / ".join(nvda.said_since(mark))
+        assert "clips" not in said, "one note at a time clips: " + said
+        return "beat %.1f; said %s" % (r["beat"], said[:200])
     results.check("studio: a quarter-tone tune plays and stops with Space", tune)
+
+    def parameters():
+        """P, Enter and Right arrow: the value changes and is spoken."""
+        back()
+        chain = said_after("p")
+        opened = said_after("enter")
+        quiet(1.0)
+        value = said_after("right")
+        for _ in range(3):
+            if in_studio():
+                break
+            keys.press("escape")
+            time.sleep(0.4)
+        back()
+        assert chain and opened and value, "P %r, Enter %r, Right %r" % (chain, opened, value)
+        return "P %r; Enter %r; Right %r" % (chain, opened, value)
+    results.check("studio: plug-in list, parameters, Right arrow", parameters)
 
     out = os.path.abspath(args.out)
 
@@ -317,10 +357,12 @@ E.get_link().job('plugin.scan', {'paths': [%r]}, lambda d: None,
             ok, r = run("FOUND[0]")
             assert ok and r["plugins"], r
             one = next(p for p in r["plugins"] if p.get("instrument"))
-            mark = nvda.mark()
-            run("FID = None; s.add_track(desc=%r)" % one)
-            said = nvda.wait_said(mark, re.escape(one["name"]) + " loaded|could not|crashed", 60)
-            assert "loaded" in said, said
+            for isolated in (False, True):
+                mark = nvda.mark()
+                run("s.add_track('Test'); s.add_fx(%r, isolated=%r)" % (one, isolated))
+                said = nvda.wait_said(mark, re.escape(one["name"]) +
+                                      " loaded|could not|crashed", 60)
+                assert "loaded" in said, said
             return said
         results.check("studio: %s loads" % os.path.basename(path), plugin)
 

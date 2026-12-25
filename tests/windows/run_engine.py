@@ -27,6 +27,9 @@ from common import Results, Skip, fetch_unzipped, wait_for
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # seconds between notes at 120 bpm, 2 beats each
 NOTES = [(69, 0.0), (69, 50.0), (69, -50.0), (64, 50.0), (71, -50.0), (60, 33.3)]
+# A and the B half-flat above it: none of their first harmonics come within 90
+# cents of each other, so each can be measured inside the chord.
+CHORD = [(69, 0.0), (70, 50.0)]
 TOLERANCE = 3.0   # cents
 
 
@@ -139,7 +142,7 @@ def render_notes(eng, desc, folder, name, isolated=False):
              for i, (k, c) in enumerate(NOTES)]
     chord = len(NOTES) * 2.0 + 2
     notes += [{"p": chord, "len": 3.5, "key": k, "cents": c, "vel": 0.7}
-              for k, c in ((57, 0.0), (64, 50.0))]
+              for k, c in CHORD]
     track = {"id": "t", "name": "Test", "kind": "track", "vol": -6, "pan": 0, "width": 1,
              "mute": False, "solo": False, "arm": False, "monitor": False,
              "input": {"kind": "midi", "channel": 0}, "output": "master", "sends": [],
@@ -162,7 +165,7 @@ def render_notes(eng, desc, folder, name, isolated=False):
         errors.append(cents_off(part, rate, 440 * 2 ** ((key - 69 + cents / 100) / 12)))
     part = x[int((chord / 2 + 0.3) * rate):int((chord / 2 + 1.6) * rate)]
     both = [cents_off(part, rate, 440 * 2 ** ((k - 69 + c / 100) / 12))
-            for k, c in ((57, 0.0), (64, 50.0))]
+            for k, c in CHORD]
     detail = "%s; route %s; single notes off by %s cents; chord %s" % (
         info.get("name"), info.get("microtuning"),
         ", ".join("%+.1f" % e for e in errors), ", ".join("%+.1f" % e for e in both))
