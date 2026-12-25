@@ -66,7 +66,11 @@ void Recorder::event(const RecEvent& e, const TempoMap& t) {
     }
     if (e.type == RecEvent::Stopped) { stopped_ = true; stopStream_ = e.stream; return; }
     if (passes_.empty()) { early_.push_back(e); return; }
-    if (e.type == RecEvent::PassEnd) { passes_.back()->end = e.frame; passes_.back()->streamEnd = e.stream; return; }
+    if (e.type == RecEvent::PassEnd) {
+        passes_.back()->end = std::max(e.frame, passes_.back()->start + 1);
+        passes_.back()->streamEnd = std::max(e.stream, passes_.back()->stream + 1);
+        return;
+    }
     // What is heard lags behind the graph: just after the loop has wrapped, a
     // key can still belong to the end of the pass before.
     Pass* p = passes_.back().get();

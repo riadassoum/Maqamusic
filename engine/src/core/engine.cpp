@@ -195,7 +195,12 @@ void Engine::setRate(int rate, int outLat, int inLat) {
     c.pos = frameOf(beat);
     proc_->send(c);
 }
-void Engine::useVirtualDevice(int rate, bool atOnce) { setRate(rate, 0, 0); proc_->setOffline(atOnce); }
+void Engine::useVirtualDevice(int rate, bool atOnce, int inputs, int outLat, int inLat) {
+    virtual_ = true;
+    virtualInputs_ = inputs;
+    setRate(rate, outLat, inLat);
+    proc_->setOffline(atOnce);
+}
 
 json Engine::deviceOpen(const json& p) {
     requireIdle();
@@ -217,6 +222,7 @@ json Engine::deviceOpen(const json& p) {
     std::string err;
     if (!dev_->open(rq, [this](const float* const* in, int ch, float* l, float* r, int n) { proc_->process(in, ch, l, r, n); }, err)) throw ApiError{"device_failed", err};
     const DeviceInfo& i = dev_->info();
+    virtual_ = false;
     proc_->setOffline(false);
     setRate(i.rate, i.outLatency, i.inLatency);
     flush();
@@ -891,7 +897,7 @@ void Engine::requireIdle() const {
 }
 void Engine::startTransport(const json& p, bool rec) {
     requireIdle();
-    if (!dev_->info().open && !rec && !jbool(p, "force", false) && !quit_) throw ApiError{"no_device", "No audio device is open."};
+    if (!running()) throw ApiError{"no_device", "No audio device is open."};
     if (rec_->active()) stop({});
     flush();
     double from = jnum(p, "from", proc_->state() == PlayState::Stopped || proc_->state() == PlayState::Paused ? stopBeat_ : beatOf(proc_->heardPosition()));
@@ -923,11 +929,11 @@ void Engine::startTransport(const json& p, bool rec) {
 json Engine::play(const json& p) { startTransport(p, false); return {{"beat", stopBeat_}}; }
 json Engine::record(const json& p) {
     requireIdle();
-    if (!dev_->info().open) throw ApiError{"no_device", "No audio device is open."};
+    if (!running()) throw ApiError{"no_device", "No audio device is open."};
     Recorder::Setup s;
     s.rate = rate_;
     s.dir = jstr(p, "dir", tempDirUtf8() + "maqamusic-takes");
-    s.inputChannels = dev_->info().inputChannels;
+    s.inputChannels = virtual_ ? virtualInputs_ : dev_->info().inputChannels;
     s.roundTrip = proc_->outputLatency() + proc_->inputLatency();
     bool any = false;
     for (auto& t : tracks_) {
@@ -1114,7 +1120,7 @@ void Engine::readRecorded() {
         emit_({{"ev", "record.midi"}, {"track", id}, {"start", m.start}, {"len", m.len}, {"pass", m.pass}, {"notes", notes}, {"ccs", ccs}});
     }, [&](const AudioTake& a) {
         emit_({{"ev", "record.audio"}, {"track", a.track}, {"file", a.file}, {"start", a.start}, {"offset", a.offset}, {"beats", a.beats}, {"pass", a.pass}});
-    }, !dev_->info().open);
+    }, !running());
 }
 
 json Engine::renderStart(const json& p) {

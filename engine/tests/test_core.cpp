@@ -378,9 +378,188 @@ TEST(broken_plugin_is_contained) {
 
 TEST(recording_midi) {
     Rig r;
+    r.e.useVirtualDevice(48000, true, 0, 960, 0);      // 20 ms until the player hears it
     r.call("track.put", {{"id", "t"}, {"name", "Oud"}, {"arm", true}});
     addFx(r, "t", "g", "gate");
-    CHECK(r.code("transport.record") == "no_device");
+    CHECK(r.code("transport.play") == "");
+    r.run(480);
+    r.call("transport.stop");
+    r.run(480);
+    // One bar of count-in from beat 4, then two passes of a loop of four beats.
+    r.call("project.set", {{"loop", {{"on", true}, {"start", 4}, {"end", 8}}}, {"a4", 443}});
+    r.call("transport.record", {{"from", 4}, {"countInBars", 1}});
+    r.run(480);
+    CHECK(r.call("transport.status")["state"] == "countin");
+    int64_t now = 480;
+    auto until = [&](double beat, int pass) { int64_t f = std::llround(beat * 24000) + pass * 96000 + 960; if (f > now) { r.run(f - now, {480}); now = f; } };  // the count-in begins at 0
+    auto live = [&](bool on, int voice, double key, double cents) { r.call("live.note", {{"track", "t"}, {"on", on}, {"voice", voice}, {"key", key}, {"cents", cents}, {"vel", 0.5}}); };
+    until(3.97, 0); live(true, 1, 60, 50);              // a hair early: snapped to the bar
+    until(5, 0); live(false, 1, 60, 50);
+    until(6, 0); live(true, 2, 62, 0); r.call("live.bend", {{"track", "t"}, {"semitones", 1}});
+    until(7.5, 0); r.call("live.bend", {{"track", "t"}, {"semitones", 0}}); live(true, 3, 64, -50);
+    until(5, 1); live(false, 3, 64, -50); live(false, 2, 62, 0);
+    until(6, 1); live(true, 4, 65, 0);
+    until(7, 1);
+    r.call("transport.stop");
+    r.run(4800);
+    json a = r.waitEvent("record.midi", 5), b = r.waitEvent("record.midi", 5);
+    CHECK(a["track"] == "t" && a["pass"] == 0 && b["pass"] == 1);
+    NEAR(a["start"].get<double>(), 4, 1e-6); NEAR(a["len"].get<double>(), 4, 1e-6);
+    CHECK(a["notes"].size() == 3 && b["notes"].size() == 1);
+    auto check = [&](const json& n, double p, double len, int key, double cents) {
+        NEAR(n["p"].get<double>(), p, 0.03); NEAR(n["len"].get<double>(), len, 0.03);     // a block of 10 ms is 0.02 beats
+        NEAR(n["key"].get<int>() * 100 + n["cents"].get<double>(), key * 100 + cents, 0.02);
+        NEAR(n["vel"].get<double>(), 0.5, 1e-6);
+    };
+    if (a["notes"].size() == 3) { check(a["notes"][0], 0, 1, 60, 50); check(a["notes"][1], 2, 2, 62, 0); check(a["notes"][2], 3.5, 0.5, 64, -50); }
+    if (b["notes"].size() == 1) check(b["notes"][0], 2, 1, 65, 0);
+    CHECK(a["ccs"].size() == 2 && a["ccs"][0]["cc"] == 129);
+    if (a["ccs"].size() == 2) NEAR(a["ccs"][0]["value"].get<double>(), 0.5, 1e-6);
+}
+
+TEST(recording_audio_lines_up) {
+    // The "room" plays the engine's own output back into its input after the
+    // round trip the device reports. The recording must equal the original.
+    Rig r;
+    const int out = 960, in = 480, trip = out + in;
+    r.e.useVirtualDevice(48000, true, 2, out, in);
+    json notes = json::array();
+    for (int i = 0; i < 40; ++i) notes.push_back(note(i * 0.37, 0.1, 60, 0, 0.5));
+    r.call("track.put", midiTrack("click", notes));
+    addFx(r, "click", "i", "impulse");
+    addFx(r, "click", "d", "delay:300");
+    r.call("track.put", {{"id", "mic"}, {"name", "Mi/c"}, {"arm", true}, {"input", {{"kind", "audio"}, {"channel", 0}}}});
+    r.call("track.put", {{"id", "mic2"}, {"name", "Right"}, {"arm", true}, {"input", {{"kind", "audio"}, {"channel", 2}}}});
+    std::vector<float> room(48000 * 12, 0.0f);
+    size_t at = 0;
+    auto run = [&](int64_t n) {
+        for (int64_t done = 0; done < n;) {
+            int b = (int)std::min<int64_t>(n - done, 441);
+            std::vector<float> l((size_t)b), rr((size_t)b), half(room.begin() + (long)at, room.begin() + (long)at + b);
+            for (auto& v : half) v *= 0.5f;
+            const float* i[2] = {&room[at], half.data()};
+            r.e.processor().process(i, 2, l.data(), rr.data(), b);
+            for (int k = 0; k < b; ++k) room[at + (size_t)k + (size_t)trip] = l[(size_t)k];
+            at += (size_t)b; done += b;
+            r.e.idle();
+        }
+    };
+    std::string dir = tempFile("takes");
+    r.call("transport.record", {{"from", 0}, {"dir", dir}, {"punch", {{"start", 1}, {"end", 5}}}});
+    run(48000 * 4);
+    r.call("transport.stop");
+    run(48000);
+    for (int ch = 0; ch < 2; ++ch) {
+        json a = r.waitEvent("record.audio", 5);
+        CHECK(a["track"] == (ch ? "mic2" : "mic"));
+        NEAR(a["start"].get<double>(), 1, 1e-6); NEAR(a["beats"].get<double>(), 4, 1e-6);
+        std::vector<float> x;
+        int c; double sr; std::string err;
+        CHECK(loadAudio(a["file"], x, c, sr, err) && c == (ch ? 1 : 2));
+        size_t off = (size_t)std::llround(a["offset"].get<double>() * 48000), hit = 0;
+        CHECK(off == (size_t)trip + 300 && x.size() / (size_t)c == off + 96000);
+        for (int i = 0; i < 40; ++i) {
+            int64_t f = std::llround(i * 0.37 * 24000) - 24000;
+            if (f < 0 || f >= 96000) continue;
+            ++hit;
+            NEAR(x[(off + (size_t)f) * (size_t)c], ch ? 0.25 : 0.5, 1e-5);
+        }
+        CHECK(hit == 11);
+    }
+}
+
+TEST(edits_while_playing) {
+    // One thread is the sound card, this one edits as fast as it can.
+    Rig r(48000, 2);
+    r.e.useVirtualDevice(48000, false);
+    r.e.processor().forceWorkers(true);
+    std::vector<float> x(48000 * 6);
+    for (size_t i = 0; i < x.size(); ++i) x[i] = (float)std::sin((double)i * 0.03) * 0.3f;
+    std::string f = tempFile("edit.wav");
+    writeWav(f, x, 44100);
+    r.call("track.put", {{"id", "bus"}, {"kind", "bus"}});
+    const char* ids[] = {"a", "b", "c", "d"};
+    const char* inst[] = {"soundfont", "pluck", "analog", "percussion"};
+    const char* fxs[] = {"eq", "compressor", "limiter", "reverb", "delay", "chorus", "pitchshift", "saturator", "gate", "phaser", "flanger", "stereo", "tuner"};
+    Rng g;
+    auto make = [&](int k) {
+        json notes = json::array();
+        for (int i = 0; i < 40; ++i) notes.push_back(note((g.next() % 160) * 0.1, 0.3 + (g.next() % 20) * 0.1, 40 + g.next() % 40, g.next() % 2 * 50, 0.6));
+        json t = midiTrack(ids[k], notes);
+        if (g.next() % 2) t["clips"].push_back({{"id", "w"}, {"kind", "audio"}, {"file", f}, {"pos", g.next() % 8}, {"len", 3}, {"loop", true}, {"reverse", g.next() % 2 == 0}, {"rate", 1.3}});
+        if (g.next() % 2) t["output"] = "bus";
+        if (g.next() % 2) t["sends"] = json::array({{{"to", ids[g.next() % 4]}, {"level", -6}, {"pre", g.next() % 2 == 0}}});
+        t["automation"] = json::array({{{"target", "vol"}, {"points", json::array({json::array({0, -20, "smooth"}), json::array({8, 0, "linear"})})}}});
+        return t;
+    };
+    for (int k = 0; k < 4; ++k) { r.call("track.put", make(k)); addFx(r, ids[k], std::string("i") + ids[k], inst[k], "builtin"); }
+    std::atomic<bool> stop{false}, bad{false};
+    std::atomic<long> blocks{0};
+    std::thread card([&] {
+        std::vector<float> a(700), b(700);
+        Rng q;
+        while (!stop) {
+            int n = 1 + (int)(q.next() % 700);
+            r.e.processor().process(nullptr, 0, a.data(), b.data(), n);
+            for (int i = 0; i < n; ++i) if (!std::isfinite(a[(size_t)i])) bad = true;
+            ++blocks;
+            if (blocks % 8 == 0) std::this_thread::sleep_for(std::chrono::microseconds(200));
+        }
+    });
+    r.call("project.set", {{"loop", {{"on", true}, {"start", 2}, {"end", 6}}}, {"metronome", {{"on", true}}}});
+    r.play();
+    long before = gAudioAllocs;
+#if defined(__SANITIZE_THREAD__) || defined(__SANITIZE_ADDRESS__)
+    const int rounds = 400;
+#else
+    const int rounds = 1500;
+#endif
+    int nfx = 0;
+    std::vector<std::string> live;
+    for (int i = 0; i < rounds; ++i) {
+        int k = (int)(g.next() % 4);
+        switch (g.next() % 12) {
+        case 0: case 1: r.call("track.put", make(k)); break;
+        case 2: r.call("track.level", {{"id", ids[k]}, {"vol", -(double)(g.next() % 20)}, {"pan", 0.3}, {"solo", g.next() % 5 == 0}}); break;
+        case 3: if (live.size() < 8) { live.push_back("x" + std::to_string(nfx++)); addFx(r, ids[k], live.back(), fxs[g.next() % 13], "builtin"); } break;
+        case 4: if (!live.empty()) { r.call("fx.remove", {{"fx", live.back()}}); live.pop_back(); } break;
+        case 5: if (!live.empty()) { json p = r.call("fx.params", {{"fx", live[0]}})["params"]; json q = p[g.next() % p.size()]; r.call("fx.param", {{"fx", live[0]}, {"param", q["id"]}, {"value", g.unipolar()}}); } break;
+        case 6: r.call("transport.locate", {{"beat", g.next() % 10}}); break;
+        case 7: r.call("project.set", {{"tempo", json::array({{{"beat", 0}, {"bpm", 80 + g.next() % 80}}})}}); break;
+        case 8: r.e.fastLive("live.note", {{"track", ids[k]}, {"on", g.next() % 2 == 0}, {"voice", g.next() % 6}, {"key", 60}}); break;
+        case 9: r.call("meter.get"); r.call("transport.status"); break;
+        case 10: if (!live.empty()) r.call("fx.bypass", {{"fx", live[0]}, {"on", g.next() % 2 == 0}}); break;
+        case 11: if (g.next() % 8 == 0) r.call("live.panic"); else r.call("fx.preset", {{"fx", std::string("i") + ids[k]}, {"index", g.next() % 4}}); break;
+        }
+        r.e.idle();
+        if (g.next() % 4 == 0) std::this_thread::sleep_for(std::chrono::microseconds(300));
+    }
+    r.call("transport.stop");
+    r.call("live.panic");
+    for (int i = 0; i < 50; ++i) { r.e.idle(); std::this_thread::sleep_for(std::chrono::milliseconds(2)); }
+    stop = true;
+    card.join();
+    CHECK(!bad);
+    CHECK(gAudioAllocs == before);
+    printf("  %ld blocks under %d edits\n", blocks.load(), rounds);
+}
+
+TEST(worker_threads_change_nothing) {
+    auto make = [](int workers) {
+        Rig r(48000, workers);
+        r.e.processor().forceWorkers(workers > 0);
+        r.call("track.put", {{"id", "bus"}, {"kind", "bus"}});
+        for (int k = 0; k < 6; ++k) {
+            json t = midiTrack("t" + std::to_string(k), json::array({note(0.1 * k, 3, 50 + 3 * k, 50), note(2, 1, 60 + k)}));
+            if (k % 2) t["output"] = "bus";
+            r.call("track.put", t);
+            addFx(r, "t" + std::to_string(k), "f" + std::to_string(k), "soundfont", "builtin");
+        }
+        addFx(r, "bus", "rev", "reverb", "builtin");
+        r.play();
+        return r.run(96000, {480, 64}).l;
+    };
+    CHECK(maxDiff(make(0), make(3)) == 0);
 }
 
 TEST(malformed_requests) {

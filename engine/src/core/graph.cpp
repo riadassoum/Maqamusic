@@ -80,8 +80,11 @@ inline void relax(int& spins) {
 #if defined(__SSE2__)
         _mm_pause();
 #endif
-    } else {
+    } else if (spins < 2200) {
         std::this_thread::yield();
+    } else {
+        // Somebody holding work was put to sleep; give up the processor to it.
+        std::this_thread::sleep_for(std::chrono::microseconds(20));
     }
 }
 }  // namespace
@@ -131,17 +134,16 @@ void Processor::work(int worker) {
         p.wake.wait();
         if (p.quit) return;
         p.inside.fetch_add(1);
-        int spins = 0;
+        // Leaves as soon as nothing is left to take: a worker that waited here
+        // for the next level could be the one the system puts to sleep.
         while (p.open.load()) {
             uint64_t tk = p.ticket.load(std::memory_order_acquire);
             size_t lvl = (size_t)(tk >> 32);
             int base = snap_->levelStart[lvl], count = snap_->levelStart[lvl + 1] - base, i = (int)(tk & 0xFFFFFFFFu);
-            if (i < count && p.ticket.compare_exchange_strong(tk, tk + 1, std::memory_order_acq_rel)) {
+            if (i >= count) break;
+            if (p.ticket.compare_exchange_strong(tk, tk + 1, std::memory_order_acq_rel)) {
                 runNode(base + i, worker);
                 p.done.fetch_add(1, std::memory_order_release);
-                spins = 0;
-            } else {
-                relax(spins);
             }
         }
         p.inside.fetch_sub(1);
@@ -166,13 +168,13 @@ void Processor::runGraph() {
     p.done.store(0);
     p.ticket.store(0, std::memory_order_release);
     p.open.store(true);
-    for (size_t i = 0; i < p.threads.size(); ++i) p.wake.post();
     for (size_t l = 0; l < levels; ++l) {
         int base = s.levelStart[l], count = s.levelStart[l + 1] - base;
         if (l) {
             p.done.store(0, std::memory_order_relaxed);
             p.ticket.store((uint64_t)l << 32, std::memory_order_release);
         }
+        for (int i = std::min((int)p.threads.size(), count - 1); i > 0; --i) p.wake.post();
         for (;;) {
             uint64_t tk = p.ticket.load(std::memory_order_acquire);
             int i = (int)(tk & 0xFFFFFFFFu);
@@ -274,12 +276,12 @@ int Processor::spans(int latency, int n, Span* out) const {
     return k;
 }
 
-void Processor::endPass() {
+void Processor::endPass(int64_t early) {
     if (!inPass_) return;
     inPass_ = false;
     RecEvent e{RecEvent::PassEnd};
-    e.frame = pos_;
-    e.stream = stream_;
+    e.frame = pos_ - early;
+    e.stream = stream_ - early;
     recorded.push(e);
 }
 
@@ -320,7 +322,8 @@ void Processor::apply(const Command& c) {
         break;
     case Command::Stop:
     case Command::Pause: {
-        endPass();
+        // The player stopped at what was heard, not at what was being computed.
+        endPass(outLatency_.load(std::memory_order_relaxed) + s.latency);
         bool was = state_ != PlayState::Stopped && state_ != PlayState::Paused;
         if (was && record_) recorded.push(RecEvent{RecEvent::Stopped, pos_, stream_});
         record_ = false;

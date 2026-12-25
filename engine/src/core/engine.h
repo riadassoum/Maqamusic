@@ -98,7 +98,8 @@ public:
 
     // --- for tests, which drive the graph without a device ---
     Processor& processor() { return *proc_; }
-    void useVirtualDevice(int rate, bool readFilesAtOnce = true);
+    // inputs > 0 also stands in for a recording device; latencies in frames.
+    void useVirtualDevice(int rate, bool readFilesAtOnce = true, int inputs = 0, int outLatency = 0, int inLatency = 0);
     double sampleRate() const { return rate_; }
 
 private:
@@ -175,6 +176,9 @@ private:
     int nextJob_ = 1;
     int shownState_ = -1;
     double stopBeat_ = 0;
+    bool virtual_ = false;
+    int virtualInputs_ = 0;
+    bool running() const { return virtual_ || dev_->info().open; }
     int64_t retryAt_ = 0;
     int retries_ = 0;
     bool reopen_ = false;

@@ -224,7 +224,7 @@ private:
     void click(float* l, float* r, int n);
     void work(int worker);
     void runGraph();
-    void endPass();
+    void endPass(int64_t early = 0);
     void setState(PlayState s) { state_ = s; pubState_.store((int)s); }
 
     static constexpr int kSpanMax = 40, kHist = 512;

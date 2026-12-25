@@ -33,7 +33,7 @@ struct Rig {
     std::string code(const std::string& method, json p = json::object());   // error code, "" when it worked
     // Renders n frames in blocks of the given sizes, in turn.
     Stereo run(int64_t n, std::vector<int> blocks = {480});
-    void play(double from = 0) { call("transport.play", {{"from", from}, {"force", true}}); }
+    void play(double from = 0) { call("transport.play", {{"from", from}}); }
     json waitEvent(const std::string& name, double seconds = 60);
     json render(json p);                    // render.start and wait; returns render.done
 };
