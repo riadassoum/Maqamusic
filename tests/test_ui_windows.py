@@ -27,5 +27,10 @@ def test_real_windows():
         if not shutil.which("xvfb-run"):
             pytest.skip("xvfb is not installed")
         cmd = ["xvfb-run", "-a"] + cmd
-    out = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    for _try in range(6):
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        # The virtual screen is sometimes not there yet: then nothing was tested.
+        # Any other failure counts at once.
+        if "wxEntryStart failed" not in out.stderr:
+            break
     assert out.returncode == 0, (out.stdout + out.stderr)[-6000:]
