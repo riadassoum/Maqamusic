@@ -13,6 +13,7 @@ std::string engineFor(int bits);  // path of the engine that hosts such plug-ins
 struct ProbeResult { std::vector<std::string> lines; bool timedOut = false, started = false; };
 ProbeResult runProbe(const std::string& exe, const std::string& path, int timeoutMs, int extraMs);
 
+void crashQuietly();
 int bridgeMain(int argc, char** argv);
 
 }  // namespace mq::host

@@ -361,7 +361,14 @@ public:
         return infos;
     }
     double getParam(uint32_t i) override { Msg r; return call({{"m", "get"}, {"i", i}}, r) ? r.j.value("v", 0.0) : 0; }
-    void setParam(uint32_t i, double v) override { if (!dead) sendMsg(toChild, writeM, {{"m", "set"}, {"i", i}, {"v", v}}); }
+    // While playing, nobody waits for a knob; otherwise the value must be in place
+    // before the next block or the start of a render.
+    void setParam(uint32_t i, double v) override {
+        json q = {{"m", "set"}, {"i", i}, {"v", v}};
+        Msg r;
+        if (offline || !audioRunning()) call(std::move(q), r);
+        else if (!dead) sendMsg(toChild, writeM, q);
+    }
     std::string paramText(uint32_t i, double v) override { Msg r; return call({{"m", "text"}, {"i", i}, {"v", v}}, r) ? r.j.value("t", "") : ""; }
     bool textToParam(uint32_t i, const std::string& s, double& v) override {
         Msg r;
@@ -525,8 +532,6 @@ public:
     }
 };
 
-LONG WINAPI onCrash(EXCEPTION_POINTERS*) { TerminateProcess(GetCurrentProcess(), 3); return EXCEPTION_EXECUTE_HANDLER; }
-
 }  // namespace
 
 void setBridgeBuffered(bool on) { gBuffered = on; }
@@ -543,8 +548,7 @@ int bridgeMain(int argc, char** argv) {
     for (int i = 0; i < 5; ++i) h[i] = reinterpret_cast<HANDLE>(uintptr_t(strtoul(argv[2 + i], nullptr, 10)));
     auto* sh = static_cast<Shared*>(MapViewOfFile(h[0], FILE_MAP_ALL_ACCESS, 0, 0, 0));
     if (!sh || sh->magic != kBridgeMagic || sh->size != sizeof(Shared)) return 2;
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
-    SetUnhandledExceptionFilter(onCrash);
+    crashQuietly();
     timeBeginPeriod(1);
     init();
     static Server s(sh, h[1], h[2], h[3], h[4]);

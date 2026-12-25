@@ -91,10 +91,20 @@ static std::unique_ptr<IPlugin> createHere(const PluginDesc& d, std::string& err
     return nullptr;
 }
 
+#ifdef _WIN32
+static LONG WINAPI onCrash(EXCEPTION_POINTERS*) { TerminateProcess(GetCurrentProcess(), 3); return EXCEPTION_EXECUTE_HANDLER; }
+// A process that hosts someone else's code ends quietly and at once when that
+// code crashes: no error box, no debugger.
+void crashQuietly() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    SetUnhandledExceptionFilter(onCrash);
+}
+#endif
+
 static int probeMain(const std::string& path) {
     init();
 #ifdef _WIN32
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    crashQuietly();
 #endif
     // Plug-ins may print to stdout; answers are the lines with this prefix.
     auto say = [](const nlohmann::json& j) { printf("\nMQPROBE %s\n", dump(j).c_str()); fflush(stdout); };
