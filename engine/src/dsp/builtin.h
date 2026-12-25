@@ -55,6 +55,9 @@ public:
     // the place to load what a new setting needs.
     virtual void settled() {}
 
+    // Dynamics: reductionDb() means something.
+    virtual bool reducesGain() const { return false; }
+
     // A sample or SoundFont file, for the instruments that use one.
     virtual bool takesFile() const { return false; }
     virtual bool setFile(const std::string&, std::string& err) { err = "This built-in does not use a file."; return false; }

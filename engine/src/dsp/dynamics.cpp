@@ -32,6 +32,7 @@ public:
         {"Glue for the mix", {{"threshold", -14}, {"ratio", 2}, {"attack", 30}, {"release", 300}, {"knee", 12}, {"makeup", 1.5}, {"detector", 1}, {"sideHz", 90}}},
         {"Duck under the side chain", {{"threshold", -35}, {"ratio", 6}, {"attack", 10}, {"release", 350}, {"sidechain", 1}}},
     }) {}
+    bool reducesGain() const override { return true; }
     double reductionDb() const override { return red_.load(std::memory_order_relaxed); }
 protected:
     void setup() override { for (Ramp* r : {&thr_, &slope_, &knee_, &mk_, &mix_}) r->setTime(sr_, 20); }
@@ -95,6 +96,7 @@ public:
         {"Room noise behind a voice", {{"threshold", -42}, {"range", 18}, {"hold", 200}, {"release", 400}}},
         {"Tight percussion", {{"threshold", -30}, {"hold", 30}, {"release", 60}}},
     }) {}
+    bool reducesGain() const override { return true; }
     double reductionDb() const override { return red_.load(std::memory_order_relaxed); }
 protected:
     void clear() override { env_ = 0; g_ = 0; open_ = false; held_ = 0; }
@@ -144,6 +146,7 @@ public:
         {"Much louder", {{"gain", 8}, {"release", 80}}},
     }) {}
     int latency() const override { return look_ + TruePeak::kTaps / 2; }
+    bool reducesGain() const override { return true; }
     double reductionDb() const override { return red_.load(std::memory_order_relaxed); }
 protected:
     void setup() override {

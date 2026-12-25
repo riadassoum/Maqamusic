@@ -65,7 +65,7 @@ std::unique_ptr<IPlugin> createBuiltin(const std::string& uid, std::string& err)
 
 ## Protocol 1
 One UTF-8 JSON object per line, both ways.
-Request `{"id":7,"m":"track.put","p":{...}}` -> `{"id":7,"ok":true,"r":{...}}` or `{"id":7,"ok":false,"e":"human sentence","code":"short_code"}`. No `id` means fire and forget (live notes). Requests answer in order, except those marked async, which answer `{"job":n}` at once and finish with an event. Events: `{"ev":"name", ...}`.
+Request `{"id":7,"m":"track.put","p":{...}}` -> `{"id":7,"ok":true,"r":{...}}` or `{"id":7,"ok":false,"e":"human sentence","code":"short_code"}`. No `id` means fire and forget (live notes). Requests answer in order, except `live.*`, which overtake whatever waits, and those marked async, which answer `{"job":n}` at once and finish with an event. Events: `{"ev":"name", ...}`.
 Musical positions are quarter notes ("beats") as floats. Levels are dB; -inf is -150. Pan -1..1. Ids are strings chosen by the client.
 
 | Method | Parameters | Result |
@@ -96,15 +96,17 @@ Musical positions are quarter notes ("beats") as floats. Levels are dB; -inf is 
 | live.note | track, on, voice, key, cents, vel | no reply |
 | live.bend / live.cc | track, semitones / track, cc, value | no reply |
 | live.panic | | |
-| meter.get | tracks? | {id:{peakL,peakR,rmsL,rmsR,clip}}, master adds lufsM, lufsS, lufsI, truePeak |
+| meter.get | tracks? | {id:{peakL,peakR,rmsL,rmsR,clip,reduction?:{fxId:dB}}} (reduction: present gain reduction of the built-in compressors, gates and limiters, positive dB, 0 when bypassed; absent on tracks without one), master adds lufsM, lufsS, lufsI, truePeak |
 | render.start (async) | file, from, to, format wav16/wav24/wav32f/flac, rate?, tail?, stems?, normalise: null, "peak" or LUFS number, dither? | ev render.progress, render.done{files,lufs,truePeak,seconds}, render.failed |
 | render.cancel | job | |
 | file.info / file.peaks / file.analyse | file | rate, channels, seconds / buckets / onsets, silence, pitch |
 
-Events: `record.midi {track,notes}`, `record.audio {track,file,start,offset,beats}`, `fx.crashed {fx,name}`, `fx.changed {fx,index,value,text}` (edited in the plug-in's own window), `device.lost`, `transport.state`, `log`.
+Events: `record.midi {track,notes}`, `record.audio {track,file,start,offset,beats}`, `clip.ready`, `clip.failed`, `fx.crashed {fx,name}`, `fx.changed {fx,index,value,text}` (edited in the plug-in's own window), `device.lost`, `transport.state`, `log`.
 
 Track: `{id,name,kind:"track"|"bus"|"master",vol,pan,width,mute,solo,arm,monitor,input:{kind:"midi"|"audio",channel},output:"master"|busId,sends:[{to,level,pre}],clips:[...],automation:[{target,points:[[beat,value,shape]]}]}` where target is `vol`, `pan`, `mute`, `send:ID` or `fx:ID:PARAMID`, and shape is `hold`, `linear` or `smooth`.
-MIDI clip: `{id,kind:"midi",pos,len,offset,loop,mute,transpose,notes:[{p,len,key,cents,vel}],ccs:[{p,cc,value}]}`. Audio clip: `{id,kind:"audio",file,pos,len,offset (seconds),gain,fadeIn,fadeOut (beats),reverse,rate,loop,mute}`.
+MIDI clip: `{id,kind:"midi",pos,len,offset,loop,mute,transpose,notes:[{p,len,key,cents,vel}],ccs:[{p,cc,value}]}`. Audio clip: `{id,kind:"audio",file,pos,len,offset (seconds),gain,fadeIn,fadeOut (beats),reverse,rate,stretch,pitch,loop,mute}`.
+
+`rate` is varispeed: 2 plays twice as fast and an octave higher. `stretch` (0.25 to 4, 1 = as recorded) is the length factor at unchanged pitch; `pitch` (-2400 to 2400 cents, 0 = as recorded) moves the pitch at unchanged length. They are independent and may be combined, with `rate` too. `offset` stays in seconds of the original file; `len` is the clip's length on the timeline and is not changed by the engine, so a client that stretches a whole clip multiplies `len` itself. Stretching is done once in the background into a temporary file (about 30 times real time) and adds no latency. Until it is ready the clip is silent: `track.put` then lists the clip in `preparing:[clip ids]`, and `clip.ready {track,clip}` or `clip.failed {track,clip,e}` follows. `render.start` waits for unfinished clips before it answers.
 
 Parameter addressing: `index` is valid only for one loaded instance, because plug-ins reorder parameters between versions. Everything saved (automation, snapshots, chains, templates) uses the stable `ParamInfo.id`. The protocol accepts `param` (the stable id) wherever it accepts `index`, and `fx.changed` carries both.
 
