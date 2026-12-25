@@ -41,6 +41,16 @@ std::string tempDirUtf8() {
     int m = WideCharToMultiByte(CP_UTF8, 0, b, (int)n, o, sizeof o, nullptr, nullptr);
     return std::string(o, (size_t)std::max(0, m));
 }
+std::string programDirUtf8() {
+    std::wstring w(32768, L'\0');
+    w.resize(GetModuleFileNameW(nullptr, &w[0], 32768));
+    size_t k = w.find_last_of(L"\\/");
+    if (k != std::wstring::npos) w.resize(k);
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string o((size_t)std::max(0, n), '\0');
+    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), &o[0], n, nullptr, nullptr);
+    return o;
+}
 static int seek64(FILE* f, int64_t o, int w) { return _fseeki64(f, o, w); }
 static int64_t tell64(FILE* f) { return _ftelli64(f); }
 #else
@@ -49,6 +59,12 @@ bool removeUtf8(const std::string& p) { return remove(p.c_str()) == 0; }
 bool renameUtf8(const std::string& a, const std::string& b) { return rename(a.c_str(), b.c_str()) == 0; }
 static bool makeDir(const std::string& p) { return mkdir(p.c_str(), 0777) == 0 || errno == EEXIST; }
 std::string tempDirUtf8() { const char* t = getenv("TMPDIR"); return std::string(t ? t : "/tmp") + "/"; }
+std::string programDirUtf8() {
+    char b[4096];
+    ssize_t n = readlink("/proc/self/exe", b, sizeof b);
+    std::string s(b, (size_t)std::max<ssize_t>(0, n));
+    return s.substr(0, s.find_last_of('/'));
+}
 static int seek64(FILE* f, int64_t o, int w) { return fseeko(f, o, w); }
 static int64_t tell64(FILE* f) { return ftello(f); }
 #endif

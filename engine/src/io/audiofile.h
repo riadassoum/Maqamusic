@@ -15,6 +15,7 @@ bool removeUtf8(const std::string& path);
 bool renameUtf8(const std::string& from, const std::string& to);  // replaces an existing target
 bool makeDirsUtf8(const std::string& dir);
 std::string tempDirUtf8();
+std::string programDirUtf8();                                     // without a final slash
 int64_t fileSizeUtf8(const std::string& path);                    // -1 when it cannot be read
 
 class Decoder {
