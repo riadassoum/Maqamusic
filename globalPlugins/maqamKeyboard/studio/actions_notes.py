@@ -81,7 +81,7 @@ class NoteActions(Actions):
     def degree_text(self, pitch, beat):
         """The note's place in the maqam in force there, "3rd of Rast"."""
         name, tonic = self.project.maqam_at(beat)
-        degrees = model.maqam_degrees(name)
+        degrees = self.project.degrees(name)
         _octave, index, away = model.degree_of(pitch, tonic, degrees)
         if abs(away) > 30:
             # Translators: a note that does not belong to the maqam.
@@ -262,7 +262,7 @@ class NoteActions(Actions):
         c, chosen = self._chosen()
         for n in chosen:
             name, tonic = self.project.maqam_at(self.note_place(c, n))
-            degrees = model.maqam_degrees(name)
+            degrees = self.project.degrees(name)
             octave, index, away = model.degree_of(n.pitch, tonic, degrees)
             if abs(away) > 30:
                 # From outside the scale the first step only enters it.
@@ -521,7 +521,7 @@ class NoteActions(Actions):
         def work(score):
             for s in score.tracks[0].notes:
                 name, tonic = self.project.maqam_at(s.start / float(_TPQ))
-                degrees = model.maqam_degrees(name)
+                degrees = self.project.degrees(name)
                 octave, index, _away = model.degree_of(s.pitch_midi * 100.0 + s.cents, tonic,
                                                        degrees)
                 self._retune(s, tonic + octave * 1200.0 + degrees[index])
@@ -543,12 +543,12 @@ class NoteActions(Actions):
         maqam = model.maqam_named(name)
         if maqam is None:
             raise Cannot(_("There is no maqam called {name}.").format(name=name))
-        new = model.maqam_degrees(name)
+        new = self.project.degrees(name)
 
         def work(score):
             for s in score.tracks[0].notes:
                 old_name, old_tonic = self.project.maqam_at(s.start / float(_TPQ))
-                old = model.maqam_degrees(old_name)
+                old = self.project.degrees(old_name)
                 octave, index, away = model.degree_of(s.pitch_midi * 100.0 + s.cents,
                                                       old_tonic, old)
                 if abs(away) > 30:          # an ornament between degrees stays one

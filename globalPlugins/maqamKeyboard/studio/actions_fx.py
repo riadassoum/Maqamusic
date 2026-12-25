@@ -10,7 +10,7 @@ import copy
 
 from . import model, plugins
 from .base import Actions, Cannot, speaks
-from .i18n import _
+from .i18n import _, lib
 from .model import clean, count_text, db_text, number, pan_text
 
 _TINY = 1e-6
@@ -138,10 +138,14 @@ class FxActions(Actions):
     def _start_on_preset(self, fid, name):
         """A new plug-in that was asked for with a preset, like Oud."""
         def listed(ok, result):
-            names = result.get("presets", []) if ok else []
-            lower = [n.lower() for n in names]
-            if name.lower() in lower:
-                self.sync.ask("fx.preset", {"fx": fid, "index": lower.index(name.lower())},
+            lower = [n.lower() for n in result.get("presets", [])] if ok else []
+            found = [i for i, n in enumerate(lower) if n == name.lower()]
+            program = lib("mqm").program_for_name(name)
+            if not found and program is not None:
+                # SoundFonts number their General MIDI sounds: "040 violin".
+                found = [i for i, n in enumerate(lower) if n.startswith("%03d" % program)]
+            if found:
+                self.sync.ask("fx.preset", {"fx": fid, "index": found[0]},
                               lambda ok, r: self.sync.refresh(only=[fid]))
         self.sync.ask("fx.presets", {"fx": fid}, listed)
 

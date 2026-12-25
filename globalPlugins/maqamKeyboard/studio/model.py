@@ -298,7 +298,7 @@ class Track(object):
 class Project(object):
     # Same idea as Track.FIELDS, for the project as a whole.
     FIELDS = ("name", "tempo", "meter", "markers", "regions", "loop", "punch",
-              "metronome", "count_in", "a4", "maqams", "ripple", "grid", "notes",
+              "metronome", "count_in", "a4", "maqams", "intonation", "ripple", "grid", "notes",
               "sample_rate")
 
     def __init__(self, name=""):
@@ -317,6 +317,8 @@ class Project(object):
         # cents. Snapping, naming degrees and the drone follow it. It never
         # retunes notes by itself.
         self.maqams = [[0.0, "Rast", 60, 0.0]]
+        # Which school's quarter tones: a key of maqamat.INTONATIONS.
+        self.intonation = "24tet"
         self.ripple = RIPPLE_OFF
         self.grid = 1.0
         self.notes = ""
@@ -415,6 +417,13 @@ class Project(object):
             if event[0] <= beat + 1e-9:
                 found = event
         return found[1], found[2] * 100.0 + found[3]
+
+    def degrees(self, name):
+        """Cents of a maqam's degrees above its tonic, ascending from 0, in
+        the project's intonation."""
+        maqamat = lib("maqamat")
+        maqam = maqam_named(name) or maqamat.MAQAMS[0]
+        return sorted(set(d % 1200 for d in maqamat.tuned_degrees(maqam, self.intonation)))
 
     def meter_at(self, beat):
         """(beat where this meter begins, its first bar number, num, den)."""
@@ -558,13 +567,6 @@ def maqam_named(name):
         if m["n"].lower() == str(name).lower():
             return m
     return None
-
-
-def maqam_degrees(name):
-    """Cents above the tonic within one octave, ascending from 0."""
-    maqamat = lib("maqamat")
-    maqam = maqam_named(name) or maqamat.MAQAMS[0]
-    return sorted(set(d % 1200 for d in maqamat.active_degrees(maqam)))
 
 
 def degree_of(pitch, tonic, degrees):

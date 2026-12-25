@@ -171,45 +171,56 @@ def load(path, folder=None):
 
 
 # ---- collecting ----
+# Three steps, so that the copying can run in the background while only the
+# studio's own thread touches the project.
 
-def collect(project, folder, only=None):
-    """Copy every media file the project uses (or those inside the folder `only`)
-    into folder/media and point the project there. Returns (copied, missing)."""
+def _media_places(project):
+    """Every place in the project that names a media file: (get, set) pairs."""
+    for t in project.tracks:
+        for c in t.clips:
+            for take in c.takes:
+                if take.kind == "audio" and take.file:
+                    yield (lambda take=take: take.file,
+                           lambda path, take=take: setattr(take, "file", path))
+        for c in (t.frozen or {}).get("clips", ()):
+            for take in c.get("takes", ()):
+                if take.get("kind") == "audio" and take.get("file"):
+                    yield (lambda take=take: take["file"],
+                           lambda path, take=take: take.__setitem__("file", path))
+
+
+def media_files(project):
+    return sorted({get() for get, _set in _media_places(project)})
+
+
+def copy_media(files, folder, only=None):
+    """Copy files (or just those inside the folder `only`) into folder/media.
+    Returns ({old path: new path}, missing files)."""
     target = os.path.join(folder, MEDIA)
-    done, copied, missing = {}, [], []
-
-    def bring(path):
-        if path in done:
-            return done[path]
-        done[path] = path
+    where, missing = {}, []
+    for path in files:
+        where[path] = path
         if not _is_absolute(_portable(path, folder)):
-            return path                         # already inside
+            continue                                # already inside
         if only is not None and _is_absolute(_portable(path, only)):
-            return path
+            continue
         if not os.path.isfile(path):
             missing.append(path)
-            return path
+            continue
         os.makedirs(target, exist_ok=True)
         stem, extension = os.path.splitext(os.path.basename(path))
         name, n = stem + extension, 2
         while os.path.exists(os.path.join(target, name)):
             name = "%s %d%s" % (stem, n, extension)
             n += 1
-        done[path] = os.path.join(target, name)
-        shutil.copy2(path, done[path])
-        copied.append(done[path])
-        return done[path]
+        where[path] = os.path.join(target, name)
+        shutil.copy2(path, where[path])
+    return where, missing
 
-    for t in project.tracks:
-        for c in t.clips:
-            for take in c.takes:
-                if take.kind == "audio" and take.file:
-                    take.file = bring(take.file)
-        for c in (t.frozen or {}).get("clips", ()):
-            for take in c.get("takes", ()):
-                if take.get("kind") == "audio" and take.get("file"):
-                    take["file"] = bring(take["file"])
-    return len(copied), missing
+
+def repoint(project, where):
+    for get, put in _media_places(project):
+        put(where.get(get(), get()))
 
 
 # ---- autosave ----
@@ -221,16 +232,18 @@ class Autosave(object):
     def __init__(self, folder):
         self.folder = folder
 
-    def _path(self, project):
-        return os.path.join(self.folder, project.id + EXTENSION)
+    def _path(self, project_id):
+        return os.path.join(self.folder, project_id + EXTENSION)
 
-    def write(self, project, original, states=None):
-        text = dumps(project, None, states, {"autosave": {
+    def text(self, project, original, states=None):
+        return dumps(project, None, states, {"autosave": {
             "original": original or "", "time": time.time()}})
-        atomic_write(self._path(project), text)
+
+    def write_text(self, project_id, text):
+        atomic_write(self._path(project_id), text)
 
     def discard(self, project):
-        self.remove(self._path(project))
+        self.remove(self._path(project.id))
 
     def abandoned(self):
         """[(path, name, original path, time)] left by a crash, newest first."""

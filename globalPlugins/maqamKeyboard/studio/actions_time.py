@@ -6,7 +6,7 @@ import time
 
 from . import model
 from .base import Actions, Cannot, speaks
-from .i18n import _
+from .i18n import _, lib
 from .model import beats_text, clean, count_text, number, seconds_text
 
 _TINY = 1e-6
@@ -252,6 +252,7 @@ class TimeActions(Actions):
         """Play from the cursor. Says nothing: the music is the answer."""
         self._need_engine()
         start = self.cursor if start is None else start
+        self.reset_meters()
         self.transport, self.play_from = "playing", (start, time.monotonic())
         self._drive("transport.play", {"from": start})
         return ""
@@ -342,6 +343,7 @@ class TimeActions(Actions):
                 # Translators: refusal.
                 raise Cannot(_("The cursor is after the punch range."))
         self._recording_group = object()
+        self.reset_meters()
         self.transport, self.play_from = "recording", (start, time.monotonic())
 
         def started(ok, result):
@@ -676,6 +678,20 @@ class TimeActions(Actions):
             text = _("{what} from {where}").format(what=text, where=self._where())
         # Translators: the name of an undo step.
         return self._done(_("Maqam"), text)
+
+    def intonations(self):
+        """[(key, name)] of the tunings to choose from."""
+        maqamat = lib("maqamat")
+        side = "ar" if maqamat._is_arabic() else "name"
+        return [(k, maqamat.INTONATIONS[k][side]) for k in maqamat.INTONATION_ORDER]
+
+    @speaks
+    def set_intonation(self, key):
+        """Whose quarter tones snapping, degrees and the maqam tools use.
+        Notes already written keep their tuning."""
+        self.project.intonation = key
+        # Translators: undo name for choosing the school of tuning.
+        return self._done(_("Intonation"), dict(self.intonations())[key])
 
     @speaks
     def delete_change(self, field):

@@ -291,6 +291,9 @@ class Sync(object):
                 # Only what this change touched: the rest may have been moved
                 # in the plug-in's own window since.
                 old = {} if old is _history.ABSENT else old
+                if set(old) - set(new):
+                    self.live[f.id] = (f.state, dict(f.params))
+                    continue
                 params.update({k: v for k, v in new.items() if old.get(k) != v})
 
     # ---- plug-ins ----
@@ -325,6 +328,12 @@ class Sync(object):
             params = changes.get(("f", t.id, f.id, "params"))
             if (f.id, "params") in echo:
                 params = None
+                self._stale.add(f.id)
+            elif params and params[0] is not _history.ABSENT \
+                    and set(params[0]) - set(params[1]):
+                # A value set by hand is no longer set: only the state knows
+                # what it was, so start again from there.
+                state_changed = True
             if params or state_changed:
                 before = {} if state_changed or not params else params[0]
                 for pid, value in f.params.items():
