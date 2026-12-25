@@ -540,10 +540,12 @@ result = [_ok, getattr(addon, '_native32_why', '')]""", timeout=40, thread="any"
 def engine_and_studio(nvda, pad, results, args):
     folder = nvda.run("__import__('os').path.dirname(__import__('sys').modules"
                       "[type(addon).__module__].__file__)")
-    if not os.path.isfile(os.path.join(folder, "engine", "maqamengine.exe")):
-        results.add("engine and studio", "skip", "this build has no engine")
+    if not os.path.isfile(os.path.join(folder, "studio", "window.py")):
+        results.add("studio", "skip", "this build has no studio window")
         return
-    results.add("engine and studio", "skip", "not driven by this test yet")
+    import studio_checks
+    studio_checks.run_checks(nvda, pad, results, args, os.path.isfile(
+        os.path.join(folder, "engine", "maqamengine.exe")))
 
 
 if __name__ == "__main__":

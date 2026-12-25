@@ -11,8 +11,11 @@ VK = {"insert": 0x2D, "shift": 0xA0, "control": 0xA2, "alt": 0xA4, "escape": 0x1
       "capslock": 0x14, "numpadinsert": 0x2D,
       "enter": 0x0D, "tab": 0x09, "space": 0x20, "left": 0x25, "up": 0x26,
       "right": 0x27, "down": 0x28, "home": 0x24, "end": 0x23, "delete": 0x2E,
-      "f1": 0x70, "f2": 0x71, "f10": 0x79, "comma": 0xBC, "period": 0xBE}
-EXTENDED = {0x2D, 0x25, 0x26, 0x27, 0x28, 0x24, 0x23, 0x2E}
+      "f1": 0x70, "f2": 0x71, "f10": 0x79, "comma": 0xBC, "period": 0xBE,
+      "pageup": 0x21, "pagedown": 0x22, "ctrl": 0xA2, "[": 0xDB, "]": 0xDD, ",": 0xBC,
+      ".": 0xBE, ";": 0xBA, "'": 0xDE, "-": 0xBD, "=": 0xBB}
+VK.update({"f%d" % n: 0x6F + n for n in range(1, 13)})
+EXTENDED = {0x21, 0x22, 0x2D, 0x25, 0x26, 0x27, 0x28, 0x24, 0x23, 0x2E}
 
 
 class _KEY(ctypes.Structure):
@@ -30,6 +33,7 @@ class _INPUT(ctypes.Structure):
 
 
 def _vk(name):
+    name = name.lower()
     return VK[name] if name in VK else ord(name.upper())
 
 
@@ -47,7 +51,7 @@ _nvda_released = [0.0]
 def press(chord, hold=0.05):
     """press("insert+shift+m") - modifiers down, key down, key up, modifiers up."""
     parts = chord.split("+")
-    nvda = parts[0] in ("insert", "numpadinsert", "capslock")
+    nvda = parts[0].lower() in ("insert", "numpadinsert", "capslock")
     if nvda:
         # twice within half a second means "send the key itself" to NVDA
         time.sleep(max(0.0, _nvda_released[0] + 0.7 - time.monotonic()))

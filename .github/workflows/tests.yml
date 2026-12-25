@@ -180,6 +180,16 @@ jobs:
           python -m pip install --quiet pytest numpy wxPython
           python -m pytest tests -q
 
+      # the old helper: bundled 32-bit Python, BASS and a VST2 plug-in we build
+      - name: 32-bit plug-in helper with a real plug-in
+        if: ${{ !cancelled() }}
+        env:
+          MAQAMUSIC_WINE_TESTS: "1"
+        run: |
+          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-i686-gcc
+          $env:PATH = "C:\msys64\mingw32\bin;$env:PATH"
+          python -m pytest tests/test_vst_wine.py -v -rs
+
   nvda:
     name: Real NVDA ${{ matrix.nvda }}
     needs: linux
@@ -211,6 +221,7 @@ jobs:
       - name: Install it in NVDA and play it
         shell: pwsh
         run: |
+          python -m pip install --quiet numpy
           $addon = (Get-ChildItem addon/*.nvda-addon)[0].FullName
           python tests/windows/run_nvda.py --addon $addon --nvda nvda-${{ matrix.nvda }} --out nvda-logs
 
