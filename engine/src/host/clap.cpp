@@ -96,7 +96,7 @@ class Clap final : public HostedPlugin, VoiceSink {
     bool viaMidi = false, mpe = false;
     std::string route = "none";
     double range = 2;
-    bool needRpn = true;
+    bool needRpn = true, mpeOn = false, centre = false;
     std::atomic<int> latencySamples{0};
     std::atomic<bool> wantRestart{false}, wantCallback{false}, wantFlush{false}, wantRescan{false}, wantDirty{false}, wantLatency{false}, guiGone{false};
     std::atomic<uint64_t> wantSize{0};
@@ -224,13 +224,13 @@ class Clap final : public HostedPlugin, VoiceSink {
         bool midi1 = dialects & CLAP_NOTE_DIALECT_MIDI, isMpe = dialects & CLAP_NOTE_DIALECT_MIDI_MPE;
         bool bends = m == VoiceRouter::Channels || m == VoiceRouter::Mono;
         viaMidi = bends || !(dialects & CLAP_NOTE_DIALECT_CLAP);
-        mpe = m == VoiceRouter::Channels && !midi1 && isMpe;
+        mpe = route == "mpe" || (m == VoiceRouter::Channels && !midi1 && isMpe);
         uint32_t mask = 1;
         if (mpe) mask = 0xFFFE;                                              // channel 1 is the MPE master
         else if (m == VoiceRouter::Channels) mask = 0xFFFF & ~(1u << 9);     // 10 is drums
         else if (m == VoiceRouter::PerNote) mask = 0xFFFF;
         router.setup(m, mask, range);
-        needRpn = bends;
+        needRpn = bends || mpeOn;
     }
 
     // ---- events in ----
@@ -284,8 +284,12 @@ class Clap final : public HostedPlugin, VoiceSink {
         if (c == 128) midi(f, 0xD0 | ch, x, 0); else if (c >= 0 && c < 128) midi(f, 0xB0 | ch, c, x);
     }
     void sendRange() {
+        // A bend left over from another route would stay in force.
+        if (centre && (dialects & CLAP_NOTE_DIALECT_MIDI)) for (int c = 0; c < 16; ++c) midi(0, 0xE0 | c, 0, 64);
+        centre = false;
+        if (!viaMidi && !mpeOn) return;
         int semis = int(range), cents = int(std::lround((range - semis) * 100));
-        if (mpe) for (auto x : {std::pair<int, int>{101, 0}, {100, 6}, {6, 15}}) midi(0, 0xB0, x.first, x.second);
+        if (mpe || mpeOn) sendMpe(*this, mpeOn = mpe);
         for (int c = 0; c < 16; ++c)
             if (router.usable(c)) for (auto x : {std::pair<int, int>{101, 0}, {100, 0}, {6, semis}, {38, cents}, {101, 127}, {100, 127}}) midi(0, 0xB0 | c, x.first, x.second);
     }
@@ -408,15 +412,13 @@ public:
     }
     void release() override { GateLock l(gate); prepared = false; deactivate(); }
 
-    void process(const ProcessData& d_) noexcept override {
-        lastProcess.store(nowMs(), std::memory_order_relaxed);
-        if (!prepared || d_.frames > maxFrames || !gate.enterAudio()) { silence(d_); return; }
+    void run(const ProcessData& d_) noexcept override {
         AudioScope as;
         FpGuard fp;
         if (!processing) processing = p->start_processing(p);
         nEvs = 0;
         if (needRpn) { needRpn = false; sendRange(); }
-        if (resetWanted.exchange(false)) {
+        if (resetWanted.exchange(false) && played.exchange(false)) {
             router.allOff(*this);
             p->reset(p);
         }
@@ -466,7 +468,6 @@ public:
         bool ok = processing && p->process(p, &pr) != CLAP_PROCESS_ERROR;
         steady += d_.frames;
         if (ok) outs.store(d_); else silence(d_);
-        gate.leaveAudio();
     }
 
     int latency() const override { return latencySamples; }
@@ -598,6 +599,7 @@ public:
         bool plug = x.kind == CLAP_PRESET_DISCOVERY_LOCATION_PLUGIN;
         if (!xPreset->from_location(p, x.kind, plug ? nullptr : x.location.c_str(), x.key.empty() ? nullptr : x.key.c_str())) return false;
         preset = i;
+        needRpn = viaMidi;
         emit(PluginEvent::ParamsChanged);
         return true;
     }
@@ -616,6 +618,7 @@ public:
         clap_istream_t s{&src, [](const clap_istream_t* i, void* b, uint64_t want) -> int64_t { auto* x = static_cast<Src*>(i->ctx); size_t k = size_t(std::min<uint64_t>(want, x->n)); memcpy(b, x->p, k); x->p += k; x->n -= k; return int64_t(k); }};
         if (!toAudio.empty()) { GateLock l(gate); flushNow(); }  // older edits must not land on top
         bool ok = xState->load(p, &s);
+        needRpn = viaMidi;  // a new sound may reset the range
         emit(PluginEvent::ParamsChanged);
         return ok;
     }
@@ -664,7 +667,7 @@ public:
         std::vector<std::string> v;
         if (!dialects) return v;
         if (dialects & CLAP_NOTE_DIALECT_CLAP) v.push_back("expression");
-        if (dialects & (CLAP_NOTE_DIALECT_MIDI | CLAP_NOTE_DIALECT_MIDI_MPE)) v.push_back("bend");
+        if (dialects & (CLAP_NOTE_DIALECT_MIDI | CLAP_NOTE_DIALECT_MIDI_MPE)) { v.push_back("bend"); v.push_back("mpe"); }
         if (dialects & CLAP_NOTE_DIALECT_MIDI) v.push_back("mono");
         v.push_back("none");
         return v;
@@ -674,13 +677,16 @@ public:
         auto ok = tuningRoutes();
         if (std::find(ok.begin(), ok.end(), r) == ok.end()) return false;
         GateLock l(gate);
+        if (r == "mpe") range = kMpeRange; else if (route == "mpe") range = 2;
         route = r;
+        d.tuningVerified = false;
         setupRouter();
+        needRpn = centre = true;
         return true;
     }
     double bendRange() const override { return range; }
     void setBendRange(double r) override { GateLock l(gate); range = std::max(1.0, std::min(96.0, r)); setupRouter(); }
-    void setOffline(bool on) override { if (xRender) xRender->set(p, on ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME); }
+    void setOffline(bool on) override { rendering = on; if (xRender) xRender->set(p, on ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME); }
 
     void onIdle() override {
         if (wantCallback.exchange(false)) p->on_main_thread(p);

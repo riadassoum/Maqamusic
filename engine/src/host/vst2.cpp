@@ -69,9 +69,9 @@ class Vst2 final : public HostedPlugin, VoiceSink {
     BusBuffers ins, outs;
     TimeInfo time{};
     std::atomic<int> latencySamples{0};
-    bool active = false, needRpn = true;
+    bool active = false, needRpn = true, mpeOn = false, centre = false;
     std::unique_ptr<EditorWindow> win;
-    std::atomic<bool> ioChanged{false}, refreshWanted{false}, offline{false};
+    std::atomic<bool> ioChanged{false}, refreshWanted{false};
     std::atomic<uint64_t> wantSize{0};
     std::vector<ParamInfo> cached;
     std::string route = "bend";
@@ -153,6 +153,10 @@ class Vst2 final : public HostedPlugin, VoiceSink {
         else if (c >= 0 && c < 128) push(f, 0xB0 | ch, c, x);
     }
     void sendRange() {
+        // A bend left over from another route would stay in force.
+        if (centre) for (int c = 0; c < 16; ++c) bend(0, c, 0);
+        centre = false;
+        if (route == "mpe" || mpeOn) sendMpe(*this, mpeOn = route == "mpe");
         int semis = int(router.bendRange()), cents = int(std::lround((router.bendRange() - semis) * 100));
         for (int c = 0; c < 16; ++c) {
             if (!router.usable(c)) continue;
@@ -176,8 +180,8 @@ class Vst2 final : public HostedPlugin, VoiceSink {
     void setupRouter(double range) {
         // Channel 10 is a drum kit in General MIDI players.
         auto m = modeOf(route);
-        router.setup(m, m == VoiceRouter::Channels ? 0xFFFFu & ~(1u << 9) : 1u, range);
-        needRpn = m == VoiceRouter::Channels || m == VoiceRouter::Mono;
+        router.setup(m, route == "mpe" ? 0xFFFEu : m == VoiceRouter::Channels ? 0xFFFFu & ~(1u << 9) : 1u, range);
+        needRpn = m == VoiceRouter::Channels || m == VoiceRouter::Mono || mpeOn || centre;
     }
 
 public:
@@ -229,9 +233,7 @@ public:
     }
     void release() override { GateLock l(gate); prepared = false; activate(false); }
 
-    void process(const ProcessData& p) noexcept override {
-        lastProcess.store(nowMs(), std::memory_order_relaxed);
-        if (!prepared || p.frames > maxFrames || !gate.enterAudio()) { silence(p); return; }
+    void run(const ProcessData& p) noexcept override {
         AudioScope as;
         FpGuard fp;
         if (p.transport) {
@@ -254,7 +256,7 @@ public:
         }
         nMidi = 0;
         if (needRpn && d.instrument) { needRpn = false; sendRange(); }
-        if (resetWanted.exchange(false)) router.allOff(*this);
+        if (resetWanted.exchange(false) && played.exchange(false)) router.allOff(*this);
         for (int i = 0; i < p.paramCount; ++i)
             if (p.params[i].index < uint32_t(e->num_params)) e->set_parameter(e, p.params[i].index, float(p.params[i].value));
         inOrder(p, [&](const NoteEvent* n, const CcEvent* c) { if (n) router.note(*n, *this); else router.controller(*c, *this); });
@@ -270,7 +272,6 @@ public:
         if ((e->flags & VST_EFFECT_FLAG_SUPPORTS_FLOAT) && e->process_float) e->process_float(e, ins.ptrs.data(), outs.ptrs.data(), p.frames);
         else if (e->process) e->process(e, ins.ptrs.data(), outs.ptrs.data(), p.frames);
         outs.store(p);
-        gate.leaveAudio();
     }
 
     int latency() const override { return latencySamples; }
@@ -357,7 +358,7 @@ public:
         call(e, VST_EFFECT_OPCODE_PROGRAM_SET_BEGIN);
         call(e, VST_EFFECT_OPCODE_PROGRAM_SET, 0, i);
         call(e, VST_EFFECT_OPCODE_PROGRAM_SET_END);
-        needRpn = route == "bend" || route == "mono";  // a new sound may reset the range
+        needRpn = route != "noteon" && route != "none";  // a new sound may reset the range
         emit(PluginEvent::ParamsChanged);
         return true;
     }
@@ -469,7 +470,7 @@ public:
             call(e, VST_EFFECT_OPCODE_PROGRAM_SET, 0, cur < e->num_programs ? cur : 0);
         }
         latencySamples = std::max(0, e->delay);
-        needRpn = route == "bend" || route == "mono";  // a new sound may reset the range
+        needRpn = route != "noteon" && route != "none";  // a new sound may reset the range
         emit(PluginEvent::ParamsChanged);
         return ok;
     }
@@ -501,18 +502,21 @@ public:
     }
 
     std::string microtuning() const override { return d.instrument ? microtuningOf(route) : "none"; }
-    std::vector<std::string> tuningRoutes() override { return d.instrument ? std::vector<std::string>{"bend", "noteon", "mono", "none"} : std::vector<std::string>{}; }
+    std::vector<std::string> tuningRoutes() override { return d.instrument ? std::vector<std::string>{"bend", "mpe", "noteon", "mono", "none"} : std::vector<std::string>{}; }
     std::string tuning() const override { return d.instrument ? route : "none"; }
     bool setTuning(const std::string& r) override {
         GateLock l(gate);
-        if (!d.instrument) return false;
+        auto ok = tuningRoutes();
+        if (std::find(ok.begin(), ok.end(), r) == ok.end()) return false;
+        double range = r == "mpe" ? kMpeRange : route == "mpe" ? 2 : router.bendRange();
         route = r;
-        setupRouter(router.bendRange());
+        centre = true;
+        setupRouter(range);
         return true;
     }
     double bendRange() const override { return router.bendRange(); }
     void setBendRange(double r) override { GateLock l(gate); setupRouter(std::max(1.0, std::min(96.0, r))); }
-    void setOffline(bool on) override { offline = on; }
+    void setOffline(bool on) override { rendering = on; }
 
     void onIdle() override {
         if (win) call(e, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE);

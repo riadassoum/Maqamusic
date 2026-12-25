@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <thread>
+#include "host/base.h"
 #include "host/host.h"
 #include "host/paramtext.h"
 #include "host/util.h"
@@ -186,12 +187,79 @@ static void testText() {
     CHECK(host::toUtf8(host::toUtf16("\xd8\xb9\xd9\x88\xd8\xaf \xf0\x9d\x84\x9e").c_str(), 99) == "\xd8\xb9\xd9\x88\xd8\xaf \xf0\x9d\x84\x9e");
 }
 
+// The main thread may be inside the plug-in just when a note comes.
+struct Busy final : host::HostedPlugin {
+    std::vector<NoteEvent> got;
+    int runs = 0, resets = 0;
+    using HostedPlugin::gate;
+    bool prepare(double, int, std::string&) override { prepared = true; return true; }
+    void release() override {}
+    void run(const ProcessData& p) noexcept override { ++runs; if (resetWanted.exchange(false) && played.exchange(false)) ++resets; got.insert(got.end(), p.notes, p.notes + p.noteCount); }
+    int latency() const override { return 0; }
+    double tailSeconds() const override { return 0; }
+    std::vector<ParamInfo> params() override { return {}; }
+    double getParam(uint32_t) override { return 0; }
+    void setParam(uint32_t, double) override {}
+    std::string paramText(uint32_t, double) override { return ""; }
+    bool textToParam(uint32_t, const std::string&, double&) override { return false; }
+    std::vector<std::string> presets() override { return {}; }
+    int currentPreset() override { return -1; }
+    bool loadPreset(int) override { return false; }
+    bool saveState(std::vector<uint8_t>&) override { return false; }
+    bool loadState(const uint8_t*, size_t) override { return false; }
+    bool hasEditor() override { return false; }
+    bool openEditor(const std::string&) override { return false; }
+    void closeEditor() override {}
+    std::string microtuning() const override { return "none"; }
+};
+static void testGate() {
+    gWhere = "gate";
+    Busy b;
+    std::string err;
+    b.prepare(kRate, 512, err);
+    Player pl(b, 128);
+    {
+        host::GateLock l(b.gate);
+        pl.run(1, {on(1, 60, 50, 100)});
+        pl.run(1, {off(1, 60, 7), on(2, 62, 0, 9)});
+    }
+    CHECK(b.got.empty() && peak(pl.l) == 0);
+    pl.run(1, {on(3, 64, 0, 5)});
+    CHECK(b.got.size() == 4 && b.got[0].voiceId == 1 && b.got[0].frame == 0 && b.got[0].cents == 50 && b.got[2].voiceId == 2 && b.got[3].frame == 5);
+    pl.run(1);
+    CHECK(b.got.size() == 4);
+    // A reset gets a block of its own before the next note, but only when needed.
+    int before = b.runs;
+    b.reset();
+    pl.run(1, {on(4, 60, 0)});
+    CHECK(b.runs == before + 2 && b.resets == 1);
+    b.reset();
+    pl.run(1);
+    b.reset();
+    pl.run(1, {on(5, 60, 0)});
+    CHECK(b.runs == before + 4 && b.resets == 2);
+}
+
 // ---- with plug-ins ----
 
-static void testPitch(const std::string& path, bool isolated, const char* tuning) {
+static void testPitch(const std::string& path, bool isolated, const char* tuning, bool choose = false) {
     gWhere = path + (isolated ? " isolated" : "");
     auto p = load(path, isolated);
     if (!p) return;
+    if (choose) CHECK(p->setTuning(tuning));
+    if (!strcmp(tuning, "copies")) {
+        // More offsets at once than there are copies: the main thread adds some.
+        Player warm(*p);
+        for (int turn = 0; turn < 6; ++turn) {
+            std::vector<NoteEvent> chord;
+            for (int i = 0; i < 6; ++i) chord.push_back(on(200 + i, 60 + i, std::vector<double>{50, 0, -50, 33.3, -17, 25}[size_t(i)]));
+            warm.run(1, chord);
+            PluginEvent e;
+            while (p->pollEvent(e)) {}
+            p->reset();
+        }
+        warm.run(2);
+    }
     CHECK_MSG(p->tuning() == tuning, "%s", p->tuning().c_str());
     CHECK(p->desc().instrument);
     struct { int key; double cents; } notes[] = {{60, 50}, {62, 0}, {64, -50}, {67, 33.3}, {69, -17}, {71, 50}, {76, -50}};
@@ -357,6 +425,35 @@ static void testTrouble(const std::string& path, double value, const char* what)
 #endif
 }
 
+// A plug-in that stands still for a moment: what was played meanwhile is not
+// forgotten, and nothing hangs afterwards.
+static void testStall(const std::string& path) {
+#ifdef _WIN32
+    gWhere = path + " stall";
+    auto p = load(path, true, 256);
+    if (!p) return;
+    p->setOffline(false);
+    uint32_t index = 0;
+    for (auto& i : p->params()) if (i.name == "Trouble") index = i.index;
+    Player pl(*p, 256);
+    auto pace = [&](int n) { for (int i = 0; i < n; ++i) { pl.run(1); host::idle(); Sleep(5); } };
+    pl.run(1, {on(1, 60, 0)});
+    pace(10);
+    pl.params = {{0, index, 0.3}};
+    pace(60);                       // the ring of blocks is full by now
+    pl.run(1, {on(2, 67, 50)});
+    pl.run(1, {off(1, 60)});
+    pace(300);
+    size_t from = pl.l.size();
+    pl.run(120);
+    double lv = 0, gone = 0;
+    double e = errorCents(pl.l, from, hz(67.5), &lv);
+    errorCents(pl.l, from, hz(60), &gone);
+    CHECK_MSG(lv > 0.01 && std::fabs(e) < 1 && gone < 0.001, "level %g, %g cents, the released one %g", lv, e, gone);
+    CHECK(p->alive());
+#endif
+}
+
 static void testScan(const std::string& cache) {
     gWhere = "scan";
     auto run = [&](bool rescan, std::vector<PluginDesc>& found, std::vector<host::Scanner::Failure>& bad) {
@@ -503,19 +600,30 @@ static void lookAt(const std::string& path, bool isolated) {
         if (!p) continue;
         CHECK_MSG(p->prepare(kRate, 512, err), "%s", err.c_str());
         printf("  loaded in %d ms, latency %d, tail %g s\n", int(host::nowMs() - t0), p->latency(), p->tailSeconds());
+        p->setOffline(true);
+        // The very first note after loading, as at the start of a render.
+        if (d.instrument) {
+            Player pl(*p, 512);
+            pl.run(1, {on(1, 60, 0)});
+            pl.run(60);
+            double early = 0, late = 0;
+            for (size_t i = 0; i < pl.l.size(); ++i) (i < 9600 ? early : late) = std::max(double(std::fabs(pl.l[i])), i < 9600 ? early : late);
+            CHECK_MSG(late > 0.02 * early && early > 1e-4, "the first note does not last: %g then %g", early, late);
+            pl.run(100, {off(1, 60)});
+        }
         for (int i = 0; i < 30; ++i) { host::idle(); host::waitMain(10); }
         auto ps = p->params();
         int shown = 0;
         for (auto& i : ps) if (!i.hidden && shown < 5) { double v = p->getParam(i.index); printf("    %s = %s\n", i.name.c_str(), p->paramText(i.index, v).c_str()); ++shown; }
         auto names = p->presets();
         printf("  %zu parameters, %zu presets%s%s\n", ps.size(), names.size(), names.empty() ? "" : ", first ", names.empty() ? "" : names[0].c_str());
-        p->setOffline(true);
         if (d.instrument) {
             Player pl(*p, 512);
             pl.run(1, {on(1, 60, 50)});
             pl.run(4, {on(2, 65, 0)});
             pl.run(80, {on(3, 69, -50)});
             CHECK_MSG(peak(pl.l) > 1e-4, "silent: %g", peak(pl.l));
+            printf("    route in use %s, %s\n", p->tuning().c_str(), p->microtuning().c_str());
             for (auto& n : {std::pair<int, double>{60, 60.5}, {65, 65}, {69, 68.5}}) { double lv, e = errorCents(pl.l, 12000, hz(n.second), &lv); printf("    key %d wanted at %.2f: %.2f cents off, level %.4f\n", n.first, n.second, e, lv); }
         }
         std::vector<uint8_t> a;
@@ -559,13 +667,24 @@ int main(int argc, char** argv) {
         else gRoot32 = a;
     }
     auto want = [&](const char* s) { return only.empty() || only == s; };
+    if (!file.empty() && only == "tuning") {  // in this process, for looking at it
+        PluginDesc d;
+        d.path = file;
+        std::string err;
+        auto p = createPlugin(d, false, err);
+        CHECK_MSG(p != nullptr, "%s", err.c_str());
+        if (!p) return 1;
+        auto m = host::measureTuningOf(*p);
+        printf("%s: %s, range %g, %s\n", m.name.c_str(), m.tuning.c_str(), m.bendRange, m.tuningVerified ? "verified" : "unverified");
+        return 0;
+    }
     if (!file.empty()) {
         lookAt(file, false);
         lookAt(file, true);
         printf("%d checks, %d failed\n", gChecks, gFailed);
         return gFailed != 0;
     }
-    if (want("unit")) { testRouter(); testText(); }
+    if (want("unit")) { testRouter(); testText(); testGate(); }
     if (gRoot.empty()) { printf("%d checks, %d failed\n", gChecks, gFailed); return gFailed != 0; }
     const std::vector<std::tuple<const char*, const char*, const char*>> good = {
         {"vst2", "sine", "bend"}, {"vst2", "oldmain", "bend"}, {"clap", "sine", "expression"}, {"clap", "both", "expression"},
@@ -583,6 +702,8 @@ int main(int argc, char** argv) {
                 if (want("params")) testParams(path, iso);
             }
             for (const char* f : {"vst2", "vst3", "clap"}) {
+                // Overlapping offsets where one instance can only bend everything.
+                if (want("pitch")) for (const char* r : {"copies", "mpe"}) testPitch(plug(f, !strcmp(r, "mpe") ? "mpe" : "globalbend", true, x86), iso, r, true);
                 if (want("params")) testParams(plug(f, "gain", false, x86), iso);
                 if (want("latency")) { testLatency(plug(f, "latency", false, x86), iso, false); if (iso) testLatency(plug(f, "latency", false, x86), iso, true); }
 #ifdef _WIN32
@@ -594,24 +715,27 @@ int main(int argc, char** argv) {
         if (want("tuning")) {
             testTuning(plug("vst2", "sine", false, x86), "bend", 2, true);
             testTuning(plug("vst2", "range12", true, x86), "bend", 12, true);
-            testTuning(plug("vst2", "globalbend", true, x86), "mono", 2, true);
-            testTuning(plug("vst2", "onechannel", true, x86), "mono", 2, true);
+            testTuning(plug("vst2", "globalbend", true, x86), "copies", 2, true);
+            testTuning(plug("vst2", "onechannel", true, x86), "copies", 2, true);
             testTuning(plug("vst2", "detune", true, x86), "noteon", 2, true);
             testTuning(plug("vst2", "deaf", true, x86), "none", 2, true);
             testTuning(plug("vst2", "pluck", true, x86), "bend", 2, true);
             testTuning(plug("vst2", "silent", true, x86), "bend", 2, false);
             testTuning(plug("vst2", "noise", true, x86), "bend", 2, false);
             testTuning(plug("clap", "both", false, x86), "expression", 2, true);
+            testTuning(plug("clap", "globalbend", true, x86), "copies", 2, true);
+            for (const char* f : {"vst2", "vst3", "clap"}) testTuning(plug(f, "mpe", true, x86), "mpe", 48, true);
             testTuning(plug("clap", "bendonly", true, x86), "bend", 2, true);
             testTuning(plug("vst3", "both", false, x86), "expression", 2, true);
             testTuning(plug("vst3", "bendonly", true, x86), "bend", 2, true);
-            testTuning(plug("vst3", "globalbend", true, x86), "mono", 2, true);
+            testTuning(plug("vst3", "globalbend", true, x86), "copies", 2, true);
             testTuning(plug("vst3", "noteononly", true, x86), "noteon", 2, true);
             testTuning(plug("vst3", "deaf", true, x86), "none", 2, true);
         }
         if (want("trouble")) for (const char* f : {"vst2", "vst3", "clap"}) {
             testTrouble(plug(f, "trouble", true, x86), 0.7, "crash");
             testTrouble(plug(f, "trouble", true, x86), 1.0, "hang");
+            testStall(plug(f, "trouble", true, x86));
         }
 #ifdef _WIN32
         if (want("realtime")) for (const char* f : {"vst2", "vst3", "clap"}) testRealtime(plug(f, "sine", false, x86));

@@ -134,6 +134,9 @@ class Bridged final : public HostedPlugin {
     uint32_t lastDone = 0;
     int waitMs = 5;
 
+    // What was played while the plug-in was too far behind to be given a block.
+    LateEvents late;
+
     // Buffered mode: finished blocks wait here until their time.
     std::vector<float> delay[2];
     int64_t streamPos = 0;
@@ -264,12 +267,14 @@ public:
         slotPos.assign(kSlots, 0);
         Msg r;
         if (!call({{"m", "prepare"}, {"rate", sr}, {"frames", frames}}, r, 60000)) { err = r.j.is_object() ? r.j.value("e", "") : "the plug-in stopped working"; return false; }
+        late.clear();
         prepared = true;
         return true;
     }
     void release() override { prepared = false; Msg r; call({{"m", "release"}}, r); }
 
-    void fill(const ProcessData& p, Slot& s) {
+    void fill(const ProcessData& now, Slot& s) {
+        const ProcessData p = late.join(now);
         s.frames = p.frames;
         s.reset = resetWanted.exchange(false) || lost;
         lost = false;
@@ -306,7 +311,11 @@ public:
         uint32_t post = sh->posted.load(std::memory_order_relaxed);
         uint32_t behind = post - sh->done.load(std::memory_order_acquire);
         if (offline && behind) { if (waitFor(post, 20000)) behind = 0; }
-        if (behind >= kSlots - 1) { lost = true; silence(p); return; }
+        if (behind >= kSlots - 1) {
+            if (!late.keep(p)) lost = true;  // hopeless: silence everything later
+            silence(p);
+            return;
+        }
         fill(p, sh->slot[post % kSlots]);
         slotPos[post % kSlots] = streamPos;
         sh->posted.store(post + 1, std::memory_order_release);

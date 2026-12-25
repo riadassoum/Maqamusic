@@ -147,7 +147,7 @@ class Vst3 final : public HostedPlugin, VoiceSink {
     ParamID midiMap[16][kCtrls];
     VoiceRouter router;
     std::string route = "none";
-    bool hasExpression = false, routeChosen = false;
+    bool hasExpression = false, routeChosen = false, needMpe = false, mpeOn = false, centre = false;
     uint32_t bendMask = 0;     // channels with a pitch bend parameter of their own
     double range = 2;
     int eventChannels = 0;
@@ -281,7 +281,8 @@ class Vst3 final : public HostedPlugin, VoiceSink {
         if (r.empty()) route = "none";
         else if (!routeChosen || std::find(r.begin(), r.end(), route) == r.end()) route = r[0];
         auto m = modeOf(route);
-        router.setup(m, m == VoiceRouter::Channels ? bendMask : m == VoiceRouter::PerNote ? (1u << eventChannels) - 1 : 1u, range);
+        router.setup(m, route == "mpe" ? bendMask & 0xFFFEu : m == VoiceRouter::Channels ? bendMask : m == VoiceRouter::PerNote ? (1u << eventChannels) - 1 : 1u, range);
+        needMpe = route == "mpe" || mpeOn;
     }
 
     void deactivate() {
@@ -456,9 +457,7 @@ public:
     }
     void release() override { GateLock l(gate); prepared = false; deactivate(); }
 
-    void process(const mq::ProcessData& p) noexcept override {
-        lastProcess.store(nowMs(), std::memory_order_relaxed);
-        if (!prepared || p.frames > maxFrames || !gate.enterAudio()) { silence(p); return; }
+    void run(const mq::ProcessData& p) noexcept override {
         AudioScope as;
         FpGuard fp;
         if (p.inCh > 2 && !sideActive && ins.chans.size() > 1) wantSide = true;
@@ -466,11 +465,16 @@ public:
         outChanges.clear();
         inEvents.clear();
         outEvents.clear();
-        if (resetWanted.exchange(false)) {
+        if (resetWanted.exchange(false) && played.exchange(false)) {
             router.allOff(*this);
             proc->setProcessing(false);
             proc->setProcessing(true);
         }
+        if (centre) {  // a bend left over from another route would stay in force
+            centre = false;
+            for (int ch = 0; ch < 16; ++ch) bend(0, ch, 0);
+        }
+        if (needMpe) { needMpe = false; sendMpe(*this, mpeOn = route == "mpe"); }
         Change c;
         while (!inChanges.full() && toAudio.pop(c)) inChanges.add(c.id, 0, c.value);
         for (int i = 0; i < p.paramCount; ++i) {
@@ -521,7 +525,6 @@ public:
         steady += p.frames;
         outs.store(p);
         drainOut();
-        gate.leaveAudio();
     }
 
     int latency() const override { return latencySamples; }
@@ -661,6 +664,7 @@ public:
         }
         if (!compState) return false;
         GateLock l(gate);
+        needMpe = route == "mpe";
         Change c;
         while (toAudio.pop(c)) {}  // older edits must not land on top
         for (size_t i = 0; i < ids.size(); ++i) echoNew[i] = false;
@@ -728,6 +732,7 @@ public:
         bool several = bendMask & (bendMask - 1);
         if (hasExpression) v.push_back("expression");
         if (several) v.push_back("bend");
+        if (several && midiMap[0][6] != kNoParamId && midiMap[0][100] != kNoParamId && midiMap[0][101] != kNoParamId) v.push_back("mpe");
         else if (bendMask) v.push_back("mono");
         v.push_back("noteon");
         if (several) v.push_back("mono");
@@ -739,6 +744,8 @@ public:
         auto ok = tuningRoutes();
         if (std::find(ok.begin(), ok.end(), r) == ok.end()) return false;
         GateLock l(gate);
+        if (r == "mpe") range = kMpeRange; else if (route == "mpe") range = 2;
+        centre = true;
         route = r;
         routeChosen = true;
         d.tuningVerified = false;
@@ -749,6 +756,7 @@ public:
     void setBendRange(double r) override { GateLock l(gate); range = std::max(1.0, std::min(96.0, r)); setupRouter(); }
 
     void setOffline(bool on) override {
+        rendering = on;
         int m = on ? kOffline : kRealtime;
         if (m == processMode) return;
         GateLock l(gate);

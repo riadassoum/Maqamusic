@@ -54,10 +54,11 @@ bool probeFile(const std::string& path, std::vector<PluginDesc>& out, std::strin
 
 
 // Loads a throw-away copy, plays test notes off-line and finds the route that
-// gives exact quarter tones. Returns desc with tuning, tuningVerified and
+// gives exact quarter tones, with the given settings if there are any (a sound
+// may set its own bend range). Returns desc with tuning, tuningVerified and
 // bendRange filled in. A sound that cannot be measured (silent, percussive,
 // noisy) keeps the best guess, unverified.
-PluginDesc measureTuning(PluginDesc desc);
+PluginDesc measureTuning(PluginDesc desc, const std::vector<uint8_t>& state = {});
 // The same on a plug-in the caller owns; it is prepared and reset many times and
 // left released, with the route found in force.
 PluginDesc measureTuningOf(IPlugin& p);

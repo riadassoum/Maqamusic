@@ -11,7 +11,7 @@ using namespace Steinberg::Vst;
 #define MQT_UID 0x54455354
 #endif
 static const FUID kCompId(0x4D415141, 0x4D555349, MQT_UID, 1), kCtrlId(0x4D415141, 0x4D555349, MQT_UID, 2);
-enum : ParamID { kProgram = 50, kMessages = 60, kWrongThread = 61, kBendBase = 1000 };
+enum : ParamID { kProgram = 50, kMessages = 60, kWrongThread = 61, kBendBase = 1000, kCcBase = 2000 };
 constexpr bool kAnyBend = kFlags & (kBend | kGlobalBend);
 
 static void put(String128 out, const std::string& s) { auto u = mq::host::toUtf16(s); u.resize(127); memcpy(out, u.c_str(), 256); }
@@ -120,6 +120,7 @@ public:
     void change(ParamID id, double v) {
         if (id == kProgram) { program = v; s.program(int(v * 2 + 0.5)); }
         else if (id >= kBendBase && id < kBendBase + 16) s.wheel(int(id - kBendBase), v * 2 - 1);
+        else if (id >= kCcBase && id < kCcBase + 2048) { uint8_t m[] = {uint8_t(0xB0 | (id - kCcBase) >> 7), uint8_t((id - kCcBase) & 127), uint8_t(v * 127 + 0.5)}; s.midi(m); }
         else if (id < ParamID(Synth::kParams)) s.param(int(id)) = v;
     }
     tresult PLUGIN_API process(Steinberg::Vst::ProcessData& d) override {
@@ -172,6 +173,7 @@ public:
     tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue v, String128 o) override {
         char b[64];
         if (id == kProgram) snprintf(b, sizeof b, "%s", kPrograms[int(v * 2 + 0.5)]);
+        else if (id >= kCcBase && id < kCcBase + 2048) { uint8_t m[] = {uint8_t(0xB0 | (id - kCcBase) >> 7), uint8_t((id - kCcBase) & 127), uint8_t(v * 127 + 0.5)}; s.midi(m); }
         else if (id < ParamID(Synth::kParams)) Synth::show(int(id), v, b, sizeof b);
         else snprintf(b, sizeof b, "%g", v);
         put(o, b);
@@ -188,6 +190,7 @@ public:
     }
     tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override {
         if (id == kProgram) { program = v; s.program(int(v * 2 + 0.5)); if (handler) handler->restartComponent(kParamValuesChanged); }
+        else if (id >= kCcBase && id < kCcBase + 2048) { uint8_t m[] = {uint8_t(0xB0 | (id - kCcBase) >> 7), uint8_t((id - kCcBase) & 127), uint8_t(v * 127 + 0.5)}; s.midi(m); }
         else if (id < ParamID(Synth::kParams)) { s.param(int(id)) = v; if (kLatency && id == 1 && handler) handler->restartComponent(kLatencyChanged); }
         return kResultOk;
     }
@@ -195,7 +198,9 @@ public:
     IPlugView* PLUGIN_API createView(FIDString name) override;
     // IMidiMapping
     tresult PLUGIN_API getMidiControllerAssignment(int32 bus, int16 ch, CtrlNumber c, ParamID& id) override {
-        if (bus || c != kPitchBend || ch < 0 || ch > 15) return kResultFalse;
+        if (bus || ch < 0 || ch > 15) return kResultFalse;
+        if ((kFlags & kMpe) && (c == 6 || c == 100 || c == 101)) { id = kCcBase + ParamID(ch) * 128 + ParamID(c); return kResultTrue; }
+        if (c != kPitchBend) return kResultFalse;
         id = kBendBase + ParamID(ch);
         return kResultTrue;
     }

@@ -101,6 +101,9 @@ std::vector<std::string> defaultFolders() {
 
 namespace {
 
+// Raised whenever plug-ins have to be measured again.
+constexpr int kCacheVersion = 2;
+
 struct Item { std::string path, binary; FileStat st; int bits = 0; std::string reason; };
 
 bool isVst2(const BinaryInfo& b) { return b.has("VSTPluginMain") || b.has("main") || b.has("MAIN"); }
@@ -148,7 +151,7 @@ class ScannerImpl final : public Scanner {
         std::vector<uint8_t> raw;
         if (!cacheFile.empty() && readFile(cacheFile, raw)) {
             json j = json::parse(raw.begin(), raw.end(), nullptr, false);
-            if (j.is_object() && j.value("version", 0) == 1 && j.contains("files") && j["files"].is_object()) cache = j["files"];
+            if (j.is_object() && j.value("version", 0) == kCacheVersion && j.contains("files") && j["files"].is_object()) cache = j["files"];
         }
         if (paths.empty()) paths = defaultFolders();
         std::vector<Item> items;
@@ -162,7 +165,7 @@ class ScannerImpl final : public Scanner {
         std::atomic<int> done{0};
         auto save = [&] {
             if (cacheFile.empty()) return;
-            std::string t = dump({{"version", 1}, {"files", cache}});
+            std::string t = dump({{"version", kCacheVersion}, {"files", cache}});
             writeFileAtomic(cacheFile, t.data(), t.size());
         };
         auto work = [&] {

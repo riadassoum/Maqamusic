@@ -3,6 +3,7 @@
 #include <cmath>
 #include "host/base.h"
 #include "host/host.h"
+#include "host/voices.h"
 
 namespace mq::host {
 namespace {
@@ -129,12 +130,12 @@ PluginDesc measureTuningOf(IPlugin& p) {
     d.bendRange = p.bendRange();
     d.tuningVerified = false;
     if (routes.empty()) { d.tuning = "none"; return d; }
-    double startRange = p.bendRange();
     p.setOffline(true);
     Probe pr{p};
     auto finish = [&](const std::string& route, double range, bool verified) {
+        // The caller's plug-in may be one that cannot be doubled by itself.
+        if (!p.setTuning(route) && route == "copies") p.setTuning("mono");
         p.setBendRange(range);
-        p.setTuning(route);
         p.setOffline(false);
         p.release();
         d.tuning = route;
@@ -142,18 +143,34 @@ PluginDesc measureTuningOf(IPlugin& p) {
         d.tuningVerified = verified;
         return d;
     };
-    if (!pr.findBase()) return finish(routes[0], startRange, false);
+    if (!pr.findBase()) return finish(routes[0], d.bendRange, false);
 
+    // Two notes a fifth apart, only the second tuned: the first must stay where
+    // it is, and the second must sound at all (many samplers listen to one
+    // channel only).
+    auto separate = [&] {
+        std::vector<float> x;
+        int k = pr.key < 72 ? pr.key + 12 : pr.key;
+        double f = pr.base * std::pow(2, (k - pr.key) / 12.0), g = f * std::pow(2, 750 / 1200.0);
+        if (!render(p, {{1, k, 0, 0}, {2, k + 7, 50, 1}}, pr.blocks + 8, x)) return false;
+        size_t from = pr.from + 2 * kBlock, n = std::min(x.size() - from, size_t(0.4 * kRate));
+        double stay = level(x, from, n, f), moved = level(x, from, n, f * std::pow(2, 50 / 1200.0));
+        double second = level(x, from, n, g), flat = level(x, from, n, f * std::pow(2, 700 / 1200.0));
+        return stay > 2 * moved && second > 0.05 * stay && second > 1.5 * flat;
+    };
+    double oneAtATime = 0;  // the bend range, once a bend is found that moves everything
     for (auto& r : routes) {
-        if (r == "none") continue;
-        if (r == "mono" && std::find(routes.begin(), routes.end(), "bend") != routes.end()) continue;  // decided below
-        p.setBendRange(startRange);
+        if (r == "none" || r == "copies") continue;
+        if (r == "mono" && oneAtATime > 0) continue;
         if (!p.setTuning(r)) continue;
-        double s = pr.shift(), range = startRange;
+        bool bends = r == "bend" || r == "mono" || r == "mpe";
+        double range = r == "mpe" ? kMpeRange : 2;
+        p.setBendRange(range);
+        double s = pr.shift();
         if (!std::isfinite(s)) continue;
-        if (!fits(s) && (r == "bend" || r == "mono") && std::fabs(s) > 3) {
+        if (!fits(s) && bends && std::fabs(s) > 1.5) {
             // The plug-in bends by another range than we assumed.
-            double guess = startRange * s / 50;
+            double guess = range * s / 50;
             range = guess;
             for (double k : {1.0, 2.0, 3.0, 4.0, 5.0, 7.0, 12.0, 24.0, 36.0, 48.0}) if (std::fabs(guess / k - 1) < 0.06) range = k;
             if (range < 0.9 || range > 96) continue;
@@ -161,31 +178,23 @@ PluginDesc measureTuningOf(IPlugin& p) {
             s = pr.shift();
         }
         if (!std::isfinite(s) || !fits(s)) continue;
-        if (r != "bend") return finish(r, range, true);
-
-        // Two notes a fifth apart, only the second tuned: the first must stay
-        // where it is, and the second must sound at all (many samplers listen to
-        // one channel only).
-        std::vector<float> x;
-        int k = pr.key < 72 ? pr.key + 12 : pr.key;
-        double f = pr.base * std::pow(2, (k - pr.key) / 12.0), g = f * std::pow(2, 750 / 1200.0);
-        if (!render(p, {{1, k, 0, 0}, {2, k + 7, 50, 1}}, pr.blocks + 8, x)) continue;
-        size_t from = pr.from + 2 * kBlock, n = std::min(x.size() - from, size_t(0.4 * kRate));
-        double stay = level(x, from, n, f), moved = level(x, from, n, f * std::pow(2, 50 / 1200.0));
-        double second = level(x, from, n, g), flat = level(x, from, n, f * std::pow(2, 700 / 1200.0));
-        bool separate = stay > 2 * moved, heard = second > 0.05 * stay && second > 1.5 * flat;
-        return finish(separate && heard ? "bend" : "mono", range, true);
+        if (!bends || (r != "mono" && separate())) return finish(r, range, true);
+        if (r != "mpe" && !oneAtATime) oneAtATime = range;
     }
-    return finish("none", startRange, true);
+    // Exact, but only for one pitch offset at a time: several copies of the
+    // plug-in, one for each offset, play what one cannot.
+    if (oneAtATime) return finish("copies", oneAtATime, true);
+    return finish("none", 2, true);
 }
 
-PluginDesc measureTuning(PluginDesc desc) {
+PluginDesc measureTuning(PluginDesc desc, const std::vector<uint8_t>& state) {
     std::string err;
     PluginDesc ask = desc;
     ask.tuning.clear();
     ask.bendRange = 2;
     auto p = createPlugin(ask, true, err);
     if (!p) return desc;
+    if (!state.empty()) p->loadState(state.data(), state.size());
     PluginDesc got = measureTuningOf(*p);
     if (!p->alive()) return desc;
     desc.tuning = got.tuning;

@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -124,6 +125,44 @@ public:
     }
 };
 
+// Events of blocks the plug-in could not be given. Dropping them would leave
+// notes hanging, or a held note silent for good.
+class LateEvents {
+    static constexpr int kMost = 512;
+    std::vector<NoteEvent> n = std::vector<NoteEvent>(kMost);
+    std::vector<ParamEvent> p = std::vector<ParamEvent>(kMost);
+    std::vector<CcEvent> c = std::vector<CcEvent>(kMost);
+    int nn = 0, np = 0, nc = 0;
+    template <class T> static bool add(std::vector<T>& v, int& have, const T* e, int count, bool now) {
+        for (int i = 0; i < count; ++i) {
+            if (have >= kMost) return false;
+            v[size_t(have)] = e[i];
+            if (!now) v[size_t(have)].frame = 0;
+            ++have;
+        }
+        return true;
+    }
+public:
+    void clear() { nn = np = nc = 0; }
+    bool keep(const ProcessData& d) {  // false: no more room
+        bool a = add(n, nn, d.notes, d.noteCount, false), b = add(p, np, d.params, d.paramCount, false);
+        return add(c, nc, d.ccs, d.ccCount, false) && a && b;
+    }
+    // The block with the late events in front. Valid until the next call.
+    ProcessData join(const ProcessData& d) {
+        if (!nn && !np && !nc) return d;
+        add(n, nn, d.notes, d.noteCount, true);
+        add(p, np, d.params, d.paramCount, true);
+        add(c, nc, d.ccs, d.ccCount, true);
+        ProcessData x = d;
+        x.notes = n.data(); x.noteCount = nn;
+        x.params = p.data(); x.paramCount = np;
+        x.ccs = c.data(); x.ccCount = nc;
+        clear();
+        return x;
+    }
+};
+
 inline void silence(const ProcessData& d) { for (int c = 0; c < d.outCh; ++c) memset(d.out[c], 0, size_t(d.frames) * sizeof(float)); }
 
 void markMainThread();
@@ -148,6 +187,25 @@ protected:
     std::deque<PluginEvent> events;
     double rate = 48000;
     int maxFrames = 512;
+    static constexpr int kQuiet = 256;
+    std::vector<float> quiet = std::vector<float>(size_t(kQuiet) * 3, 0.f);
+    std::atomic<bool> played{false};  // something was sent since the last reset
+
+    std::atomic<bool> rendering{false};  // off-line: waiting beats a gap
+    LateEvents late;
+
+    // One block of the plug-in itself, on the audio thread, with the gate held.
+    virtual void run(const ProcessData&) noexcept {}
+    // A short block without notes that nobody hears.
+    void runQuiet() noexcept {
+        int n = std::min(kQuiet, maxFrames);
+        float* z = quiet.data();
+        const float* in[] = {z, z};
+        float* out[] = {z + kQuiet, z + 2 * kQuiet};
+        TransportInfo t{rate, 120, 0, 0, 0, 0, 0, 4, 4, false, false, false};
+        memset(z, 0, size_t(kQuiet) * sizeof(float));
+        run({n, in, out, 2, 2, nullptr, 0, nullptr, 0, nullptr, 0, &t});
+    }
 
     void emit(PluginEvent e) {
         std::lock_guard<std::mutex> l(evm);
@@ -168,14 +226,36 @@ public:
         events.pop_front();
         return true;
     }
+    void process(const ProcessData& now) noexcept override {
+        lastProcess.store(nowMs(), std::memory_order_relaxed);
+        if (!prepared || now.frames > maxFrames) { silence(now); return; }
+        while (!gate.enterAudio()) {
+            if (!rendering) {
+                if (!late.keep(now)) resetWanted = true;
+                silence(now);
+                return;
+            }
+            std::this_thread::sleep_for(std::chrono::microseconds(100));
+        }
+        if (prepared) {
+            const ProcessData p = late.join(now);
+            // "All sound off" takes effect a moment later in some plug-ins, so a note
+            // in the same block would die with the old ones. Give it a block of its own.
+            if (p.noteCount && resetWanted && played) runQuiet();
+            run(p);
+            if (p.noteCount || p.ccCount) played = true;
+        } else silence(now);
+        gate.leaveAudio();
+    }
     void reset() override { resetWanted = true; }
     bool alive() const override { return true; }
     virtual void onIdle() {}
     bool tuningVerified() const override { return d.tuningVerified; }
     // What the scan measured; a hand-made choice (setTuning) counts as unverified.
     void applyTuning(const PluginDesc& want) {
+        bool ok = !want.tuning.empty() && setTuning(want.tuning);  // may set a range of its own
         if (want.bendRange > 0) setBendRange(want.bendRange);
-        if (!want.tuning.empty() && setTuning(want.tuning)) d.tuningVerified = want.tuningVerified;
+        if (ok) d.tuningVerified = want.tuningVerified;
         d.tuning = tuning();
         d.bendRange = bendRange();
     }
@@ -185,6 +265,10 @@ std::unique_ptr<IPlugin> createVst2(const PluginDesc&, std::string& err);
 std::unique_ptr<IPlugin> createVst3(const PluginDesc&, std::string& err);
 std::unique_ptr<IPlugin> createClap(const PluginDesc&, std::string& err);
 std::unique_ptr<IPlugin> createBridged(const PluginDesc&, int bits, std::string& err);
+// Adds the "copies" route to a plug-in that can only play one pitch offset at a
+// time. create makes one more of the same.
+using Creator = std::function<std::unique_ptr<IPlugin>(const PluginDesc&, std::string& err)>;
+std::unique_ptr<IPlugin> withCopies(const PluginDesc&, Creator create, std::string& err);
 bool probeVst2(const std::string& path, std::vector<PluginDesc>&, std::string& err);
 bool probeVst3(const std::string& path, std::vector<PluginDesc>&, std::string& err);
 bool probeClap(const std::string& path, std::vector<PluginDesc>&, std::string& err);

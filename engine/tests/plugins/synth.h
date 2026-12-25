@@ -21,6 +21,7 @@ enum : unsigned {
     kOneChannel = 64,  // hears channel 1 only
     kSingle = 128,     // VST3: component and controller in one object
     kTrouble = 256,    // parameter "Trouble" crashes or hangs the audio thread
+    kMpe = 1024,       // with kGlobalBend: per channel once the MPE message arrives
     kDecay = 512,      // plucked: dies away within half a second
 };
 #ifndef MQT_FLAGS
@@ -62,6 +63,7 @@ struct Synth {
     Voice v[64];
     double rate = 48000, bend[16] = {}, range[16];
     int rpn[16];
+    bool mpe = false;
     // Parameters, 0..1.
     double volume = 0.5, trouble = 0, mode = 0;
     float delay[2][256] = {};
@@ -90,7 +92,8 @@ struct Synth {
         for (auto& x : v) if (x.on && (id >= 0 ? x.id == id : x.ch == ch && x.key == key)) x.expr = semis;
     }
     void wheel(int ch, double b) {  // -1..1
-        if (kFlags & kGlobalBend) for (auto& x : bend) x = b;
+        if (mpe) bend[ch & 15] = b;
+        else if (kFlags & kGlobalBend) for (auto& x : bend) x = b;
         else if (kFlags & kBend) bend[ch & 15] = b;
     }
     void midi(const uint8_t* d) {
@@ -100,8 +103,9 @@ struct Synth {
         else if (s == 0xE0) wheel(ch, ((d[1] | d[2] << 7) - 8192) / 8192.0);
         else if (s == 0xB0) {
             if (d[1] == 101) rpn[ch] = d[2] ? -1 : -2;
-            else if (d[1] == 100) rpn[ch] = rpn[ch] == -2 && d[2] == 0 ? 0 : -1;
+            else if (d[1] == 100) rpn[ch] = rpn[ch] == -2 && (d[2] == 0 || d[2] == 6) ? d[2] : -1;
             else if (d[1] == 6 && rpn[ch] == 0 && !kFixedRange) range[ch] = d[2];
+            else if (d[1] == 6 && rpn[ch] == 6 && (kFlags & kMpe)) { mpe = d[2] > 0; for (auto& x : range) x = mpe ? 48 : MQT_RANGE; }
             else if (d[1] == 120 || d[1] == 123) for (auto& x : v) if (x.ch == ch) x.held = false;
         }
     }
@@ -114,7 +118,7 @@ struct Synth {
     double gain() const { return volume * 2 * (mode < 0.25 ? 1 : mode < 0.75 ? 0.5 : 0.25); }
 
     void render(const float* const* in, float* const* out, int from, int to) {
-        if (kFlags & kTrouble) { if (trouble > 0.9) hangNow(); if (trouble > 0.4) crashNow(); }
+        if (kFlags & kTrouble) { if (trouble > 0.25 && trouble < 0.35) { trouble = 0; napMs(600); } if (trouble > 0.9) hangNow(); if (trouble > 0.4) crashNow(); }
         if (!kInstrument) {
             for (int i = from; i < to; ++i) {
                 for (int c = 0; c < 2; ++c) {

@@ -195,12 +195,21 @@ void inOrder(const ProcessData& d, F&& f) {
 }
 
 inline VoiceRouter::Mode modeOf(const std::string& route) {
-    return route == "expression" ? VoiceRouter::PerNote : route == "bend" ? VoiceRouter::Channels : route == "mono" ? VoiceRouter::Mono
+    return route == "expression" ? VoiceRouter::PerNote : route == "bend" || route == "mpe" ? VoiceRouter::Channels : route == "mono" || route == "copies" ? VoiceRouter::Mono
          : route == "noteon" ? VoiceRouter::NoteOn : VoiceRouter::None;
 }
 inline const char* microtuningOf(const std::string& route) {
-    return route == "expression" || route == "noteon" ? "per-note" : route == "bend" ? "pitch-bend" : route == "mono" ? "mono" : "none";
+    return route == "expression" || route == "noteon" ? "per-note" : route == "bend" || route == "mpe" ? "pitch-bend" : route == "copies" ? "copies" : route == "mono" ? "mono" : "none";
 }
+
+// The MPE configuration message. Many synthesizers whose bend moves everything
+// at once bend each note alone after it: channel 1 leads, 2 to 16 carry notes.
+inline void sendMpe(VoiceSink& s, bool on) {
+    s.cc(0, 0, 101, 0);
+    s.cc(0, 0, 100, 6 / 127.f);
+    s.cc(0, 0, 6, on ? 15 / 127.f : 0);
+}
+constexpr double kMpeRange = 48;  // semitones, unless told otherwise
 
 inline int bend14(double b) { return std::max(0, std::min(16383, int(std::lround(8192 + b * 8192)))); }
 

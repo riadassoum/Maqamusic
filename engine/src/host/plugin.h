@@ -54,7 +54,7 @@ struct PluginDesc {
     bool instrument = false, effect = false;
     int bits = 0;
     // How exact pitch reaches this plug-in: "" = not measured yet, otherwise
-    // expression, noteon, bend, mono or none. Filled by the scan.
+    // expression, noteon, bend, mpe, copies, mono or none. Filled by the scan.
     std::string tuning;
     bool tuningVerified = false;
     double bendRange = 2;
@@ -90,7 +90,7 @@ public:
     virtual bool openEditor(const std::string& title) = 0;
     virtual void closeEditor() = 0;
     virtual bool alive() const = 0;
-    virtual std::string microtuning() const = 0;            // "per-note", "pitch-bend", "mono", "none"
+    virtual std::string microtuning() const = 0;            // "per-note", "pitch-bend", "copies", "mono", "none"
 
     virtual bool pollEvent(PluginEvent&) { return false; }  // main thread, drained regularly
     virtual void setOffline(bool) {}                        // main thread, around a render

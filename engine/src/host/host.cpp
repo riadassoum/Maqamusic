@@ -161,8 +161,9 @@ std::unique_ptr<IPlugin> createPlugin(const PluginDesc& want, bool isolated, std
     int bits = bitsOf(d, err);
     if (!bits) return nullptr;
 #ifdef _WIN32
-    if (isolated || bits != int(sizeof(void*) * 8)) return createBridged(d, bits, err);
+    if (isolated || bits != int(sizeof(void*) * 8))
+        return withCopies(d, [bits](const PluginDesc& x, std::string& e) { return createBridged(x, bits, e); }, err);
 #endif
-    return createHere(d, err);
+    return withCopies(d, createHere, err);
 }
 }  // namespace mq
