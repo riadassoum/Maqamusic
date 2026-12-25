@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def win(path):
-    return path if os.name == "nt" else "Z:" + str(path).replace("/", "\\")
+    return str(path) if os.name == "nt" else "Z:" + str(path).replace("/", "\\")
 
 
 SCRIPT = r'''

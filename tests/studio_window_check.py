@@ -86,7 +86,9 @@ def with_dialog(open_it, use, end=wx.ID_CANCEL):
             use(d)
         except Exception:
             failures.append(__import__("traceback").format_exc())
-        if d and d.IsModal():
+        # On Windows a dialog that has just answered still counts as modal, and
+        # a second EndModal would replace its answer.
+        if d and d.IsModal() and not d.GetReturnCode():
             d.EndModal(end)
     modal[0] += 1
     wx.CallLater(120, later)
