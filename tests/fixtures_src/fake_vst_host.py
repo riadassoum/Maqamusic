@@ -17,14 +17,15 @@ class FakeEngine(nativehost.NativeEngine):
 
     def load(self, dirs=None):
         self.ready = True
-        return self.status()
+        return dict(self.status(), bits=32)
 
     def vst_load_instrument(self, path, replace=None):
-        if "slow" in path:
+        name = os.path.basename(path)       # test folders carry the test's name
+        if "slow" in name:
             time.sleep(1.0)
-        if "hang" in path:
+        if "hang" in name:
             time.sleep(60)
-        if "crash" in path:
+        if "crash" in name:
             os._exit(3)
         print("a plug-in prints", '{"ok": false, "id_": 1}')
         os.write(1, b"straight to the descriptor\n")

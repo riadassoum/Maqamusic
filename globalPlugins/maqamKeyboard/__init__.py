@@ -5189,6 +5189,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     # one starter at a time: two would each launch a helper and lose one
     _native_lock = threading.Lock()
 
+    # the plug-in instrument the keyboard can play: which helper holds it, its id
+    # there, and whether the keys go to it now
+    _vst_bridge = None
+    _vst_loaded = None
+    _vst_loaded_name = ""
+    _vst_as_instrument = False
+    _vst_last_wheel = None
+    _fx_chain = ()
+
     def _start_native32(self):
         self._native32_why = ""
         br = getattr(self, "_native_bridge32", None)
@@ -5987,7 +5996,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._msg(_("Could not add that effect: {why}").format(
                 why=fx_br.last_error or ""))
             return
-        self._fx_chain = getattr(self, "_fx_chain", []) + [
+        self._fx_chain = list(self._fx_chain) + [
             {"id": r.get("id"), "name": nice, "bridge": fx_br}]
         self._msg(_("{name} added to the effects chain ({n} in the "
                     "chain).").format(name=nice, n=len(self._fx_chain)))
