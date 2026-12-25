@@ -114,9 +114,11 @@ protected:
         Voice& v = *b;
         v = Voice{};
         v.used = true; v.age = ++clock_; v.group = h.group; v.id = e.voiceId;
+        // Kits played alike sound equally loud.
+        static const float kEven[4] = {0.89f, 1.15f, 0.83f, 0.77f};
         // Frequencies of the first modes of a round membrane.
         static const double ratio[kM] = {1, 1.593, 2.136, 2.296, 2.653, 3.156};
-        float vel = clamp(e.velocity, 0.0f, 1.0f), a = 0.15f + 0.85f * vel * vel, br = val(Bright) / 100 * (0.5f + 0.6f * vel);
+        float vel = clamp(e.velocity, 0.0f, 1.0f), a = (0.15f + 0.85f * vel * vel) * kEven[choice(KitP)], br = val(Bright) / 100 * (0.5f + 0.6f * vel);
         for (int i = 0; i < kM; ++i) {
             double hz = h.hz * ratio[i] * centsToRatio(cents) * (1 + 0.004 * rng_.bipolar() * (i > 0));
             v.ph[i] = 0;

@@ -60,17 +60,17 @@ public:
         {ParamSpec::Linear, "volume", "Volume", "", "dB", -60, 12, 0, {}},
         {ParamSpec::Choice, "source", "Sound source", "Oscillators", "", 0, 1, 0, {"Oscillators", "Recorded violin"}},
     }, {
-        {"Clear tone", {{"detune", 0}, {"mix2", 0}, {"cutoff", 5000}, {"spread", 0}}},
-        {"Warm lead", {{"wave1", 0}, {"wave2", 0}, {"detune", 9}, {"cutoff", 2500}, {"filterEnv", 18}, {"glide", 30}, {"vibrato", 12}}},
-        {"Ney", {{"wave1", 3}, {"wave2", 2}, {"semitones2", 0}, {"detune", 0}, {"mix2", 35}, {"noise", 30}, {"cutoff", 2600}, {"resonance", 5}, {"filterTrack", 70}, {"filterEnv", 6}, {"attack", 70}, {"filterAttack", 90}, {"sustain", 90}, {"release", 180}, {"vibrato", 14}, {"vibratoRate", 5}, {"vibratoDelay", 500}, {"tremolo", 8}, {"glide", 25}, {"spread", 0}}},
-        {"Violin", {{"source", 1}, {"cutoff", 18000}, {"filterEnv", 0}, {"attack", 3}, {"sustain", 100}, {"release", 170}, {"vibrato", 14}, {"vibratoDelay", 0}, {"glide", 55}, {"spread", 0}, {"wave1", 0}, {"wave2", 0}, {"mix2", 20}, {"detune", 2}}},
-        {"Violin section", {{"wave1", 0}, {"wave2", 0}, {"detune", 14}, {"mix2", 90}, {"cutoff", 4500}, {"attack", 200}, {"sustain", 95}, {"release", 450}, {"vibrato", 12}, {"body", 70}, {"drift", 4}, {"spread", 90}, {"volume", 2}}},
-        {"Drone", {{"wave1", 0}, {"wave2", 0}, {"semitones2", -12}, {"detune", 4}, {"mix2", 80}, {"cutoff", 900}, {"resonance", 15}, {"filterTrack", 30}, {"attack", 900}, {"sustain", 100}, {"release", 1500}, {"tremolo", 6}, {"vibratoRate", 0.5}, {"drift", 3}, {"spread", 60}}},
-        {"Pad", {{"wave1", 0}, {"wave2", 1}, {"detune", 12}, {"cutoff", 1400}, {"filterEnv", 12}, {"filterAttack", 1500}, {"attack", 700}, {"sustain", 90}, {"release", 1800}, {"drift", 4}, {"spread", 80}, {"volume", -4}}},
-        {"Bass", {{"wave1", 0}, {"wave2", 1}, {"semitones2", -12}, {"detune", 4}, {"cutoff", 420}, {"resonance", 25}, {"filterEnv", 30}, {"filterDecay", 260}, {"filterSustain", 15}, {"sustain", 70}, {"release", 90}, {"spread", 0}}},
-        {"Reed", {{"wave1", 1}, {"wave2", 1}, {"pulse", 25}, {"detune", 3}, {"mix2", 40}, {"noise", 4}, {"cutoff", 3200}, {"attack", 40}, {"sustain", 95}, {"release", 90}, {"vibrato", 10}, {"body", 35}, {"glide", 15}, {"volume", 1}}},
-        {"Organ", {{"wave1", 3}, {"wave2", 3}, {"semitones2", 12}, {"detune", 0}, {"mix2", 70}, {"cutoff", 9000}, {"attack", 6}, {"sustain", 100}, {"release", 60}, {"tremolo", 10}, {"vibratoRate", 6.4}}},
-        {"Plucked synth", {{"wave1", 0}, {"wave2", 1}, {"detune", 6}, {"cutoff", 700}, {"resonance", 20}, {"filterEnv", 42}, {"filterDecay", 220}, {"filterSustain", 0}, {"decay", 700}, {"sustain", 0}, {"release", 300}}},
+        {"Clear tone", {{"detune", 0}, {"mix2", 0}, {"cutoff", 5000}, {"spread", 0}, {"volume", 0.1}}},
+        {"Warm lead", {{"wave1", 0}, {"wave2", 0}, {"detune", 9}, {"cutoff", 2500}, {"filterEnv", 18}, {"glide", 30}, {"vibrato", 12}, {"volume", 1.3}}},
+        {"Ney", {{"wave1", 3}, {"wave2", 2}, {"semitones2", 0}, {"detune", 0}, {"mix2", 35}, {"noise", 30}, {"cutoff", 2600}, {"resonance", 5}, {"filterTrack", 70}, {"filterEnv", 6}, {"attack", 70}, {"filterAttack", 90}, {"sustain", 90}, {"release", 180}, {"vibrato", 14}, {"vibratoRate", 5}, {"vibratoDelay", 500}, {"tremolo", 8}, {"glide", 25}, {"spread", 0}, {"volume", -0.1}}},
+        {"Violin", {{"source", 1}, {"cutoff", 18000}, {"filterEnv", 0}, {"attack", 3}, {"sustain", 100}, {"release", 170}, {"vibrato", 14}, {"vibratoDelay", 0}, {"glide", 55}, {"spread", 0}, {"wave1", 0}, {"wave2", 0}, {"mix2", 20}, {"detune", 2}, {"volume", -10.2}}},
+        {"Violin section", {{"wave1", 0}, {"wave2", 0}, {"detune", 14}, {"mix2", 90}, {"cutoff", 4500}, {"attack", 200}, {"sustain", 95}, {"release", 450}, {"vibrato", 12}, {"body", 70}, {"drift", 4}, {"spread", 90}, {"volume", -0.9}}},
+        {"Drone", {{"wave1", 0}, {"wave2", 0}, {"semitones2", -12}, {"detune", 4}, {"mix2", 80}, {"cutoff", 900}, {"resonance", 15}, {"filterTrack", 30}, {"attack", 900}, {"sustain", 100}, {"release", 1500}, {"tremolo", 6}, {"vibratoRate", 0.5}, {"drift", 3}, {"spread", 60}, {"volume", 6.2}}},
+        {"Pad", {{"wave1", 0}, {"wave2", 1}, {"detune", 12}, {"cutoff", 1400}, {"filterEnv", 12}, {"filterAttack", 1500}, {"attack", 700}, {"sustain", 90}, {"release", 1800}, {"drift", 4}, {"spread", 80}, {"volume", 1.7}}},
+        {"Bass", {{"wave1", 0}, {"wave2", 1}, {"semitones2", -12}, {"detune", 4}, {"cutoff", 420}, {"resonance", 25}, {"filterEnv", 30}, {"filterDecay", 260}, {"filterSustain", 15}, {"sustain", 70}, {"release", 90}, {"spread", 0}, {"volume", 3.7}}},
+        {"Reed", {{"wave1", 1}, {"wave2", 1}, {"pulse", 25}, {"detune", 3}, {"mix2", 40}, {"noise", 4}, {"cutoff", 3200}, {"attack", 40}, {"sustain", 95}, {"release", 90}, {"vibrato", 10}, {"body", 35}, {"glide", 15}, {"volume", -2.5}}},
+        {"Organ", {{"wave1", 3}, {"wave2", 3}, {"semitones2", 12}, {"detune", 0}, {"mix2", 70}, {"cutoff", 9000}, {"attack", 6}, {"sustain", 100}, {"release", 60}, {"tremolo", 10}, {"vibratoRate", 6.4}, {"volume", -2.3}}},
+        {"Plucked synth", {{"wave1", 0}, {"wave2", 1}, {"detune", 6}, {"cutoff", 700}, {"resonance", 20}, {"filterEnv", 42}, {"filterDecay", 220}, {"filterSustain", 0}, {"decay", 700}, {"sustain", 0}, {"release", 300}, {"volume", 5.6}}},
     }) {}
     double tailSeconds() const override { return 10; }
     bool loadPreset(int i) override { bool ok = Builtin::loadPreset(i); settled(); return ok; }
