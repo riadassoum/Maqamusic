@@ -86,10 +86,13 @@ class Studio(TrackActions, ItemActions, TimeActions, NoteActions, FxActions, Fil
         self._render_queue = []
         self._exclusive = None
         self._last_key = 0.0
+        self.announce_markers = False
+        self._passed = None
         self._begin(self.project)
         self.sync = sync.Sync(link, self.project, self.post, self._say_later)
         self.sync.device = dict(self.settings.get("device", {}))
         self.sync.on_loaded = self._fx_loaded
+        self.sync.on_failed = self._fx_failed
         link.add_listener(self._heard)
 
     def _say_later(self, text):
@@ -135,11 +138,19 @@ class Studio(TrackActions, ItemActions, TimeActions, NoteActions, FxActions, Fil
             self.sync.push()
         self.link.ensure_started(started)
 
-    def close(self):
-        """The window closed and the user has decided about unsaved work."""
+    def close(self, keep=False):
+        """The window closed. The user has decided about unsaved work, or with
+        `keep` nobody could be asked, so it stays as a recovery copy."""
         self.stop()
         self._write_settings()
-        self.autosaver.discard(self.project)
+        if keep and self.dirty:
+            try:
+                self.autosaver.write_text(self.project.id, self.autosaver.text(
+                    self.project, self.path, self.sync.states()))
+            except OSError:
+                pass
+        else:
+            self.autosaver.discard(self.project)
         self.link.remove_listener(self._heard)
         self.link.live_track = None
         self.sync.close()
@@ -246,9 +257,14 @@ class Studio(TrackActions, ItemActions, TimeActions, NoteActions, FxActions, Fil
         # Translators: why a plug-in is not running.
         self.sync.failed[fid] = _("It crashed.")
         self.sync.info.pop(fid, None)
+        self.changed()
         # Translators: a plug-in crashed and can be loaded again.
         self.say(_("{name} crashed. The rest goes on. Reload it from the plug-in list.").format(
             name=f.name))
+
+    def _fx_failed(self, f):
+        self._announce.discard(f.id)
+        self.changed()
 
     def _on_device_lost(self, data):
         # Translators: the sound card was unplugged or taken away.

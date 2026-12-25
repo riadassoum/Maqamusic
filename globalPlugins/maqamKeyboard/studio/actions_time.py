@@ -296,6 +296,15 @@ class TimeActions(Actions):
 
     def tick(self):
         """Called several times a second by the window."""
+        if self.announce_markers and self.transport == "playing":
+            now, last = self.play_position(), self._passed
+            self._passed = now
+            if last is not None and last <= now < last + 4:
+                for m in self.project.markers:
+                    if last < m["pos"] <= now:
+                        self.say(m["name"])
+        else:
+            self._passed = None
         if self.stop_at is not None and self.transport == "playing" \
                 and self.play_position() >= self.stop_at:
             self.stop()

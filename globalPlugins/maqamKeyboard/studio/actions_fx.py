@@ -118,6 +118,7 @@ class FxActions(Actions):
 
     def _fx_loaded(self, f, info):
         """From sync: a plug-in runs now."""
+        self.changed()
         announce = f.id in self._announce
         self._announce.discard(f.id)
         if announce:

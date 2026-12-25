@@ -29,6 +29,7 @@ class FileActions(Actions):
         if not clean:
             self.history._saved = -1        # it exists nowhere yet
         self.sync.replace_project(project)
+        self.changed()
 
     def project_name(self):
         if self.path:

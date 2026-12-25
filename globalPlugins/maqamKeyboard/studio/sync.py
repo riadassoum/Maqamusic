@@ -147,6 +147,7 @@ class Sync(object):
         self._closed = False
         self.device = {}            # parameters for device.open
         self.on_device = None
+        self.on_failed = None       # fn(Fx) when it could not be loaded
         self.on_loaded = None       # fn(Fx, info) when a plug-in is running
         self._heard = self._event
         link.add_listener(self._heard)
@@ -356,6 +357,8 @@ class Sync(object):
                     self.on_loaded(f, result)
             else:
                 self.failed[f.id] = str(result)
+                if self.on_failed:
+                    self.on_failed(f)
                 if result.code not in ("engine_died", "not_running"):
                     # Translators: a plug-in did not load; reason is a sentence.
                     self.notice(_("{name} could not be loaded. {reason}").format(
