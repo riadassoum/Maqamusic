@@ -417,6 +417,40 @@ TEST(recording_midi) {
     if (a["ccs"].size() == 2) NEAR(a["ccs"][0]["value"].get<double>(), 0.5, 1e-6);
 }
 
+TEST(count_in_before_the_very_beginning) {
+    // The count-in to bar 1 lies before zero. Every length of block and count.
+    for (int bars : {1, 2, 4})
+        for (bool punch : {false, true}) {
+            Rig r;
+            r.e.useVirtualDevice(48000);
+            r.call("track.put", midiTrack("t", json::array({note(0, 1, 60)})));
+            r.call("track.put", {{"id", "m"}, {"name", "Oud"}, {"arm", true}});
+            addFx(r, "t", "i", "impulse");
+            r.call("fx.add", {{"track", "m"}, {"index", 0}, {"fx", "o"}, {"format", "builtin"}, {"uid", "pluck"}});
+            r.call("project.set", {{"metronome", {{"on", true}, {"volume", 0}}}});
+            r.e.flush();
+            json p = {{"from", 0}, {"countInBars", bars}};
+            if (punch) p["punch"] = {{"start", 1}, {"end", 3}};
+            r.call("transport.record", p);
+            const int64_t in = bars * 96000;
+            auto a = r.run(in - 4800, {480, 333, 1024, 7});
+            CHECK(r.call("transport.status")["state"] == "countin" && maxDiff(a.l, std::vector<float>(a.l.size())) == 0);
+            auto b = r.run(4800 + 48000, {480, 333, 1024, 7});
+            auto h = hits(b.l);
+            CHECK(!h.empty() && h[0] == 4800);              // bar 1 begins exactly after the count
+            CHECK(r.call("transport.status")["state"] == "recording");
+            r.call("live.note", {{"track", "m"}, {"on", true}, {"voice", 1}, {"key", 62}, {"cents", -50}, {"vel", 0.7}});
+            r.run(12000);
+            r.call("live.note", {{"track", "m"}, {"on", false}, {"voice", 1}, {"key", 62}});
+            r.run(24000);
+            r.call("transport.stop");
+            r.run(4800);
+            json e = r.waitEvent("record.midi", 5);
+            CHECK(e["notes"].size() == 1);
+            NEAR(e["start"].get<double>() + e["notes"][0]["p"].get<double>(), 2, 0.05);
+        }
+}
+
 TEST(recording_audio_lines_up) {
     // The "room" plays the engine's own output back into its input after the
     // round trip the device reports. The recording must equal the original.

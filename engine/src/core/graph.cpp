@@ -438,7 +438,10 @@ void Processor::process(const float* const* in, int inCh, float* outL, float* ou
         }
         bool loop = moving && state_ != PlayState::CountIn && s->loopOn && pos_ < s->loopEnd;
         if (loop) m = (int)std::min<int64_t>(m, s->loopEnd - pos_);
-        if (moving && stopAt_ > pos_) m = (int)std::min<int64_t>(m, stopAt_ - pos_);
+        // Never "limit - pos_" for a limit that may be endless: in the count-in
+        // to the first bar pos_ is negative, and the difference overflows.
+        auto upTo = [&](int64_t limit) { if (limit > pos_ && limit < pos_ + m) m = (int)(limit - pos_); };
+        if (moving) upTo(stopAt_);
         if (moving && record_ && state_ == PlayState::Recording) {
             if (inPass_ && pos_ >= punchOut_) endPass();
             if (!inPass_ && pos_ >= punchIn_ && pos_ < punchOut_) {
@@ -446,8 +449,7 @@ void Processor::process(const float* const* in, int inCh, float* outL, float* ou
                 RecEvent e{RecEvent::PassStart, pos_, stream_};
                 recorded.push(e);
             }
-            int64_t edge = inPass_ ? punchOut_ : punchIn_;
-            if (edge > pos_) m = (int)std::min<int64_t>(m, edge - pos_);
+            upTo(inPass_ ? punchOut_ : punchIn_);
         }
         for (int k = 0; k < inCh; ++k) inp[k] = in[k] + done;
         segment(inp, in ? inCh : 0, outL + done, outR + done, m);

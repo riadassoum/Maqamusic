@@ -206,3 +206,21 @@ def test_quits_in_the_middle_of_playing():
     e.ok("transport.play")
     e.p.stdin.close()
     assert e.p.wait(10) == 0
+
+
+def test_a_count_in_before_bar_one(engine, tmp_path):
+    engine.ok("device.open", type="null")
+    oud(engine)
+    engine.ok("track.put", id="a", name="a", kind="track", arm=True, clips=[])
+    engine.ok("project.set", tempo=[{"beat": 0, "bpm": 480}])
+    engine.ok("transport.record", dir=str(tmp_path), countInBars=1, **{"from": 0})
+    states = []
+    end = time.time() + 10
+    while states[-1:] != ["recording"] and time.time() < end:
+        s = engine.ok("transport.status")["state"]
+        if states[-1:] != [s]:
+            states.append(s)
+        time.sleep(0.01)
+    # "stopped" is the moment before the audio thread has taken the command
+    assert [s for s in states if s != "stopped"] == ["countin", "recording"], states
+    engine.ok("transport.stop")
