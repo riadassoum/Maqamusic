@@ -681,7 +681,9 @@ class EngineLink(object):
                 if callback:
                     callback(ok, result if ok else str(result))
             self.request("fx.add", {"track": "live", "index": 0, "desc": desc,
-                                    "fx": "live-instrument"}, loaded)
+                                    "fx": "live-instrument",
+                                    # so that a crash takes only the plug-in along
+                                    "isolated": desc.get("format") != "builtin"}, loaded)
         self.ensure_started(ready)
 
     def note_on(self, key, cents=0.0, vel=0.8, track=None, silent=False):

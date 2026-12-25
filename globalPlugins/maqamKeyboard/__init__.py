@@ -1535,6 +1535,24 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             if _windows_says_up(generic):
                 self._mod_down.pop(vk, None)
 
+    def _user_gave_us(self, vkCode, scanCode, extended):
+        """Did the user give this chord to one of our commands, in NVDA's Input
+        Gestures? Then NVDA has to see it. Only asked for NVDA and Control chords
+        that are not ours already, so playing never waits for it."""
+        try:
+            import inputCore
+            import keyboardHandler
+            gesture = keyboardHandler.KeyboardInputGesture(
+                keyboardHandler.currentModifiers, vkCode, scanCode, extended)
+            for identifier in gesture.normalizedIdentifiers:
+                for cls, script_name in inputCore.manager.userGestureMap.getScriptsForGesture(
+                        identifier):
+                    if script_name and isinstance(cls, type) and isinstance(self, cls):
+                        return True
+        except Exception:
+            _log_failure("the user's own gestures could not be read")
+        return False
+
     def _key_pressed(self, vkCode, scanCode, extended, repeat):
         """A non-modifier key went down in play mode. True lets it through."""
         self._drop_stale_modifiers()
@@ -1567,6 +1585,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             # a few systems; if an exact match misses, try the other value.
             if name is None and scanCode in _NAV_SCANS:
                 name = self._command_map.get(mods + (not extended,))
+            if name is None and self._user_gave_us(vkCode, scanCode, extended):
+                return True
             if name is not None:
                 if not repeat or name in _REPEATING_COMMANDS:
                     self._command_time = _time_now()
@@ -5628,9 +5648,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if getattr(self, "_vst_bridge", None) is bridge:
             name = getattr(self, "_vst_loaded_name", "") or _("The plug-in")
             self._vst_forget()
+            self._vst_crashed = getattr(self, "_vst_last", None)
             # Translators: spoken when a loaded plug-in crashed.
-            self._msg(_("{name} stopped working and was closed. The keyboard plays "
-                        "the built-in sounds again.").format(name=name))
+            text = _("{name} stopped working and was closed. The keyboard plays "
+                     "the built-in sounds again.").format(name=name)
+            if self._vst_crashed:
+                # Translators: added when a crashed plug-in can be loaded again.
+                text += " " + _("To load it again, press NVDA+Alt+Shift+V and choose Load it again.")
+            self._msg(text)
 
     def _vst_forget(self):
         """No plug-in instrument is loaded any more: keys go to our own sounds."""
@@ -5840,6 +5865,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                  _("Stop native audio")]
         # contextual entries appear only when relevant
         extra = []
+        crashed = getattr(self, "_vst_crashed", None)
+        if crashed:
+            # Translators: menu item, for a plug-in that crashed.
+            items.insert(0, _("Load it again: {name}").format(name=crashed[2]))
         if getattr(self, "_vst_loaded", None):
             extra.append(_("Loaded instrument controls"))
             extra.append(_("Instrument presets"))
@@ -5856,7 +5885,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             else:
                 extra.append(_("Play the loaded VST from the keyboard"))
         for i, lbl in enumerate(extra):
-            items.insert(1 + i, lbl)
+            items.insert((2 if crashed else 1) + i, lbl)
         if not (_HAVE_GUI and wx is not None):
             self._msg(self._native_description())
             return
@@ -5871,7 +5900,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
                 def _done(i):
                     label = items[i]
-                    if label == _("What is available"):
+                    if crashed and i == 0:
+                        if crashed[3] is None:
+                            self._vst_do_load(None, crashed[1])
+                        else:
+                            self._in_background(lambda: self._vst_reload(crashed))
+                    elif label == _("What is available"):
                         self._msg(self._native_description())
                     elif label == _("Save this instrument's sound..."):
                         self._vst_save_sound()
@@ -6252,6 +6286,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 self._vst_use_effect(use_br, path, nice, info.get("desc"))
         self._in_background(_work, _("That plug-in can't be loaded."))
 
+    def _vst_reload(self, crashed):
+        """Load a plug-in again after it crashed. Worker thread."""
+        bridge, path, nice, desc = crashed
+        if bridge.label == "engine":
+            bridge = self._start_engine_plugins()   # it may have to be started again
+        if bridge is None:
+            self._msg(_("The audio engine could not be started."))
+            return
+        self._vst_use_instrument(bridge, path, nice, desc)
+
     def _vst_use_instrument(self, use_br, path, nice, desc=None):
         self._msg(_("Loading instrument {name}...").format(name=nice))
         old_br = getattr(self, "_vst_bridge", None)
@@ -6273,6 +6317,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self._sfz_active = False
         self._vst_loaded = r.get("id")
         self._vst_loaded_name = nice
+        self._vst_last, self._vst_crashed = (use_br, path, nice, desc), None
         self._vst_bridge = use_br       # notes go to this helper
         # from now, keyboard notes play on this instrument; the user can switch
         # back to the built-in engine from the native-audio menu

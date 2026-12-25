@@ -193,7 +193,7 @@ class Fx(object):
         self.desc = dict(desc or {})
         self.name = name or self.desc.get("name", "")
         self.bypass = False
-        self.isolated = False
+        self.isolated = True       # in a process of its own: a crash takes only itself
         self.state = ""
         self.params = {}
         self.preset = ""
@@ -219,7 +219,7 @@ class Fx(object):
         f = cls(d.get("desc"), d.get("name", ""))
         f.id = d.get("id") or f.id
         f.bypass = bool(d.get("bypass", False))
-        f.isolated = bool(d.get("isolated", False))
+        f.isolated = bool(d.get("isolated", True))
         f.state = d.get("state") or ""
         f.params = {str(k): float(v) for k, v in (d.get("params") or {}).items()}
         f.preset = d.get("preset") or ""

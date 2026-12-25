@@ -431,7 +431,7 @@ class Sync(object):
     def _add(self, t, index, f):
         state, params = self.live.get(f.id, (f.state, f.params))
         request = {"track": t.id, "index": self._place(t, index), "fx": f.id, "desc": resolved(f.desc),
-                   "isolated": f.isolated}
+                   "isolated": f.isolated and f.desc.get("format") != "builtin"}
         if state:
             request["state"] = state
 

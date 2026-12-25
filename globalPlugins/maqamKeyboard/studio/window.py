@@ -648,7 +648,7 @@ class ChainDialog(Dialog):
             # Translators: further commands for a plug-in.
             (_("Details"), one(s.fx_details)),
             (_("How quarter tones reach it"), one(self.tuning)),
-            (_("Run in a process of its own, or not"), one(s.toggle_isolated)),
+            (_("Run in a process of its own (safer), or inside the engine (faster)"), one(s.toggle_isolated)),
             (_("Load again after a crash"), one(s.reload_fx)),
             (_("Copy this plug-in"), one(s.copy_fx)),
             (_("Copy the whole chain"), lambda: self.said(s.copy_fx())),

@@ -395,3 +395,26 @@ def test_the_engine_player_over_a_real_link(env):
         assert eng.fx_params(fx["id"]) and eng.fx_remove(fx["id"])
     finally:
         link.stop(5)
+
+
+def test_a_crashed_engine_plugin_is_offered_again(env, playing, helper, dll, monkeypatch):
+    desc = {"format": "vst3", "path": "x", "uid": "u", "name": "Synth", "instrument": True}
+    link = FakeLink({"plugin.scan": {"plugins": [desc]}})
+    eng = playing._engine_plugins = env.mod.NATIVE.EngineInstrument(link)
+    monkeypatch.setattr(playing, "_start_engine_plugins", lambda: eng)
+    load(env, playing, "x.vst3")
+    playing._engine_event("fx.crashed", {"fx": playing._vst_loaded})
+    wait(env, lambda: said(env, "Synth stopped working"))
+    assert "Load it again" in env.spoken[-1] and playing._vst_loaded is None
+    shown = []
+    monkeypatch.setattr(env.mod, "MaqamInstrumentDialog",
+                        lambda parent, title, items, n: shown.append(items) or
+                        type("D", (), {"on_choose": None})())
+    dialogs = []
+    monkeypatch.setattr(playing, "_run_tracked_dialog", dialogs.append)
+    playing._native_menu(eng)
+    env.pump()
+    assert shown[0][0] == "Load it again: Synth"
+    dialogs[0].on_choose(0)
+    wait(env, lambda: playing._vst_loaded is not None)
+    assert playing._vst_as_instrument and playing._vst_crashed is None

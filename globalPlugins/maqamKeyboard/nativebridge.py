@@ -696,7 +696,7 @@ class EngineInstrument(object):
 
     def fx_add(self, path, host=0, priority=0, timeout=80.0, desc=None):
         fxid = "live-effect-%d" % next(self._fx)
-        r = self._ask("fx.add", {"track": "live", "index": len(self._chain) + 1,
+        r = self._ask("fx.add", {"isolated": True, "track": "live", "index": len(self._chain) + 1,
                                  "desc": desc or self.desc(path), "fx": fxid}, timeout)
         if r is None:
             return None

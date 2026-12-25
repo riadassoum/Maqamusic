@@ -250,3 +250,28 @@ def test_notes_play_again_once_the_help_window_has_closed(env, playing):
     env.chord("f1")
     assert not playing._dialog_open, "the add-on still thinks a dialog is open"
     assert playing._dialog_tokens == set()
+
+
+def test_a_key_the_user_gave_to_one_of_our_commands_reaches_nvda(env, playing, monkeypatch):
+    kh, core = sys.modules["keyboardHandler"], sys.modules["inputCore"]
+    plugin = playing
+
+    class Gesture(object):
+        def __init__(self, modifiers, vk, scan, extended):
+            self.normalizedIdentifiers = ["kb:%d" % scan]
+
+    class Map(object):
+        def getScriptsForGesture(self, identifier):
+            if identifier == "kb:%d" % 0x2C:        # Z
+                yield type(plugin), "togglePlayMode"
+            if identifier == "kb:%d" % 0x2D:        # X, unbound by the user
+                yield type(plugin), None
+            if identifier == "kb:%d" % 0x2E:        # C, somebody else's command
+                yield Map, "other"
+    monkeypatch.setattr(kh, "KeyboardInputGesture", Gesture, raising=False)
+    monkeypatch.setattr(core.manager, "userGestureMap", Map(), raising=False)
+    for key, passes in (("z", True), ("x", False), ("c", False)):
+        env.nvda_commands.clear()
+        env.chord("NVDA+control+alt+shift+" + key)
+        assert bool(env.nvda_commands) is passes, key
+    assert plugin.play_mode

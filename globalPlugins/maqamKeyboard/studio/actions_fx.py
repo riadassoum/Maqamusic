@@ -90,7 +90,7 @@ class FxActions(Actions):
         return f
 
     @speaks
-    def add_fx(self, desc, index=None, tid=None, preset="", isolated=False):
+    def add_fx(self, desc, index=None, tid=None, preset="", isolated=True):
         t = self._track(tid)
         if t.frozen:
             raise Cannot(self._frozen_text(t))
@@ -249,14 +249,33 @@ class FxActions(Actions):
         return _("Loading {name}").format(name=f.name)
 
     @speaks
+    def reload_crashed(self):
+        """Every plug-in that is not running, with its last settings."""
+        self._need_engine()
+        gone = [f for t in self.project.all_tracks() for f in t.fx if f.id in self.sync.failed]
+        if not gone:
+            # Translators: refusal.
+            raise Cannot(_("Every plug-in is running."))
+        for f in gone:
+            self._announce.add(f.id)
+            self.sync.reload_fx(f.id)
+        return _("Loading {name}").format(name=", ".join(f.name for f in gone))
+
+    @speaks
     def toggle_isolated(self, fid):
         """Run the plug-in in a process of its own, so that only it is lost
         when it crashes."""
         _t, f = self._fx(fid)
+        if f.desc.get("format") == "builtin":
+            # Translators: refusal, for one of Maqamusic's own instruments or effects.
+            raise Cannot(_("{name} is part of the audio engine and always runs inside it.").format(
+                name=f.name))
         f.isolated = not f.isolated
         # Translators: undo name, then the two states.
-        text = self._done(_("Separate process"), _("runs in its own process") if f.isolated
-                          else _("runs inside the audio engine"))
+        text = self._done(_("Separate process"), _("runs in its own process, which is safer")
+                          if f.isolated else
+                          _("runs inside the audio engine: faster, but less safe. If it crashes, "
+                            "the whole engine stops"))
         if self.link.ready:
             self.sync.refresh(lambda: self.sync.reload_fx(fid), only=[fid])
         return text
@@ -278,7 +297,7 @@ class FxActions(Actions):
         return _("Opening the window of {name}").format(name=f.name) if opening else \
             _("Closed the window of {name}").format(name=f.name)
 
-    TUNING_ROUTES = ("auto", "expression", "noteon", "bend", "none")
+    TUNING_ROUTES = ("auto", "expression", "noteon", "bend", "mpe", "copies", "mono", "none")
 
     def tuning_route_text(self, route):
         return {
@@ -290,6 +309,13 @@ class FxActions(Actions):
             "noteon": _("tuning in the note itself"),
             # Translators: how quarter tones are sent to an instrument.
             "bend": _("pitch bend, one channel per note"),
+            # Translators: how quarter tones are sent to an instrument. MPE is the
+            # name of a MIDI standard.
+            "mpe": _("own bend for each note (MPE)"),
+            # Translators: how quarter tones are sent to an instrument.
+            "copies": _("chords play on several copies of the instrument"),
+            # Translators: how quarter tones are sent to an instrument.
+            "mono": _("quarter tones are right for one note at a time, not in chords"),
             # Translators: quarter tones are not sent to an instrument.
             "none": _("no quarter tones")}.get(route, route)
 

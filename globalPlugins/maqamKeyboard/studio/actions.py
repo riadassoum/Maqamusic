@@ -260,7 +260,7 @@ class Studio(TrackActions, ItemActions, TimeActions, NoteActions, FxActions, Fil
         self.sync.info.pop(fid, None)
         self.changed()
         # Translators: a plug-in crashed and can be loaded again.
-        self.say(_("{name} crashed. The rest goes on. Reload it from the plug-in list.").format(
+        self.say(_("{name} crashed. The rest goes on. Control Shift P loads it again.").format(
             name=f.name))
 
     def _fx_failed(self, f):

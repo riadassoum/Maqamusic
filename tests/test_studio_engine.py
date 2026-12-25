@@ -599,3 +599,46 @@ def test_a_computer_without_sound_is_told_so(tmp_path):
     bench = Bench(tmp_path, command=FAKE + ["--no-device"])
     assert len(bench.said) == 1 and bench.said[0].startswith("No sound device was found.")
     bench.close()
+
+
+def test_plugins_run_in_a_process_of_their_own(bench):
+    s = bench.studio
+    s.add_track("Oud", OUD)
+    s.add_fx(dict(VITAL, name="Vital"), tid=s.track_id)
+    bench.settle()
+    f = s.project.track(s.track_id).fx[0]
+    assert f.isolated and model.Fx.load({"desc": VITAL}).isolated
+    asked = []
+    ask = s.sync.ask
+    s.sync.ask = lambda method, params, done=None: asked.append((method, params)) or ask(
+        method, params, done)
+    s.reload_fx(f.id)
+    assert [p["isolated"] for m, p in asked if m == "fx.add"] == [True]
+    assert "less safe" in s.toggle_isolated(f.id)
+    built = model.Fx({"format": "builtin", "uid": "reverb", "name": "Reverb"})
+    s.project.track(s.track_id).fx.append(built)
+    s.history.commit("test")
+    bench.settle()
+    assert [p["isolated"] for m, p in asked if m == "fx.add"][-1] is False
+    assert "always runs inside" in s.toggle_isolated(built.id)
+
+
+def test_crashed_plugins_are_named_and_loaded_again_with_one_key(bench):
+    s = bench.studio
+    s.add_track("Oud", OUD)
+    bench.settle()
+    f = s.project.tracks[0].fx[0]
+    assert "running" in s.reload_crashed()
+    bench.ask("test.event", {"ev": "fx.crashed", "fx": f.id, "name": "x"})
+    bench.settle()
+    assert "%s crashed. The rest goes on. Control Shift P loads it again." % f.name in bench.said
+    assert f.name in s.reload_crashed()
+    bench.settle()
+    assert "not running" not in s.track_text()
+
+
+def test_every_route_for_quarter_tones_has_words(bench):
+    s = bench.studio
+    texts = [s.tuning_route_text(r) for r in s.TUNING_ROUTES]
+    assert len(set(texts)) == len(texts) and not set(texts) & set(s.TUNING_ROUTES)
+    assert "not in chords" in s.tuning_route_text("mono")

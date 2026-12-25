@@ -355,6 +355,8 @@ def table():
           _("Opens the parameters of the track's first plug-in.")),
         C("fx", _("Instrument presets"), "Alt+P", "window:instrument_presets", (),
           _("Opens the presets of the track's first plug-in.")),
+        C("fx", _("Load crashed plug-ins again"), "Ctrl+Shift+P", "studio:reload_crashed", (),
+          _("Starts every plug-in that is not running, with its last settings.")),
         C("fx", _("Search the computer for plug-ins"), "", "window:scan", (),
           _("Looks for VST3, CLAP and VST2 plug-ins. Each is tested in a separate program, so a "
             "bad one does no harm.")),
