@@ -369,3 +369,29 @@ def test_a_dll_of_the_wrong_kind_does_not_replace_a_working_one(env, tmp_path, d
     assert (base / "native" / "bass.dll").read_text() == "working"
     assert prov.install_from(str(tmp_path), base_dir=str(base), want="bass",
                              subdir="native32")["installed"] == ["bass.dll"]
+
+
+def test_the_engine_player_over_a_real_link(env):
+    from maqamKeyboard import enginelink
+    here = os.path.dirname(FAKE)
+    link = enginelink.EngineLink([sys.executable, "-u",
+                                  os.path.join(here, os.pardir, "fake_engine.py")])
+    try:
+        link.start_and_wait()
+        eng = env.mod.NATIVE.EngineInstrument(link)
+        found = eng.probe("C:/v/Vital.vst3")
+        assert found["ok"] and found["name"], eng.last_error
+        r = eng.load_instrument("C:/v/Vital.vst3", desc=found["desc"])
+        assert r, eng.last_error
+        assert r["params"] and r["params"][0]["name"]
+        p = eng.change_param(r["id"], r["params"][0]["index"], 0.25)
+        assert p["value"] == pytest.approx(0.25) and p["name"], eng.last_error
+        voice = eng.note_on(r["id"], 64, 100, cents=-50.0)
+        assert voice and eng.note_off(r["id"], 64, voice=voice)
+        state = eng.get_state(r["id"])
+        assert state and eng.set_state(r["id"], state), eng.last_error
+        fx = eng.fx_add("C:/v/Vital.vst3", desc=found["desc"])
+        assert fx, eng.last_error
+        assert eng.fx_params(fx["id"]) and eng.fx_remove(fx["id"])
+    finally:
+        link.stop(5)

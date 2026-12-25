@@ -568,6 +568,7 @@ class EngineInstrument(object):
         self.last_error = ""
         self._fx = itertools.count(1)
         self._chain = []
+        self._listed = {}           # plug-in -> its controls as last listed
 
     def is_alive(self):
         return bool(self.link.ready)
@@ -635,15 +636,18 @@ class EngineInstrument(object):
                 "unit": "", "display": p.get("text", ""), "value": p.get("value", 0.0)}
 
     def params(self, vid):
-        r = self._ask("fx.params", {"fx": vid})
-        return [self._as_param(p) for p in (r or {}).get("params", [])
-                if not p.get("hidden") and not p.get("readOnly")]
+        r = self._ask("fx.params", {"fx": vid, "from": 0, "count": 10000})
+        listed = [p for p in (r or {}).get("params", [])
+                  if not p.get("hidden") and not p.get("readOnly")]
+        self._listed[vid] = {p.get("index", 0): p for p in listed}
+        return [self._as_param(p) for p in listed]
 
     def change_param(self, vid, index, value):
-        r = self._ask("fx.param", {"fx": vid, "index": index, "value": value})
-        if r is None:
-            return None
-        return self._as_param(dict(r, index=index))
+        known = self._listed.get(vid, {}).get(index, {})
+        # the engine prefers a control's lasting id to its position
+        which = {"param": known["id"]} if known.get("id") else {"index": index}
+        r = self._ask("fx.param", dict(which, fx=vid, value=value))
+        return None if r is None else self._as_param(dict(known, **dict(r, index=index)))
 
     def programs(self, vid):
         return list((self._ask("fx.presets", {"fx": vid}) or {}).get("presets", []))
