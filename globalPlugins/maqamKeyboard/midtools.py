@@ -92,6 +92,19 @@ def describe_tracks(score):
 # Track operations (all return a NEW score so the original is never mutated)
 # ---------------------------------------------------------------------------
 
+def _copy_header(score, new):
+    """Carry over what belongs to the piece rather than to one track."""
+    if getattr(score, "time_signatures", None):
+        new.time_signatures = [_score.TimeSignature(t.tick, t.numerator, t.denominator)
+                               for t in score.time_signatures]
+    new.title = getattr(score, "title", "")
+    new.maqam = getattr(score, "maqam", "")
+
+
+def _is_drums(track):
+    return getattr(track, "is_percussion", False) or getattr(track, "channel", 0) == 9
+
+
 def _clone_score(score):
     new = _score.Score(ticks_per_quarter=getattr(score, "ticks_per_quarter", 480))
     try:
@@ -100,11 +113,14 @@ def _clone_score(score):
             new.tempos = [_score.TempoEvent(te.tick, te.bpm) for te in tempos]
     except Exception:
         pass
+    _copy_header(score, new)
     for tr in score.tracks:
         nt = new.new_track(name=getattr(tr, "name", ""),
                            program=getattr(tr, "program", 0),
                            channel=getattr(tr, "channel", 0))
         nt.is_percussion = getattr(tr, "is_percussion", False)
+        nt.pan = getattr(tr, "pan", 0.0)
+        nt.bank = getattr(tr, "bank", 0)
         for n in tr.notes:
             nt.add(n.copy())
         nt.sort()
@@ -155,17 +171,34 @@ def merge_tracks(score, indices=None, name="Merged"):
             new.tempos = [_score.TempoEvent(te.tick, te.bpm) for te in tempos]
     except Exception:
         pass
+    _copy_header(score, new)
+    drums = []
     if indices is None:
-        indices = list(range(len(score.tracks)))
+        # Drum numbers are not pitches: merged into a melody they would sound as
+        # low notes, so the drums stay together on a track of their own.
+        drums = [i for i, t in enumerate(score.tracks) if _is_drums(t)]
+        indices = [i for i in range(len(score.tracks)) if i not in drums]
+        if not indices:
+            indices, drums = drums, []
     prog = 0
     if indices and 0 <= indices[0] < len(score.tracks):
         prog = score.tracks[indices[0]].program
     merged = new.new_track(name=name, program=prog)
+    if indices and all(0 <= i < len(score.tracks) and _is_drums(score.tracks[i])
+                       for i in indices):
+        merged.channel, merged.is_percussion = 9, True
     for i in indices:
         if 0 <= i < len(score.tracks):
             for n in score.tracks[i].notes:
                 merged.add(n.copy())
     merged.sort()
+    if drums:
+        kit = new.new_track(name="Drums", program=score.tracks[drums[0]].program, channel=9)
+        kit.is_percussion = True
+        for i in drums:
+            for n in score.tracks[i].notes:
+                kit.add(n.copy())
+        kit.sort()
     return new
 
 
@@ -179,6 +212,7 @@ def split_by_channel(score):
             new.tempos = [_score.TempoEvent(te.tick, te.bpm) for te in tempos]
     except Exception:
         pass
+    _copy_header(score, new)
     by_channel = {}
     for tr in score.tracks:
         for n in tr.notes:
@@ -218,7 +252,7 @@ def describe_tempo(score):
         return "No tempo information."
     if len(tm) == 1:
         return "Tempo: %d beats per minute." % int(round(tm[0][1]))
-    parts = ["The tempo changes %d times:" % len(tm)]
+    parts = ["The tempo changes %d time%s:" % (len(tm) - 1, "" if len(tm) == 2 else "s")]
     for tick, bpm, secs in tm:
         parts.append("%d BPM at %.0f seconds" % (int(round(bpm)), secs))
     return " ".join(parts)
@@ -227,7 +261,7 @@ def describe_tempo(score):
 def ambitus(score):
     """The overall pitch range of the whole piece as (low_name, high_name,
     semitone_span)."""
-    notes = score.all_notes()
+    notes = score.pitched_notes()
     if not notes:
         return (None, None, 0)
     lo = min(notes, key=lambda n: n.pitch_midi)
@@ -243,7 +277,7 @@ def estimate_tonic(score):
     """A best-guess tonic for the whole piece: the most common pitch class by
     total duration, biased toward the final and lowest notes (which in maqam
     music usually mark the tonic). Returns (midi, name) or (None, None)."""
-    notes = score.all_notes()
+    notes = score.pitched_notes()
     if not notes:
         return (None, None)
     weight = {}

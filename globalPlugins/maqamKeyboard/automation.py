@@ -87,7 +87,7 @@ class AutomationLane(object):
         pts = self.points
         if not pts:
             return self.default
-        if t <= pts[0].time:
+        if t < pts[0].time:
             return pts[0].value
         if t >= pts[-1].time:
             return pts[-1].value
@@ -97,8 +97,9 @@ class AutomationLane(object):
         for i in range(len(pts) - 1):
             a = pts[i]
             b = pts[i + 1]
-            if a.time <= t <= b.time:
-                if a.shape == HOLD or b.time == a.time:
+            # the end belongs to the next point, so a held value steps on time
+            if a.time <= t < b.time:
+                if a.shape == HOLD:
                     return a.value
                 frac = (t - a.time) / (b.time - a.time)
                 if a.shape == EASE:

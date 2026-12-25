@@ -157,11 +157,11 @@ def _estimate_pitches(peaks):
     return chosen
 
 
-def _freq_to_midi_cents(freq):
+def _freq_to_midi_cents(freq, a4=440.0):
     """Convert a frequency to (midi_note, cents_offset in -50..50)."""
     if freq <= 0:
         return 69, 0
-    midi_f = 69.0 + 12.0 * math.log(freq / 440.0, 2.0)
+    midi_f = 69.0 + 12.0 * math.log(freq / float(a4), 2.0)
     midi = int(round(midi_f))
     cents = int(round((midi_f - midi) * 100.0))
     # keep cents in a tidy range
@@ -234,8 +234,7 @@ def transcribe_file(path, a4=440.0, maqam_mode=True, progress=None,
 
     # global magnitude reference for adaptive thresholds
     # (one quick pass to find a robust peak level)
-    active_tracks = []     # currently sounding _NoteTrack objects, keyed below
-    active_by_midi = {}    # midi -> _NoteTrack
+    sounding = []          # _NoteTrack objects still being followed
     finished = []          # completed _NoteTrack objects
 
     # rough overall loudness for a velocity scale
@@ -252,7 +251,7 @@ def transcribe_file(path, a4=440.0, maqam_mode=True, progress=None,
         for s in frame:
             energy += s * s
         rms = math.sqrt(energy / FRAME_SIZE)
-        present_midis = set()
+        taken = set()
         if rms > rms_gate:
             # we only look for peaks up to a bit above MAX_FREQ, so only compute
             # magnitudes for that part of the spectrum (big speed-up)
@@ -273,23 +272,33 @@ def transcribe_file(path, a4=440.0, maqam_mode=True, progress=None,
                     for (freq, sal) in pitches:
                         if sal < floor:
                             continue
-                        midi, cents = _freq_to_midi_cents(freq)
+                        midi, cents = _freq_to_midi_cents(freq, a4)
                         if midi < 21 or midi > 108:
                             continue
-                        present_midis.add(midi)
-                        tr = active_by_midi.get(midi)
+                        # Follow a note by how near its pitch is, not by its
+                        # semitone: a quarter tone lies on the border between two
+                        # semitones, so it flickered from one to the other and
+                        # both halves were thrown away as too short.
+                        tr = None
+                        near = 45.0
+                        for cand in sounding:
+                            if id(cand) in taken:
+                                continue
+                            d = abs(1200.0 * math.log(freq * cand.n / cand.freq_sum, 2.0))
+                            if d < near:
+                                near, tr = d, cand
                         if tr is None:
                             tr = _NoteTrack(midi, cents, fi, sal)
                             tr.freq_sum = freq
-                            active_by_midi[midi] = tr
+                            sounding.append(tr)
                         else:
                             tr.update(cents, fi, sal, freq)
+                        taken.add(id(tr))
         # close tracks that didn't appear in this frame (with a 1-frame grace)
-        for midi in list(active_by_midi.keys()):
-            tr = active_by_midi[midi]
-            if midi not in present_midis and (fi - tr.last_frame) >= 2:
+        for tr in list(sounding):
+            if (fi - tr.last_frame) >= 2:
                 finished.append(tr)
-                del active_by_midi[midi]
+                sounding.remove(tr)
 
         if fi % 16 == 0:
             if should_cancel is not None:
@@ -311,7 +320,7 @@ def transcribe_file(path, a4=440.0, maqam_mode=True, progress=None,
             _time.sleep(0.0005)
 
     # flush remaining
-    for tr in active_by_midi.values():
+    for tr in sounding:
         finished.append(tr)
 
     # collect finished note tracks into (start_s, dur_s, midi, cents, vel) tuples,
@@ -330,7 +339,7 @@ def transcribe_file(path, a4=440.0, maqam_mode=True, progress=None,
         avg_freq = (tr.freq_sum / tr.n) if tr.n else 0.0
         if avg_freq <= 0:
             continue
-        midi, cents = _freq_to_midi_cents(avg_freq)
+        midi, cents = _freq_to_midi_cents(avg_freq, a4)
         if not maqam_mode:
             cents = 0
         vel = int(max(1, min(127, 40 + 60 * (tr.vel_sum / tr.n) / (max_frame_mag + 1e-9) * 8)))
@@ -360,7 +369,9 @@ def transcribe_file(path, a4=440.0, maqam_mode=True, progress=None,
         except Exception:
             tempo_bpm = 120.0
 
-    # build the score at the detected tempo
+    # Build the score at the detected tempo, rounded first: ticks counted at 100.4
+    # and played back at 100 drifted by more than a second every five minutes.
+    tempo_bpm = float(int(round(tempo_bpm)))
     score = _score_mod.Score()
     try:
         score.set_tempo(int(round(tempo_bpm)))

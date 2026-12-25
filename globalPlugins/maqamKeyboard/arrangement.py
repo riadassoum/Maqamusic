@@ -45,14 +45,15 @@ class Clip(object):
     @classmethod
     def from_score_range(cls, score, start_tick, end_tick, track_index=0, name=""):
         """Capture the notes of one track between two ticks into a clip, with
-        their starts made relative to start_tick."""
+        their starts made relative to start_tick. The clip keeps the length of the
+        range even when a note rings past its end, so loops stay on the bar."""
         clip = cls(name=name, length_ticks=end_tick - start_tick)
         if track_index < len(score.tracks):
             for n in score.tracks[track_index].notes:
                 if start_tick <= n.start < end_tick:
                     c = n.copy()
                     c.start = n.start - start_tick
-                    clip.add_note(c)
+                    clip.notes.append(c)
         return clip
 
     def copy(self):
@@ -94,6 +95,12 @@ class Arrangement(object):
         self.regions = []                # list[Region]
         self.sections = []               # list[Section]
         self.tempo_bpm = 120.0
+        self.source = None               # Score whose track settings to reuse
+
+    def copy_track_settings(self, score):
+        """Give the flattened tracks the names, instruments, channels and pans of
+        this score's tracks, index by index, and its time signatures."""
+        self.source = score
 
     # -- clips -----------------------------------------------------------
     def add_clip(self, clip):
@@ -136,7 +143,7 @@ class Arrangement(object):
             at_tick = section.end_tick
         offset = at_tick - section.start_tick
         new_regions = []
-        for r in self.regions:
+        for r in list(self.regions):     # place() adds to the list being read
             if section.start_tick <= r.start_tick < section.end_tick:
                 new_regions.append(self.place(r.clip, r.start_tick + offset,
                                               r.track_index, r.loops, r.gain))
@@ -166,7 +173,17 @@ class Arrangement(object):
             max_track = max(max_track, r.track_index)
         tracks = []
         for i in range(max_track + 1):
-            tracks.append(score.new_track(name="Track %d" % (i + 1)))
+            tr = score.new_track(name="Track %d" % (i + 1))
+            if self.source is not None and i < len(self.source.tracks):
+                src = self.source.tracks[i]
+                tr.name = src.name or tr.name
+                tr.program, tr.bank = src.program, src.bank
+                tr.channel, tr.pan = src.channel, src.pan
+                tr.is_percussion = src.is_percussion
+            tracks.append(tr)
+        if self.source is not None and self.source.time_signatures:
+            score.time_signatures = [_score.TimeSignature(t.tick, t.numerator, t.denominator)
+                                     for t in self.source.time_signatures]
         for r in self.regions:
             tr = tracks[r.track_index]
             for loop in range(r.loops):

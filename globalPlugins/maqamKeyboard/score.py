@@ -25,6 +25,8 @@ later versions can build on them without churn. Nothing here touches audio or
 NVDA; it is pure data + a few helpers, and is safe to import anywhere.
 """
 
+import math
+
 # A quarter note is divided into this many ticks internally. 480 is the common
 # MIDI resolution (PPQN) and divides cleanly by 2,3,4,5,6,8 for tuplets.
 TICKS_PER_QUARTER = 480
@@ -114,7 +116,8 @@ class Note(object):
 class Track(object):
     """A sequence of notes plus its instrument and name. Roughly a MIDI track or
     a staff in notation."""
-    __slots__ = ("name", "program", "channel", "notes", "is_percussion", "pan")
+    __slots__ = ("name", "program", "channel", "notes", "is_percussion", "pan",
+                 "bank")
 
     def __init__(self, name="", program=0, channel=0, is_percussion=False):
         self.name = name
@@ -123,6 +126,7 @@ class Track(object):
         self.notes = []                  # list of Note, kept sorted by start
         self.is_percussion = bool(is_percussion)
         self.pan = 0.0                   # stereo pan -1..+1 (CC10); 0 = centre
+        self.bank = 0                    # bank select (CC0) chosen with program
 
     def add(self, note):
         self.notes.append(note)
@@ -136,6 +140,13 @@ class Track(object):
     def __repr__(self):
         return "Track(%r program=%d notes=%d)" % (self.name, self.program,
                                                   len(self.notes))
+
+
+def default_channel(index):
+    """The MIDI channel for the index-th melodic track. Channel 9 is skipped:
+    General MIDI plays it as drums, so a tenth layer used to turn into a kit."""
+    ch = index % 15
+    return ch + 1 if ch >= 9 else ch
 
 
 class TempoEvent(object):
@@ -182,7 +193,7 @@ class Score(object):
 
     def new_track(self, name="", program=0, channel=None):
         if channel is None:
-            channel = len(self.tracks) % 16
+            channel = default_channel(len(self.tracks))
         t = Track(name=name, program=program, channel=channel)
         self.tracks.append(t)
         return t
@@ -215,6 +226,14 @@ class Score(object):
         notes = []
         for t in self.tracks:
             notes.extend(t.notes)
+        notes.sort(key=lambda n: (n.start, n.pitch_midi))
+        return notes
+
+    def pitched_notes(self):
+        """all_notes() without percussion, whose numbers name drums, not
+        pitches. Use this for ranges, tonics and maqam analysis."""
+        notes = [n for t in self.tracks
+                 if not (t.is_percussion or t.channel == 9) for n in t.notes]
         notes.sort(key=lambda n: (n.start, n.pitch_midi))
         return notes
 
@@ -305,10 +324,12 @@ class Score(object):
         }
         if not notes:
             return stats
-        lo = min(notes, key=lambda n: n.pitch_midi * 100.0 + n.cents)
-        hi = max(notes, key=lambda n: n.pitch_midi * 100.0 + n.cents)
-        stats["lowest"] = midi_to_name(lo.pitch_midi, lo.cents)
-        stats["highest"] = midi_to_name(hi.pitch_midi, hi.cents)
+        pitched = self.pitched_notes()
+        if pitched:
+            lo = min(pitched, key=lambda n: n.pitch_midi * 100.0 + n.cents)
+            hi = max(pitched, key=lambda n: n.pitch_midi * 100.0 + n.cents)
+            stats["lowest"] = midi_to_name(lo.pitch_midi, lo.cents)
+            stats["highest"] = midi_to_name(hi.pitch_midi, hi.cents)
         stats["microtonal_notes"] = sum(1 for n in notes if abs(n.cents) > 5.0)
         total_beats = sum(n.duration for n in notes) / float(self.ticks_per_quarter)
         stats["avg_note_beats"] = total_beats / len(notes)
@@ -349,6 +370,46 @@ def midi_to_name(pitch_midi, cents=0.0):
     return name
 
 
+def split_voices(notes):
+    """Lay notes out as voices for written music. A voice is a list of chords in
+    time order, none overlapping the next; a chord is (start, duration, [notes])
+    and holds notes that begin and end together."""
+    chords = {}
+    for n in notes:
+        chords.setdefault((n.start, max(1, n.duration)), []).append(n)
+    voices = []
+    for (start, dur), group in sorted(chords.items(), key=lambda kv: (kv[0][0], -kv[0][1])):
+        group.sort(key=lambda n: n.pitch_midi * 100 + n.cents)
+        for v in voices:
+            if v[-1][0] + v[-1][1] <= start:
+                break
+        else:
+            v = []
+            voices.append(v)
+        v.append((start, dur, group))
+    return voices
+
+
+# Quarter-tone spelling, by quarter steps above C: (letter, alteration in
+# semitones). Neutral notes are written half-flat of the upper
+# natural (E half-flat, B half-flat), as Arabic music writes them, unless the
+# lower natural is a quarter away and the upper one is not.
+_QUARTER_SPELLING = [
+    ("C", 0), ("C", .5), ("C", 1), ("D", -.5), ("D", 0), ("D", .5),
+    ("D", 1), ("E", -.5), ("E", 0), ("E", .5), ("F", 0), ("F", .5),
+    ("F", 1), ("G", -.5), ("G", 0), ("G", .5), ("G", 1), ("A", -.5),
+    ("A", 0), ("A", .5), ("A", 1), ("B", -.5), ("B", 0), ("B", .5)]
+
+
+def spell_pitch(pitch_midi, cents):
+    """(letter, alteration, octave, rest) for a note: the alteration is a whole
+    or half number of semitones, and rest is what is left over, in cents."""
+    total = pitch_midi * 100.0 + cents
+    q = int(math.floor(total / 50.0 + 0.5))
+    letter, alter = _QUARTER_SPELLING[q % 24]
+    return letter, alter, q // 24 - 1, total - q * 50.0
+
+
 def quantize_tick(tick, grid):
     """Snap a tick to the nearest grid division (grid in ticks). For an editor's
     note-entry quantization."""
@@ -361,7 +422,6 @@ def freq_to_midi_cents(freq, a4=440.0):
     """Convert a frequency to (nearest_midi_key, cents_offset). The inverse of
     Note.frequency — used to bring real played pitches (including quarter tones)
     into the Score model. Returns cents in roughly [-50, +50]."""
-    import math
     if freq <= 0:
         return 69, 0.0
     midi_float = 69.0 + 12.0 * math.log(freq / a4, 2.0)
@@ -374,7 +434,8 @@ def freq_to_midi_cents(freq, a4=440.0):
 def recording_to_score(recorded, gm_program=0, default_dur_seconds=0.4,
                        tempo_bpm=120.0, a4=440.0):
     """Turn the keyboard's recording — a list of (time_seconds, instrument, freq)
-    tuples — into a Score. This is the bridge from the existing 'record what I
+    tuples — into a Score. Percussion-kit hits are recorded with ("drum", key) in
+    place of the frequency; they go to a percussion track of their own. This is the bridge from the existing 'record what I
     play' feature to the full music model, so a recording can be exported to a
     MIDI file (via midifile.write_midi) or opened in the future editor.
 
@@ -391,7 +452,10 @@ def recording_to_score(recorded, gm_program=0, default_dur_seconds=0.4,
     def sec_to_ticks(s):
         return int(round((s / sec_per_quarter) * tpq))
 
-    events = sorted(recorded, key=lambda e: e[0])
+    events = []
+    hits = []
+    for e in sorted(recorded, key=lambda e: e[0]):
+        (hits if isinstance(e[2], (tuple, list)) else events).append(e)
     n = len(events)
     for idx in range(n):
         t_sec, _inst, freq = events[idx]
@@ -405,5 +469,13 @@ def recording_to_score(recorded, gm_program=0, default_dur_seconds=0.4,
         key, cents = freq_to_midi_cents(freq, a4)
         track.add(Note(key, start, dur, velocity=100, cents=cents))
     track.sort()
+    if hits:
+        drums = Track(name="Drums", channel=9, is_percussion=True)
+        for t_sec, _inst, hit in hits:
+            drums.add(Note(max(0, min(127, int(hit[1]))), sec_to_ticks(t_sec),
+                           max(1, sec_to_ticks(0.1)), velocity=100, channel=9))
+        score.add_track(drums)
+        if not events:
+            score.tracks.remove(track)
     return score
 

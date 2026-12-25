@@ -211,8 +211,13 @@ def apply_to_score(score, mixer, automation=None, score_module=None):
     new = score_module.Score(ticks_per_quarter=getattr(score, "ticks_per_quarter", 480))
     try:
         tempos = getattr(score, "tempos", None)
-        if tempos and getattr(tempos[0], "bpm", None):
-            new.set_tempo(tempos[0].bpm)
+        if tempos:
+            new.tempos = [score_module.TempoEvent(t.tick, t.bpm) for t in tempos]
+        if score.time_signatures:
+            new.time_signatures = [
+                score_module.TimeSignature(t.tick, t.numerator, t.denominator)
+                for t in score.time_signatures]
+        new.title, new.maqam = score.title, score.maqam
     except Exception:
         pass
 
@@ -232,7 +237,10 @@ def apply_to_score(score, mixer, automation=None, score_module=None):
         chan_gain = tinfo["gain"] * master_gain
         lane = _vol_lane_for(ti)
         nt = new.new_track(name=getattr(tr, "name", ""),
-                           program=getattr(tr, "program", 0))
+                           program=getattr(tr, "program", 0),
+                           channel=getattr(tr, "channel", 0))
+        nt.is_percussion = getattr(tr, "is_percussion", False)
+        nt.bank = getattr(tr, "bank", 0)
         # carry the channel's stereo position onto the track so it is actually
         # heard. The strip stores pan as -1..+1; combine it with the master pan
         # (also -1..+1) and clamp. This is what makes panning audible now.
@@ -242,7 +250,7 @@ def apply_to_score(score, mixer, automation=None, score_module=None):
                 if getattr(s, "track_index", None) == ti:
                     strip_pan = float(getattr(s, "pan", 0.0))
                     break
-            combined = strip_pan + float(master_pan)
+            combined = float(getattr(tr, "pan", 0.0)) + strip_pan + float(master_pan)
             nt.pan = -1.0 if combined < -1.0 else (1.0 if combined > 1.0 else combined)
         except Exception:
             pass

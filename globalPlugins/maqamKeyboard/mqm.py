@@ -48,7 +48,9 @@ FORMAT (by example):
 A track header line is:
     [track "NAME" program=P channel=C pan=X percussion]
 where NAME is quoted, and program/channel/pan are optional (defaults 0/next/0.0);
-the word `percussion` (or `drums`) marks a drum track.
+the word `percussion` (or `drums`) marks a drum track. bank=B appears when an
+instrument comes from another bank. Inside a name or a title a double quote, a
+hash and a backslash are written with a backslash before them.
 
 This module has no dependencies beyond the Score model and the standard library,
 so it runs inside NVDA's frozen Python.
@@ -161,6 +163,23 @@ def program_for_name(text):
     return None
 
 
+def _number(value, places):
+    """A number without needless zeros: 120, -50, 33.333333."""
+    text = ("%.*f" % (places, value)).rstrip("0").rstrip(".")
+    return "0" if text in ("-0", "") else text
+
+
+def _escape(text):
+    """Free text on one line, safe between quotes and from comment stripping."""
+    text = " ".join(str(text).split())
+    return text.replace("\\", "\\\\").replace('"', '\\"').replace("#", "\\#")
+
+
+def _unescape(text):
+    # any other backslash is left alone: older files wrote names as they were
+    return re.sub(r'\\([\\"#])', r"\1", text)
+
+
 # ---- serialise: Score -> mqm text -------------------------------------------
 def dumps(score, note_names=True):
     """Serialise a Score to .mqm text. If note_names is True, pitches are written
@@ -172,26 +191,25 @@ def dumps(score, note_names=True):
     lines = []
     lines.append("# Maqamusic file (.mqm) — edit freely; re-save to MIDI when done.")
     if getattr(score, "title", ""):
-        lines.append("@title %s" % score.title)
+        lines.append("@title %s" % _escape(score.title))
     if getattr(score, "maqam", ""):
-        lines.append("@maqam %s" % score.maqam)
+        lines.append("@maqam %s" % _escape(score.maqam))
     lines.append("@ppq %d" % score.ticks_per_quarter)
     for te in getattr(score, "tempos", []) or []:
-        # write tempo with up to 3 decimals but trim trailing zeros
-        bpm = ("%.3f" % te.bpm).rstrip("0").rstrip(".")
-        lines.append("@tempo %d %s" % (te.tick, bpm))
+        lines.append("@tempo %d %s" % (te.tick, _number(te.bpm, 6)))
     for ts in getattr(score, "time_signatures", []) or []:
         lines.append("@timesig %d %d/%d" % (ts.tick, ts.numerator, ts.denominator))
     lines.append("")
 
     for tr in score.tracks:
-        header = ['[track "%s"' % (tr.name or "")]
+        header = ['[track "%s"' % _escape(tr.name or "")]
         header.append("program=%d" % tr.program)
         header.append("channel=%d" % tr.channel)
         # pan only if not centred, to keep the file tidy (0.0 is the default)
         if abs(getattr(tr, "pan", 0.0)) > 1e-6:
-            pan = ("%.3f" % tr.pan).rstrip("0").rstrip(".")
-            header.append("pan=%s" % pan)
+            header.append("pan=%s" % _number(tr.pan, 6))
+        if getattr(tr, "bank", 0):
+            header.append("bank=%d" % tr.bank)
         perc = bool(getattr(tr, "is_percussion", False))
         if perc:
             header.append("percussion")
@@ -214,11 +232,8 @@ def dumps(score, note_names=True):
             parts = [str(n.start), str(n.duration), pitch, str(n.velocity)]
             opts = []
             if abs(getattr(n, "cents", 0.0)) > 1e-6:
-                c = ("%+.2f" % n.cents).rstrip("0").rstrip(".")
-                # keep the sign even if trimmed to an int
-                if c in ("+", "-"):
-                    c = "%+d" % int(round(n.cents))
-                opts.append("cents=%s" % c)
+                c = _number(n.cents, 6)
+                opts.append("cents=%s%s" % ("" if c[0] == "-" else "+", c))
             if n.channel != tr.channel:
                 opts.append("ch=%d" % n.channel)
             if getattr(n, "tied", False):
@@ -241,9 +256,13 @@ def _strip_comment(line):
     the start of the line or preceded by whitespace — this way a sharp in a note
     name (A#4) is NOT mistaken for a comment. A '#' inside the quoted track name is
     also preserved."""
-    in_q = False
+    in_q = escaped = False
     for i, ch in enumerate(line):
-        if ch == '"':
+        if escaped:              # \" does not close the name, \# is a hash
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch == '"':
             in_q = not in_q
         elif ch == "#" and not in_q:
             # comment only if at line start or after whitespace
@@ -252,7 +271,9 @@ def _strip_comment(line):
     return line
 
 
-_TRACK_RE = re.compile(r'^\[track\s+"([^"]*)"(.*)\]\s*$')
+_TRACK_RE = re.compile(r'^\[track\s+"((?:[^"\\]|\\.)*)"(.*)\]\s*$', re.IGNORECASE)
+# files from before names were escaped may end one with a bare backslash
+_TRACK_RE_OLD = re.compile(r'^\[track\s+"([^"]*)"(.*)\]\s*$', re.IGNORECASE)
 
 
 def loads(text):
@@ -265,7 +286,7 @@ def loads(text):
     cur = None                 # current Track being filled
     saw_ppq = False
     lineno = 0
-    for raw in text.splitlines():
+    for raw in text.lstrip(u"\ufeff").splitlines():
         lineno += 1
         line = _strip_comment(raw).rstrip()
         if not line.strip():
@@ -278,10 +299,13 @@ def loads(text):
                 saw_ppq = True
             continue
         # track header
-        mt = _TRACK_RE.match(s)
+        mt = _TRACK_RE.match(s) or _TRACK_RE_OLD.match(s)
         if mt:
             cur = _parse_track_header(score, mt, lineno)
             continue
+        if s.startswith("["):
+            raise MqmError("line %d: a track line looks like [track \"Name\" program=0]"
+                           % lineno)
         # otherwise, a note line belonging to the current track
         if cur is None:
             raise MqmError("line %d: note before any [track] header" % lineno)
@@ -303,21 +327,28 @@ def _parse_directive(score, s, lineno):
     key = parts[0].lower()
     try:
         if key == "@title":
-            score.title = s[len("@title"):].strip()
+            score.title = _unescape(s[len("@title"):].strip())
         elif key == "@maqam":
-            score.maqam = s[len("@maqam"):].strip()
+            score.maqam = _unescape(s[len("@maqam"):].strip())
         elif key == "@ppq":
-            score.ticks_per_quarter = int(parts[1])
+            ppq = int(parts[1])
+            if ppq < 1:
+                raise ValueError
+            score.ticks_per_quarter = ppq
         elif key == "@tempo":
             tick = int(parts[1])
             bpm = float(parts[2])
+            if tick < 0 or not 1.0 <= bpm <= 10000.0:    # also refuses nan
+                raise ValueError
             score.tempos.append(_score.TempoEvent(tick, bpm))
             score.tempos.sort(key=lambda e: e.tick)
         elif key == "@timesig":
             tick = int(parts[1])
-            num, den = parts[2].split("/")
+            num, den = [int(x) for x in parts[2].split("/")]
+            if tick < 0 or num < 1 or den < 1:
+                raise ValueError
             score.time_signatures.append(
-                _score.TimeSignature(tick, int(num), int(den)))
+                _score.TimeSignature(tick, num, den))
             score.time_signatures.sort(key=lambda e: e.tick)
         # unknown @directives are ignored on purpose (forward compatibility)
     except (IndexError, ValueError):
@@ -325,10 +356,11 @@ def _parse_directive(score, s, lineno):
 
 
 def _parse_track_header(score, match, lineno):
-    name = match.group(1)
+    name = _unescape(match.group(1))
     rest = match.group(2) or ""
     program = 0
-    channel = len(score.tracks) % 16
+    channel = None
+    bank = 0
     pan = 0.0
     perc = False
     for tok in rest.split():
@@ -343,13 +375,23 @@ def _parse_track_header(score, match, lineno):
                     program = int(v)
                 elif k == "channel":
                     channel = int(v)
+                    if not 0 <= channel <= 15:
+                        raise ValueError
+                elif k == "bank":
+                    bank = max(0, min(127, int(v)))
                 elif k == "pan":
                     pan = float(v)
+                    if pan != pan:
+                        raise ValueError
             except ValueError:
                 raise MqmError("line %d: bad track field '%s'" % (lineno, tok))
+    if channel is None:
+        channel = 9 if perc else _score.default_channel(len(score.tracks))
+    program = max(0, min(127, program))
     tr = _score.Track(name=name, program=program, channel=channel,
                       is_percussion=perc)
     tr.pan = max(-1.0, min(1.0, pan))
+    tr.bank = bank
     score.tracks.append(tr)
     return tr
 
@@ -365,12 +407,15 @@ def _parse_note_line(track, s, lineno):
     except ValueError:
         raise MqmError("line %d: start and duration must be whole numbers (ticks)"
                        % lineno)
+    if start < 0:
+        raise MqmError("line %d: a note can't start before 0" % lineno)
+    dur = max(1, dur)
     pitch = _parse_pitch(toks[2], lineno)
     velocity = 100
     idx = 3
     # optional velocity (a bare number in the 4th column)
     if idx < len(toks) and re.match(r"^\d+$", toks[idx]):
-        velocity = int(toks[idx])
+        velocity = max(1, min(127, int(toks[idx])))
         idx += 1
     cents = 0.0
     channel = track.channel
@@ -379,14 +424,18 @@ def _parse_note_line(track, s, lineno):
         tl = tok.lower()
         if tl == "tied":
             tied = True
-        elif tok.startswith("cents=") or tok.startswith("Cents="):
+        elif tl.startswith("cents="):
             try:
                 cents = float(tok.split("=", 1)[1])
+                if not -12800 <= cents <= 12800:
+                    raise ValueError
             except ValueError:
                 raise MqmError("line %d: bad cents value '%s'" % (lineno, tok))
         elif tl.startswith("ch="):
             try:
                 channel = int(tok.split("=", 1)[1])
+                if not 0 <= channel <= 15:
+                    raise ValueError
             except ValueError:
                 raise MqmError("line %d: bad channel '%s'" % (lineno, tok))
         # unknown options ignored for forward compatibility

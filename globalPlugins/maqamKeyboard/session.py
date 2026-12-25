@@ -74,7 +74,8 @@ class Layer(object):
         n = len(evs)
         for i in range(n):
             t_sec, freq, vel, dur = evs[i]
-            start = sec_to_ticks(t_sec)
+            # a note played just before an aligned clock starts has a time below 0
+            start = max(0, sec_to_ticks(t_sec))
             if dur is not None:
                 dur_sec = max(0.05, dur)
             elif i + 1 < n:
@@ -104,7 +105,7 @@ class Session(object):
         self.tempo_bpm = tempo_bpm
         self.a4 = a4
         self.state = IDLE
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()   # start_overdub() may call start_first_layer()
         self._clock_start = None       # perf_counter when the transport started
         self._capture = None           # the Layer currently being recorded
         self._count_in_beats = 0
@@ -186,9 +187,10 @@ class Session(object):
         layer is being captured."""
         if self.state not in (RECORDING, OVERDUBBING):
             return
-        if self._capture is None:
+        capture = self._capture        # stop() may clear it from another thread
+        if capture is None:
             return
-        self._capture.add_event(self.now(), freq, velocity, duration)
+        capture.add_event(self.now(), freq, velocity, duration)
 
     # ---- stop: commit any captured layer, return to idle ----
     def stop(self):

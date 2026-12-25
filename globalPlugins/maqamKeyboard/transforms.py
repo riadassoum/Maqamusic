@@ -25,6 +25,7 @@ Highlights:
 Pure standard library; depends on score.py and maqamat.py.
 """
 
+import math
 import random
 
 try:
@@ -39,14 +40,46 @@ except Exception:                       # pragma: no cover
 # Pitch transforms
 # ---------------------------------------------------------------------------
 
+def _skip(track, index, tracks):
+    """Should a pitch transform pass this track by? Percussion is only touched
+    when asked for by index: its note numbers choose drums."""
+    if tracks is not None:
+        return index not in tracks
+    return track.is_percussion or track.channel == 9
+
+
+def _set_pitch(note, abs_cents):
+    """Place a note at an absolute pitch in cents, spelled so that a quarter tone
+    reads as the note above, half-flat. Out-of-range pitches move by octaves."""
+    while abs_cents < 0:
+        abs_cents += 1200.0
+    while abs_cents > 12700:
+        abs_cents -= 1200.0
+    key = int(math.floor(abs_cents / 100.0 + 0.5))
+    if key > 127:
+        key = 127
+    note.pitch_midi, note.cents = key, abs_cents - key * 100.0
+
+
 def transpose(score, semitones, tracks=None):
     """Move every note (or only the given track indices) by a number of
-    semitones. Quarter-tone offsets ride along unchanged."""
+    semitones. Quarter-tone offsets ride along unchanged. A fractional number
+    moves by quarter tones or finer; notes pushed out of MIDI range fold back by
+    octaves instead of piling up on the last key."""
+    whole = int(math.floor(semitones + 0.5))
+    fine = (semitones - whole) * 100.0
     for ti, tr in enumerate(score.tracks):
-        if tracks is not None and ti not in tracks:
+        if _skip(tr, ti, tracks):
             continue
         for n in tr.notes:
-            n.pitch_midi = max(0, min(127, n.pitch_midi + semitones))
+            key = n.pitch_midi + whole
+            while key > 127:
+                key -= 12
+            while key < 0:
+                key += 12
+            n.pitch_midi = key
+            if fine:
+                _set_pitch(n, key * 100.0 + n.cents + fine)
     return score
 
 
@@ -93,27 +126,14 @@ def retune_to_maqam(score, maqam_name, tonic_midi, tracks=None):
     tonic_cents = tonic_midi * 100.0
     moved = 0
     for ti, tr in enumerate(score.tracks):
-        if tracks is not None and ti not in tracks:
+        if _skip(tr, ti, tracks):
             continue
         for n in tr.notes:
             cur = n.pitch_midi * 100.0 + n.cents
             target = _nearest_scale_pitch(cur, tonic_cents, degrees)
-            # Choose a key+cents spelling for this pitch that lands cents in
-            # [-50, +50) so a quarter tone reads as "<natural> half-flat" (key on
-            # the natural, minus 50) rather than "<flat> half-sharp". The pitch
-            # is identical either way.
-            new_key = int(round(target / 100.0))
-            new_cents = target - new_key * 100.0
-            if new_cents >= 50.0:
-                new_key += 1
-                new_cents -= 100.0
-            elif new_cents < -50.0:
-                new_key -= 1
-                new_cents += 100.0
-            if new_key != n.pitch_midi or abs(new_cents - n.cents) > 1:
+            if abs(target - cur) > 1:
                 moved += 1
-            n.pitch_midi = max(0, min(127, new_key))
-            n.cents = new_cents
+            _set_pitch(n, target)
     return moved
 
 
@@ -122,14 +142,11 @@ def invert(score, axis_midi, tracks=None):
     above the axis becomes `d` below."""
     axis = axis_midi * 100.0
     for ti, tr in enumerate(score.tracks):
-        if tracks is not None and ti not in tracks:
+        if _skip(tr, ti, tracks):
             continue
         for n in tr.notes:
             cur = n.pitch_midi * 100.0 + n.cents
-            mirrored = 2 * axis - cur
-            new_key = int(round(mirrored / 100.0))
-            n.pitch_midi = max(0, min(127, new_key))
-            n.cents = mirrored - new_key * 100.0
+            _set_pitch(n, 2 * axis - cur)
     return score
 
 
@@ -140,12 +157,14 @@ def invert(score, axis_midi, tracks=None):
 def quantize(score, grid_ticks, strength=1.0, tracks=None):
     """Snap note starts toward a grid. strength 1.0 snaps fully; 0.5 moves them
     halfway (gentler, keeps some feel)."""
+    if grid_ticks <= 0:
+        return score
     for ti, tr in enumerate(score.tracks):
         if tracks is not None and ti not in tracks:
             continue
         for n in tr.notes:
             snapped = int(round(n.start / float(grid_ticks))) * grid_ticks
-            n.start = int(n.start + (snapped - n.start) * strength)
+            n.start = int(round(n.start + (snapped - n.start) * strength))
         tr.sort()
     return score
 
@@ -167,6 +186,8 @@ def humanize(score, time_ticks=10, velocity=6, tracks=None, seed=None):
 def swing(score, grid_ticks, amount=0.33, tracks=None):
     """Apply a swing feel: delay the off-beat subdivisions. amount 0.33 is a
     typical light swing; 0.5 is a hard triplet swing."""
+    if grid_ticks <= 0:
+        return score
     delay = int(grid_ticks * amount)
     for ti, tr in enumerate(score.tracks):
         if tracks is not None and ti not in tracks:
@@ -182,7 +203,12 @@ def swing(score, grid_ticks, amount=0.33, tracks=None):
 
 def scale_time(score, factor):
     """Stretch or compress the whole piece in time by a factor (2.0 = half
-    speed, 0.5 = double speed). Tempo is unchanged; the notes themselves move."""
+    speed, 0.5 = double speed). The tempo figures are unchanged; the notes move, and
+    later tempo and time-signature changes move with them."""
+    if factor <= 0:
+        return score
+    for ev in list(score.tempos) + list(score.time_signatures):
+        ev.tick = int(round(ev.tick * factor))
     for tr in score.tracks:
         for n in tr.notes:
             n.start = int(round(n.start * factor))
@@ -218,23 +244,30 @@ def add_drone(score, tonic_midi, also_fifth=True, velocity=55):
     length = score.length_ticks()
     if length <= 0:
         return None
+    key = int(math.floor(tonic_midi + 0.5))
+    cents = (tonic_midi - key) * 100.0       # E half-flat is 63.5
     _remove_tracks_named(score, "Drone")     # don't stack drones
     drone = score.new_track(name="Drone", program=48)  # string ensemble
-    drone.add(_score.Note(tonic_midi, 0, length, velocity))
+    drone.add(_score.Note(key, 0, length, velocity, cents, drone.channel))
     if also_fifth:
-        drone.add(_score.Note(tonic_midi + 7, 0, length, max(1, velocity - 10)))
+        drone.add(_score.Note(key + 7, 0, length, max(1, velocity - 10),
+                              cents, drone.channel))
     return drone
 
 
 def harmonize_parallel(score, interval_semitones, track_index=0, velocity_scale=0.8):
     """Duplicate a track a fixed interval away to make a simple parallel harmony
     (e.g. parallel fourths or octaves). Adds the harmony as a new track."""
-    if track_index >= len(score.tracks):
+    if not 0 <= track_index < len(score.tracks):
         return None
     src = score.tracks[track_index]
+    if _skip(src, track_index, None):
+        return None                          # drums have no third above
     harm = score.new_track(name=src.name + " (harmony)", program=src.program)
+    harm.bank, harm.pan = src.bank, src.pan
     for n in src.notes:
         c = n.copy()
+        c.channel = harm.channel
         c.pitch_midi = max(0, min(127, c.pitch_midi + interval_semitones))
         c.velocity = max(1, int(c.velocity * velocity_scale))
         harm.add(c)
@@ -245,14 +278,18 @@ def harmonize_parallel(score, interval_semitones, track_index=0, velocity_scale=
 def echo_track(score, track_index, delay_ticks, repeats=3, decay=0.6):
     """Add delayed, fading copies of a track's notes — a melodic echo. Useful for
     atmosphere; each repeat is quieter by `decay`."""
-    if track_index >= len(score.tracks):
+    if not 0 <= track_index < len(score.tracks):
         return None
     src = score.tracks[track_index]
     ech = score.new_track(name=src.name + " (echo)", program=src.program)
+    ech.bank, ech.pan = src.bank, src.pan
+    if _skip(src, track_index, None):        # an echoed drum is still a drum
+        ech.channel, ech.is_percussion = 9, True
     for r in range(1, repeats + 1):
         vscale = decay ** r
         for n in src.notes:
             c = n.copy()
+            c.channel = ech.channel
             c.start = n.start + delay_ticks * r
             c.velocity = max(1, int(n.velocity * vscale))
             ech.add(c)
@@ -273,11 +310,13 @@ def legato(score, overlap=0.05, tracks=None):
         if tracks is not None and ti not in tracks:
             continue
         notes = sorted(tr.notes, key=lambda n: n.start)
-        for i in range(len(notes) - 1):
-            gap_end = notes[i + 1].start
-            if gap_end > notes[i].start:
-                extra = int((gap_end - notes[i].start) * overlap)
-                notes[i].duration = max(1, gap_end - notes[i].start + extra)
+        starts = sorted(set(n.start for n in notes))
+        following = dict(zip(starts, starts[1:]))
+        for n in notes:
+            # every note of a chord reaches the next onset, not just the last one
+            gap = following.get(n.start, n.start) - n.start
+            if gap:
+                n.duration = max(1, gap + int(gap * overlap))
     return score
 
 
@@ -338,17 +377,13 @@ def crescendo(score, start_vel=40, end_vel=110, tracks=None):
 
 
 def stretch_to_tempo(score, from_bpm, to_bpm):
-    """Re-time the piece as if it were played at a different tempo, by scaling all
-    note positions and lengths. The score's stored tempo is updated too. Returns
-    the score in place. (A musical 'play this faster/slower' that keeps pitch.)"""
+    """Play the piece at a different tempo: every tempo in its map is scaled by
+    to_bpm / from_bpm. The notes keep their places in the bar. (Moving them as
+    well, as this once did, applied the change twice.) Returns the score."""
     if from_bpm <= 0 or to_bpm <= 0:
         return score
-    factor = float(from_bpm) / float(to_bpm)
-    scale_time(score, factor)
-    try:
-        score.set_tempo(to_bpm)
-    except Exception:
-        pass
+    for te in score.tempos:
+        te.bpm = te.bpm * float(to_bpm) / float(from_bpm)
     return score
 
 
