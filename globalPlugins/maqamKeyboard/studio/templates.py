@@ -40,15 +40,15 @@ def takht():
           # Translators: an instrument of the takht.
           _track(_("Oud"), "pluck", "Oud", -0.1),
           # Translators: an instrument of the takht.
-          _track(_("Qanun"), "pluck", "Qanun", -0.35, -2.0),
+          _track(_("Qanun"), "pluck", "Qanun", -0.35),
           # Translators: an instrument of the takht.
-          _track(_("Ney"), "analog", "Ney", 0.15, -2.0),
+          _track(_("Ney"), "analog", "Ney", 0.15),
           # Translators: an instrument of the takht.
-          _track(_("Violin"), "analog", "Violin", 0.35, -3.0),
+          _track(_("Violin"), "analog", "Violin", 0.35),
           # Translators: an instrument of the takht.
-          _track(_("Riqq"), "percussion", "Riqq", 0.25, -5.0),
+          _track(_("Riqq"), "percussion", "Riqq", 0.25, -2.0),
           # Translators: an instrument of the takht.
-          _track(_("Darbuka"), "percussion", "Darbuka", 0.0, -3.0))
+          _track(_("Darbuka"), "percussion", "Darbuka", 0.0, -2.0))
     return p
 
 
@@ -67,7 +67,7 @@ def song():
     voice.input = {"kind": "audio", "channel": 1}
     voice.monitor = False
     voice.fx = [model.Fx(plugins.builtin(u)) for u in ("eq", "compressor")]
-    _room(p, voice, _track(_("Oud"), "pluck", "Oud", -0.2, -3.0),
+    _room(p, voice, _track(_("Oud"), "pluck", "Oud", -0.2, -4.0),
           _track(_("Qanun"), "pluck", "Qanun", 0.3, -4.0),
           _track(_("Darbuka"), "percussion", "Darbuka", 0.0, -4.0))
     return p
