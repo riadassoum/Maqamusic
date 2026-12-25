@@ -38,9 +38,9 @@ addon_info = {
     # and for development releases, use "dev".)
     "addon_updateChannel": None,
     # Add-on license such as GPL 2
-    "addon_license": "GPL v2",
+    "addon_license": "Free for non-commercial use, see LICENSE",
     # URL for the license document the add-on is licensed under
-    "addon_licenseURL": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
+    "addon_licenseURL": "https://github.com/riadassoum/maqamusic/blob/main/LICENSE",
 }
 
 # Define the python files that are the sources of your add-on.

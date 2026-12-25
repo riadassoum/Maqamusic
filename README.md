@@ -51,7 +51,7 @@ python3 -c "import sys; sys.path.insert(0,'globalPlugins/maqamKeyboard'); import
 manifest.ini                     add-on metadata (name, version, author, …)
 buildVars.py                     build metadata for the NVDA add-on template
 build.py                         dependency-free build script (makes the .nvda-addon)
-LICENSE                          GNU GPL v2
+LICENSE                          Free for non-commercial use
 globalPlugins/maqamKeyboard/     the add-on itself (all Python modules)
   __init__.py                    the NVDA global plugin (commands, keyboard, engines)
   synth.py  mixer.py             the built-in pure-Python audio engine
@@ -83,4 +83,4 @@ Issues and pull requests are welcome. Because the add-on runs inside NVDA's froz
 
 Created by **Riad Assoum** (رياض أسّوم).
 
-Released under the **GNU General Public License, version 2** — see [LICENSE](LICENSE). NVDA is a product of [NV Access](https://www.nvaccess.org/).
+Free to use, study, change and share for **non-commercial** purposes, because the bundled BASS libraries are free on those terms only. See [LICENSE](LICENSE) for the exact wording and [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) for the libraries and recordings that come with it. NVDA is a product of [NV Access](https://www.nvaccess.org/).

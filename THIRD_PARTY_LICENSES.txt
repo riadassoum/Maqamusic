@@ -2,8 +2,8 @@ Maqamusic — third-party native libraries bundled in this build
 ==============================================================
 
 This build of Maqamusic includes optional native audio libraries in
-globalPlugins/maqamKeyboard/native/. Maqamusic itself is licensed under the
-GPL-2.0 (see LICENSE). The bundled libraries keep their own licences:
+globalPlugins/maqamKeyboard/native/. Maqamusic itself is free for
+non-commercial use (see LICENSE). The bundled libraries keep their own licences:
 
 FluidSynth (libfluidsynth-3.dll and its dependency DLLs: SDL3.dll,
 libglib-2.0-0.dll, libgobject-2.0-0.dll, libgthread-2.0-0.dll, libintl-8.dll,
