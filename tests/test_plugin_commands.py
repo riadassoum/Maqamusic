@@ -402,3 +402,25 @@ def test_a_failing_studio_says_so(env, playing, monkeypatch):
     monkeypatch.setitem(sys.modules, "maqamKeyboard.studio", None)
     env.chord("NVDA+alt+shift+d")
     assert env.last() == "The studio is not available."
+
+
+def test_the_studio_is_opened_and_closed_as_agreed(env, playing, monkeypatch):
+    """The call the studio window answers to: open_studio(speak=, config_dir=,
+    play_state=) on the main thread, and close_studio(quiet=True) on the way out."""
+    import types
+    calls = []
+    window = types.ModuleType("maqamKeyboard.studio.window")
+    window.open_studio = lambda **kw: calls.append(("open", kw))
+    window.close_studio = lambda quiet=False: calls.append(("close", quiet))
+    studio = types.ModuleType("maqamKeyboard.studio")
+    studio.window = window
+    monkeypatch.setitem(sys.modules, "maqamKeyboard.studio", studio)
+    monkeypatch.setitem(sys.modules, "maqamKeyboard.studio.window", window)
+    env.chord("NVDA+alt+shift+d")
+    kind, kw = calls[0]
+    assert kind == "open" and sorted(kw) == ["config_dir", "play_state", "speak"]
+    assert kw["config_dir"].startswith(env.config_path)
+    kw["speak"]("ready")
+    assert env.last() == "ready"
+    playing.terminate()
+    assert calls[1] == ("close", True)
