@@ -1785,6 +1785,22 @@ class StudioFrame(wx.Frame):
         if n:
             self.speak_soon(self.studio.set_rate(n / 100.0))
 
+    def item_stretch(self):
+        c = self.studio.current_item()
+        n = self.ask_number(
+            # Translators: asks for a length; 100 is as recorded.
+            _("Length in percent of the recording, 25 to 400"),
+            c.take.stretch * 100 if c else 100)
+        if n:
+            self.speak_soon(self.studio.set_stretch(n / 100.0))
+
+    def item_pitch(self):
+        c = self.studio.current_item()
+        n = self.ask_number(_("Semitones, for example minus 2, or 0.5 for a quarter tone"),
+                            c.take.pitch / 100.0 if c else 0)
+        if n is not None:
+            self.speak_soon(self.studio.set_item_pitch(n))
+
     # ---- time commands ----
     def go_to_bar(self):
         # Translators: asks for a place, like "5" or "5 3".

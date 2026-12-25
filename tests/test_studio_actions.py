@@ -700,7 +700,7 @@ def test_item_settings(s):
     assert sync.engine_clips(s.project, c)[0]["mute"]
     s.rename_item("Hello")
     assert s.item_text(c, True).startswith("muted, Hello, audio, bar 1, beat 1, 4 beats")
-    assert s.transpose_items(1) == "Only MIDI items can be transposed."
+    assert s.transpose_items(1).startswith("Only MIDI items can be transposed.")
 
 
 def test_phrase_tools(s):
@@ -782,3 +782,83 @@ def test_note_velocity_length_and_range(s):
 
 def test_cancelling_without_a_rendering_says_so(s):
     assert s.cancel_render() == "Nothing is being rendered."
+
+
+def test_stretch_and_pitch_of_a_recording(s):
+    s.set_tempo(120)
+    t, c = recording(s, 4.0)
+    length = c.len
+    assert s.set_stretch(1.25) == "Stretched to 125 percent"
+    assert c.len == pytest.approx(length * 1.25)
+    assert s.set_item_pitch(-0.5) == "pitch -0.5 semitones"
+    text = s.item_text(c)
+    assert "stretched to 125 percent" in text and "pitch -0.5 semitones" in text
+    part = sync.engine_clips(s.project, c)[0]
+    assert (part["stretch"], part["pitch"], part["rate"]) == (1.25, -50.0, 1.0)
+    # Cut in the middle: the right half begins where that sound is in the file.
+    s.place_cursor(c.pos + c.len / 2)
+    s.split_items()
+    right = t.clips[-1]
+    assert right.take.offset == pytest.approx(s.project.seconds(c.len) / 1.25)
+    s.undo()
+    s.undo()
+    s.undo()
+    c = s.project.track(t.id).clips[0]
+    assert (c.take.stretch, c.take.pitch, c.len) == (1.0, 0.0, length)
+    s.redo()
+    assert s.project.track(t.id).clips[0].take.stretch == 1.25
+
+
+def test_stretch_to_the_cursor_and_refusals(s):
+    s.set_tempo(120)
+    t, c = recording(s, 4.0)
+    s.place_cursor(c.pos + c.len * 2)
+    assert "can be heard" in s.stretch_to_cursor()
+    assert c.end == pytest.approx(s.cursor) and c.take.stretch == pytest.approx(2.0)
+    s.place_cursor(c.pos + 0.01)
+    assert "too far" in s.stretch_to_cursor()
+    assert c.take.stretch == pytest.approx(2.0)
+    again = model.Clip.load(c.data())
+    assert again.take.stretch == c.take.stretch
+    old = c.data()
+    for k in ("stretch", "pitch"):
+        del old["takes"][0][k]
+    assert model.Clip.load(old).take.stretch == 1.0         # a project from before
+
+
+def test_waiting_for_a_stretch_is_said_only_when_it_is_long(s):
+    said, later = [], []
+    y = s.sync
+    y.notice, y.after = said.append, lambda seconds, fn: later.append(fn)
+    y._prepare("t", ["a", "b"])
+    y._clip_over({"track": "t", "clip": "a"}, False)
+    y._clip_over({"track": "t", "clip": "b"}, False)
+    later.pop()()
+    assert said == []
+    y._prepare("t", ["a"])
+    later.pop()()
+    assert said == ["Preparing the sound"]
+    y._clip_over({"track": "t", "clip": "gone"}, False)
+    y._clip_over({"track": "t", "clip": "a"}, False)
+    assert said == ["Preparing the sound", "Ready"]
+    y._prepare("t", ["a"])
+    y._clip_over({"track": "t", "clip": "a", "e": "bad file"}, True)
+    assert "bad file" in said[-1]
+
+
+def test_gain_reduction_in_words(s):
+    t = s.project.tracks[0] if s.project.tracks else None
+    if t is None:
+        s.add_track("One")
+        t = s.project.tracks[0]
+    s.track_id = t.id
+    f = model.Fx({"format": "builtin", "uid": "compressor", "name": "Compressor"})
+    t.fx.append(f)
+    s.history.commit("test")        # a refusal takes back what was not committed
+    s.levels({t.id: {"peakL": -6, "peakR": -6}})
+    assert "No built-in compressor" in s.reduction_text()
+    s.transport = "playing"
+    s.levels({t.id: {"peakL": -6, "peakR": -6, "reduction": {f.id: 7.25}}})
+    s.levels({t.id: {"peakL": -6, "peakR": -6, "reduction": {f.id: 3}}})
+    assert s.reduction_text().startswith("Compressor 3 dB down, at most 7.")
+    s.transport = "stopped"

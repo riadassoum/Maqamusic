@@ -84,7 +84,14 @@ class Take(object):
         self.file = ""
         self.seconds = 0.0         # audio: length of the file
         self.reverse = False
-        self.rate = 1.0
+        self.rate = 1.0            # audio: faster is also higher
+        self.stretch = 1.0         # audio: longer at the same pitch
+        self.pitch = 0.0           # audio: cents, at the same length
+
+    @property
+    def speed(self):
+        """Seconds of the recording that pass in one second of the project."""
+        return self.rate / self.stretch
 
     def data(self):
         d = {"kind": self.kind, "name": self.name, "offset": self.offset}
@@ -94,7 +101,8 @@ class Take(object):
                      transpose=self.transpose, period=self.period)
         else:
             d.update(file=self.file, seconds=self.seconds,
-                     reverse=self.reverse, rate=self.rate)
+                     reverse=self.reverse, rate=self.rate,
+                     stretch=self.stretch, pitch=self.pitch)
         return d
 
     @classmethod
@@ -109,6 +117,8 @@ class Take(object):
         t.seconds = float(d.get("seconds", 0.0))
         t.reverse = bool(d.get("reverse", False))
         t.rate = float(d.get("rate", 1.0)) or 1.0
+        t.stretch = max(0.25, min(4.0, float(d.get("stretch", 1.0)) or 1.0))
+        t.pitch = max(-2400.0, min(2400.0, float(d.get("pitch", 0.0))))
         return t
 
     def sort(self):

@@ -92,6 +92,7 @@ class Studio(TrackActions, ItemActions, TimeActions, NoteActions, FxActions, Fil
         self._begin(self.project)
         self.sync = sync.Sync(link, self.project, self.post, self._say_later)
         self.sync.device = dict(self.settings.get("device", {}))
+        self.sync.after = self.after
         self.sync.on_loaded = self._fx_loaded
         self.sync.on_failed = self._fx_failed
         link.add_listener(self._heard)

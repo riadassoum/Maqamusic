@@ -179,7 +179,12 @@ class Engine(object):
             self.order.append(p["id"])
         self.tracks[p["id"]] = p
         self.chains.setdefault(p["id"], [])
-        return {"warnings": warnings}
+        work = [c["id"] for c in p["clips"] if c["kind"] == "audio" and
+                (c["stretch"] != 1 or c["pitch"])]
+        for c in p["clips"]:
+            if c["kind"] == "audio":
+                assert 0.25 <= c["stretch"] <= 4 and -2400 <= c["pitch"] <= 2400
+        return dict({"warnings": warnings}, **({"preparing": work} if work else {}))
 
     def do_track_remove(self, p):
         self.track(p["id"])

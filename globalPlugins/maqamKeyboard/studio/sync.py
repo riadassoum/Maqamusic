@@ -74,13 +74,14 @@ def engine_clips(project, clip):
     while pos < clip.end - _TINY:
         length = clip.end - pos
         if clip.loop and total > 0.01:
-            length = min(length, project.beats_after(pos, (total - offset) / take.rate))
+            length = min(length, project.beats_after(pos, (total - offset) / take.speed))
         length = max(length, model.MIN_LEN)
         parts.append({"id": clip.id if not parts else "%s#%d" % (clip.id, len(parts)),
                       "kind": "audio", "file": take.file, "pos": model.clean(pos),
                       "len": model.clean(length), "offset": offset, "gain": clip.gain,
                       "fadeIn": 0.0, "fadeOut": 0.0, "reverse": take.reverse,
-                      "rate": take.rate, "loop": False, "mute": clip.mute})
+                      "rate": take.rate, "stretch": take.stretch,
+                      "pitch": take.pitch, "loop": False, "mute": clip.mute})
         pos += length
         offset = 0.0
     if parts:
@@ -143,6 +144,9 @@ class Sync(object):
         self._loaded = {}           # track id -> [fx ids in the engine, in order]
         # (fx id, "state" or "params") the engine already has: it told us.
         self.echo = set()
+        self.preparing = {}         # track id -> clips not yet worked out
+        self._told_preparing = False
+        self.after = lambda seconds, fn: None
         self.missed = False         # edits the engine refused while rendering
         self._generation = 0
         self._closed = False
@@ -216,6 +220,7 @@ class Sync(object):
         self._generation += 1
         self.missed = False
         self.info, self.failed, self._loaded = {}, {}, {}
+        self.preparing = {}
         self.editors.clear()
         self.ask("project.reset", {})
         self.open_device()
@@ -239,7 +244,46 @@ class Sync(object):
             else:
                 for warning in result.get("warnings") or ():
                     self.notice(warning)
+                self._prepare(t.id, result.get("preparing") or ())
         self.ask("track.put", engine_track(self.project, t), done)
+
+    def _prepare(self, tid, clips):
+        """The engine is working out stretched clips, which are silent until then.
+        Most take a moment, so only a longer wait is worth words."""
+        self.preparing.pop(tid, None)
+        if clips:
+            self.preparing[tid] = set(clips)
+            self.after(1.0, self._still_preparing)
+        else:
+            self._prepared()
+
+    def _still_preparing(self):
+        if self.preparing and not self._told_preparing and not self._closed:
+            self._told_preparing = True
+            # Translators: stretched or shifted recordings are being worked out;
+            # they are silent until "Ready" is said.
+            self.notice(_("Preparing the sound"))
+
+    def _prepared(self):
+        if self._told_preparing and not self.preparing:
+            self._told_preparing = False
+            # Translators: stretched or shifted recordings can be heard now.
+            self.notice(_("Ready"))
+
+    def _clip_over(self, data, failed):
+        clips = self.preparing.get(data.get("track"))
+        if clips is None or data.get("clip") not in clips:
+            return                  # it was changed again meanwhile, or is gone
+        clips.discard(data["clip"])
+        if not clips:
+            del self.preparing[data["track"]]
+        if failed:
+            _t, c = self.project.find_clip(str(data["clip"]).split("#")[0])
+            # Translators: a recording could not be stretched or shifted; reason
+            # comes from the engine.
+            self.notice(_("{name} cannot be stretched: {reason}").format(
+                name=(c.name or c.take.name) if c else "", reason=data.get("e", "")))
+        self._prepared()
 
     def _order(self):
         self.ask("track.order", {"ids": [t.id for t in self.project.tracks]})
@@ -284,6 +328,7 @@ class Sync(object):
                 self.ask("track.level", dict(values, id=tid))
         for tid in removed:
             self.ask("track.remove", {"id": tid})
+            self.preparing.pop(tid, None)
             for fid in self._loaded.pop(tid, ()):
                 self._forget(fid)
         if order:
@@ -434,6 +479,8 @@ class Sync(object):
         self._add(t, t.fx.index(f), f)
 
     def _event(self, name, data):
+        if name in ("clip.ready", "clip.failed"):
+            self.post(lambda: self._clip_over(data, name == "clip.failed"))
         if name == "fx.changed":
             self.post(lambda: self.touched(data.get("fx"), data.get("param"),
                                            data.get("value")))

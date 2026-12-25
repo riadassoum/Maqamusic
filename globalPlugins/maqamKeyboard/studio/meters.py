@@ -28,6 +28,7 @@ class MeterActions(Actions):
         self.meters = {}
         self.loudest = {}           # track id -> (peak, beat)
         self.loudness = {}
+        self.reduced = {}           # track id -> {fx id: most reduction so far, dB}
         self._clipped = set()
 
     def levels(self, result):
@@ -37,6 +38,9 @@ class MeterActions(Actions):
             if t is None or not isinstance(m, dict):
                 continue
             self.meters[tid] = m
+            most = self.reduced.setdefault(tid, {})
+            for fid, db in (m.get("reduction") or {}).items():
+                most[fid] = max(most.get(fid, 0.0), db)
             if tid == model.MASTER:
                 self.loudness = {k: m[k] for k in ("lufsM", "lufsS", "lufsI", "truePeak")
                                  if m.get(k) is not None}
@@ -75,6 +79,27 @@ class MeterActions(Actions):
         parts.append(_("highest {level}, {where}").format(level=db_text(peak),
                                                           where=self._where(beat)))
         return ", ".join(parts)
+
+    @speaks
+    def reduction_text(self):
+        """How much the dynamics effects of this track hold back now."""
+        t = self._track()
+        self._need_levels(t.id)
+        now = self.meters.get(t.id, {}).get("reduction") or {}
+        rows = [(f.name, now[f.id]) for f in t.fx if f.id in now]
+        if not rows:
+            # Translators: refusal. These are the names of built-in effects.
+            raise Cannot(_("No built-in compressor, gate or limiter runs on this track."))
+        most = self.reduced.get(t.id, {})
+        text = []
+        for (name, db), f in zip(rows, [f for f in t.fx if f.id in now]):
+            if self.transport not in ("playing", "recording"):
+                db = 0.0
+            # Translators: how much an effect turns the sound down now, and at most
+            # since play began.
+            text.append(_("{name} {now} dB down, at most {most}").format(
+                name=name, now=number(db, 1), most=number(most.get(f.id, 0.0), 1)))
+        return ", ".join(text)
 
     @speaks
     def loudness_text(self):

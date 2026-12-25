@@ -285,3 +285,28 @@ def test_every_quick_instrument_plays_quarter_tones(bench, tmp_path):
                  for n in range(-24, 25, 3)}
         middle = sum(n * x for n, x in level.items()) / sum(level.values())
         assert abs(middle) < 3 and max(data) > 0.01, (preset, middle)
+
+
+def test_a_stretched_recording_keeps_its_pitch_and_a_shifted_one_its_length(bench, tmp_path):
+    s, rate = bench.studio, 44100
+    source = str(tmp_path / "tone.wav")
+    with wave.open(source, "wb") as w:
+        w.setparams((1, 2, rate, 0, "NONE", ""))
+        w.writeframes(array.array("h", [int(9000 * math.sin(2 * math.pi * 330 * i / rate))
+                                        for i in range(2 * rate)]).tobytes())
+    done = []
+    s.import_file(source, done.append)
+    assert bench.until(lambda: done)
+    c = s.current_item()
+    length = c.len
+    for change, hz, long in ((lambda: s.set_stretch(1.5), 330, 1.5),
+                             (lambda: s.set_item_pitch(-0.5), 330 * 2 ** (-0.5 / 12), 1.5)):
+        change()
+        bench.settle()
+        assert c.len == pytest.approx(length * long)
+        out = str(tmp_path / "out.wav")
+        render(bench, out)
+        data, r = samples(out)
+        part = data[int(r * 2.2):int(r * 2.2) + 32768]     # past the end of the file as recorded
+        level = {k: strength(part, r, hz * 2 ** (k / 1200.0)) for k in (-100, -50, 0, 50, 100)}
+        assert max(level, key=level.get) == 0 and level[0] > 0.02, level

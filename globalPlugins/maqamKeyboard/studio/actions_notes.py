@@ -505,7 +505,8 @@ class NoteActions(Actions):
         for _t, c in self._items():
             if c.kind != "midi":
                 # Translators: refusal.
-                raise Cannot(_("Only MIDI items can be transposed."))
+                raise Cannot(_("Only MIDI items can be transposed. For a recording, use "
+                               "Pitch of audio."))
             c.take.transpose = round(max(-48.0, min(48.0, c.take.transpose + semitones)), 3)
         # Translators: undo name, then how far an item is transposed.
         return self._done(_("Transpose"), _("Transposed by {n} semitones").format(

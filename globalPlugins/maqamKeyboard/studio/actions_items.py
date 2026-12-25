@@ -44,6 +44,12 @@ class ItemActions(Actions):
         if t.kind == "audio" and t.reverse:
             # Translators: an item that plays backwards.
             parts.append(_("reversed"))
+        if t.kind == "audio" and abs(t.stretch - 1) > 1e-6:
+            # Translators: a recording made longer or shorter at the same pitch.
+            parts.append(_("stretched to {percent} percent").format(
+                percent=model.number(t.stretch * 100, 1)))
+        if t.kind == "audio" and t.pitch:
+            parts.append(self._pitch_text(t.pitch))
         if full:
             if abs(c.gain) > 0.01:
                 # Translators: the loudness of an item.
@@ -55,6 +61,11 @@ class ItemActions(Actions):
                 # Translators: an item's fade.
                 parts.append(_("fade out {length}").format(length=beats_text(c.fade_out)))
         return ", ".join(parts)
+
+    @staticmethod
+    def _pitch_text(cents):
+        # Translators: how far a recording is moved up (or, with minus, down).
+        return _("pitch {n} semitones").format(n=model.number(cents / 100.0, 2))
 
     @staticmethod
     def _take_text(c):
@@ -187,7 +198,7 @@ class ItemActions(Actions):
             if t.kind == "midi":
                 t.offset = clean(t.offset + beats)
             else:
-                t.offset = max(0.0, t.offset + seconds * t.rate)
+                t.offset = max(0.0, t.offset + seconds * t.speed)
 
     def _split(self, t, c, beat):
         """Cut c at beat; returns the right half."""
@@ -247,7 +258,7 @@ class ItemActions(Actions):
                 raise Cannot(_("The cursor is after the end of the item."))
             if delta < 0 and c.kind == "audio" and not c.loop:
                 spare = self.project.seconds(c.pos) - self.project.seconds(self.cursor)
-                if spare * c.take.rate > c.take.offset + 1e-3:
+                if spare * c.take.speed > c.take.offset + 1e-3:
                     # Translators: refusal.
                     raise Cannot(_("The recording does not begin that early."))
             self._advance(c, delta)
@@ -478,9 +489,10 @@ class ItemActions(Actions):
     def _continues(self, a, b):
         x, y = a.take, b.take
         played = self.project.seconds(a.end) - self.project.seconds(a.pos)
-        return ((x.kind, x.file, x.reverse, x.rate) == (y.kind, y.file, y.reverse, y.rate)
+        return ((x.kind, x.file, x.reverse, x.rate, x.stretch, x.pitch) ==
+                (y.kind, y.file, y.reverse, y.rate, y.stretch, y.pitch)
                 and abs(a.end - b.pos) < 1e-3 and not a.loop and not b.loop
-                and abs(x.offset + played * x.rate - y.offset) < 5e-3)
+                and abs(x.offset + played * x.speed - y.offset) < 5e-3)
 
     # ---- item settings ----
     def _flip(self, field, name, on, off):
@@ -540,6 +552,65 @@ class ItemActions(Actions):
         return self._done(_("Item speed"), _("Speed {percent} percent").format(
             percent=model.number(rate * 100, 1)))
 
+    def _stretch(self, c, factor):
+        seconds = self.project.seconds(c.end) - self.project.seconds(c.pos)
+        long = seconds * factor / c.take.stretch
+        c.len = self.project.beats_after(c.pos, long)
+        c.take.stretch = factor
+        c.tidy()
+
+    def _audio_items(self):
+        items = self._items()
+        if any(c.kind != "audio" for _t, c in items):
+            # Translators: refusal.
+            raise Cannot(_("Only recordings can be stretched."))
+        return items
+
+    def _stretched(self, factor):
+        # Translators: undo name, then the new length in percent of the recording.
+        text = _("Stretched to {percent} percent").format(percent=model.number(factor * 100, 1))
+        if not 0.67 <= factor <= 1.5:
+            # Translators: a warning about a strong stretch.
+            text += ", " + _("so much stretching can be heard")
+        return self._done(_("Stretch"), text)
+
+    @speaks
+    def set_stretch(self, factor):
+        """Make a recording longer or shorter without moving its pitch."""
+        factor = max(0.25, min(4.0, float(factor)))
+        for _t, c in self._audio_items():
+            self._stretch(c, factor)
+        return self._stretched(factor)
+
+    @speaks
+    def stretch_to_cursor(self):
+        """The item is stretched until it ends at the cursor."""
+        plans = []
+        for _t, c in self._audio_items():
+            now = self.project.seconds(c.end) - self.project.seconds(c.pos)
+            wanted = self.project.seconds(self.cursor) - self.project.seconds(c.pos)
+            factor = c.take.stretch * wanted / now
+            if not 0.25 <= factor <= 4.0:
+                # Translators: refusal.
+                raise Cannot(_("That is too far. A recording can be stretched from a quarter "
+                               "to four times its length."))
+            plans.append((c, factor))
+        for c, factor in plans:
+            self._stretch(c, factor)
+            c.len = max(model.MIN_LEN, clean(self.cursor - c.pos))
+            c.tidy()
+        return self._stretched(factor)
+
+    @speaks
+    def set_item_pitch(self, semitones):
+        """Move the pitch of a recording and keep its length. 0.5 is a quarter tone."""
+        cents = round(max(-2400.0, min(2400.0, semitones * 100.0)), 1)
+        for _t, c in self._audio_items():
+            c.take.pitch = cents
+        # Translators: the name of an undo step.
+        text = self._pitch_text(cents) if cents else _("original pitch")
+        return self._done(_("Item pitch"), text)
+
     @speaks
     def set_fade(self, side, beats=None):
         """side "in" or "out"; without a length, the fade reaches the cursor."""
@@ -580,7 +651,7 @@ class ItemActions(Actions):
             if abs(overlap) < model.MIN_LEN:
                 grown = min(beats, a.len, b.len)
                 if not a.loop:
-                    left = (a.take.seconds - a.take.offset) / a.take.rate
+                    left = (a.take.seconds - a.take.offset) / a.take.speed
                     grown = min(grown, self.project.beats_after(a.pos, left) - a.len)
                 a.len = clean(a.len + max(0.0, grown))
                 overlap = a.end - b.pos
@@ -604,7 +675,7 @@ class ItemActions(Actions):
                     n.p = clean(take.offset * 2 + c.len - n.end)
                 take.sort()
             else:
-                played = (self.project.seconds(c.end) - self.project.seconds(c.pos)) * take.rate
+                played = (self.project.seconds(c.end) - self.project.seconds(c.pos)) * take.speed
                 take.offset = max(0.0, take.seconds - take.offset - played)
                 take.reverse = not take.reverse
         # Translators: items now play backwards.
