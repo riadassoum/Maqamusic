@@ -21,14 +21,14 @@ def item(kind, name, problem=""):
                                  problem=problem, details="bank 1")
 
 
-def info(ch, part, program=0, drums=False):
+def info(ch, part, program=0, drums=False, item=""):
     return types.SimpleNamespace(ch=ch, name=part, part=part, program=program, bank_msb=0,
-                                 bank_lsb=0, drums=drums, volume=100, pan=64)
+                                 bank_lsb=0, drums=drums, volume=100, pan=64, item=item)
 
 
 class Style(object):
     name, tempo, meter = "Baladi", 240.0, (4, 4)
-    channels = {9: info(9, "drums", drums=True), 1: info(1, "bass", 33), 2: info(2, "chord", 24)}
+    channels = {9: info(9, "drums", drums=True), 1: info(1, "bass", 33, item="program:Oud"), 2: info(2, "chord", 24, item="program:Locked")}
 
     def __init__(self):
         def section(name, kind, letter, notes):

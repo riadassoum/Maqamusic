@@ -80,7 +80,10 @@ def score_to_tracks(score, start=0.0):
                              lib("mqm").gm_name(part.program))
         t = model.Track(name)
         t.pan = round(max(-1.0, min(1.0, part.pan)), 3)
-        t.fx = [instrument_for(part.program, percussion)]
+        if part.sound:              # a sampled instrument, from another keyboard's set
+            t.fx = [model.Fx(dict(plugins.builtin("sampler"), path=part.sound))]
+        else:
+            t.fx = [instrument_for(part.program, percussion)]
         take = model.Take("midi", name)
         take.notes = [model.Note(n.start / tpq, n.duration / tpq, n.pitch_midi, n.cents,
                                  n.velocity / 127.0) for n in part.notes]

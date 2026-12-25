@@ -6634,10 +6634,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     self._sfz_output = out
             self._attach_sound_hooks()
 
-    def _add_sampler(self, path, engine):
-        """Let a sampled instrument sound, and drop those out of use."""
+    def _add_sampler(self, path, engine, also=()):
+        """Let a sampled instrument sound, and drop those out of use. also: paths
+        about to be used together with it."""
         layers = self._session.score.tracks if self._session is not None else ()
-        self._samplers.keep_only([self._sfz_path, self._layer_sound, path] +
+        self._samplers.keep_only([self._sfz_path, self._layer_sound, path] + list(also) +
+                                 list(getattr(self._style, "sounds", {}).values()) +
                                  [t.sound for t in layers])
         self._samplers.add(path, engine)
         self._ensure_sampler_output()
@@ -6672,7 +6674,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if engine is None:
             engine = _BuiltinEngine(self.synth)
         a4 = MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR
-        sink = SOUNDLIB.StyleSink(engine, lambda: getattr(self, "rhythm_volume", 0.7), a4)
+        samplers = {i: self._samplers.get(p) for i, p in getattr(style, "sounds", {}).items()}
+        sink = SOUNDLIB.StyleSink(engine, lambda: getattr(self, "rhythm_volume", 0.7), a4,
+                                  samplers)
         return SOUNDLIB.StylePlayer(style, sink, tempo or (lambda: self.bpm),
                                     self._style_harmony, parts=parts, on_end=on_end, stop=stop)
 

@@ -9,8 +9,9 @@ import pytest
 
 import sounds_help
 from nvda_stubs import SilentSF
-from test_live_intonation import wait
+from test_live_intonation import named, wait
 from test_soundsets_core import kmp, ksf
+from test_soundsets_korgpa import make_set
 from test_soundsets_style import make_style
 
 
@@ -44,6 +45,7 @@ def level(plugin):
 
 def test_library_is_remembered_searched_and_forgotten(env, sounds, tmp_path):
     entry, items = loaded(env, sounds, tmp_path)
+    assert sounds.library.search()[-1][1]["name"] == "Locked"
     loaded(env, sounds, tmp_path)
     loaded(env, sounds, tmp_path, "Other.fke")
     sounds.library.toggle_favourite(entry, items["Ney"])
@@ -158,9 +160,14 @@ def test_style_as_rhythm(env, playing, sounds, tmp_path):
     sf.play_drum = lambda key, velocity=0: drums.append(key)
     playing._use_style(style, "all")
     assert playing.bpm == 240
-    wait(env, lambda: drums.count(36) >= 2 and sf.log)
-    # Rast on C: neutral third, so the style's own third is left out
-    assert {round(v.freq) for v in sf.log} == {65}
+    wait(env, lambda: drums.count(36) >= 2)
+    # The bass has a sound of its own set; the chord's is locked, so General MIDI
+    # would play it, but under Rast a style leaves out its third.
+    assert list(style.sounds) == ["program:Oud"] and not sf.log
+    assert level(playing) > 0.005
+    playing._select_maqam(named(env, "Ajam"))
+    wait(env, lambda: sf.log)
+    assert all(v.what == 24 for v in sf.log)
     env.chord("NVDA+alt+shift+n")
     wait(env, lambda: 40 in drums)
     assert 45 in drums[:drums.index(40)]
@@ -248,3 +255,18 @@ def test_a_real_yamaha_style_as_rhythm(env, playing, tmp_path):
     wait(env, lambda: not sf.ringing)
     score, marks = env.mod.SOUNDLIB.style_score(style, env.mod.SCORE)
     assert marks and score.tracks
+
+
+def test_a_real_korg_set_on_the_keys(env, playing, tmp_path):
+    playing.sf_engine = SilentSF()
+    sounds = playing._ensure_sounds()
+    (entry, _w), error = run(env, sounds.load, str(make_set(tmp_path / "Riad.SET")))
+    assert error == ""
+    items = {i["name"]: i for i in entry["items"]}
+    assert run(env, sounds.use, entry, items["Oud Riad"])[1] == ""
+    env.press("z")
+    assert level(playing) > 0.001
+    env.release("z")
+    assert "built into" in run(env, sounds.use, entry, items["Factory"])[1]
+    assert playing._sfz_name == "Oud Riad"
+    assert run(env, sounds.use, entry, items["Takht kit"])[1] == "" and playing._sfz_is_kit

@@ -375,7 +375,7 @@ class SoundsPlugin(object):
         dlg.Destroy()
         return self.next_path
     def _use_sampler(self, engine, path, name, kit): self.done.append((name, kit))
-    def _add_sampler(self, path, engine): self._samplers.add(path, engine)
+    def _add_sampler(self, path, engine, also=()): self._samplers.add(path, engine)
     def _phrase_for_preview(self): return [440.0]
     def _use_style(self, style, parts): self.done.append((style.name, parts))
     def _style_harmony(self): return 0, 0.0, "maj", False

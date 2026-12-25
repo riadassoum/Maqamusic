@@ -87,11 +87,11 @@ class Library(object):
         return mark in self.favourites
 
     def search(self, words="", kind="", entry=None):
-        """[(set, item)], favourites first and otherwise in the keyboard's own
-        order. kind: "program", "kit", "style", "favourite" or "" for all."""
+        """[(set, item)], favourites first, what cannot be used last, otherwise in
+        the keyboard's own order. kind: "program", "kit", "style", "favourite" or "" for all."""
         words = words.lower().split()
         marks = set(self.favourites)
-        first, rest = [], []
+        first, rest, useless = [], [], []
         for s in ([entry] if entry is not None else self.sets):
             path = _key(s["path"])
             for item in s["items"]:
@@ -101,8 +101,8 @@ class Library(object):
                 text = "%s %s %s" % (item["name"], item["details"], s["name"])
                 if words and not all(w in text.lower() for w in words):
                     continue
-                (first if marked else rest).append((s, item))
-        return first + rest
+                (first if marked else useless if item["problem"] else rest).append((s, item))
+        return first + rest + useless
 
 
 class Worker(object):
@@ -153,6 +153,10 @@ class Worker(object):
 
     def cancel(self):
         self._stop.set()
+
+    @property
+    def cancelled(self):
+        return self._stop.is_set()
 
     def _step(self, done, total, text=""):
         """How far a job is. Every quarter is spoken, once a job proves long."""
@@ -369,6 +373,7 @@ def style_score(style, score_module, bpm=None, harmony=(0, 0.0, "maj", False)):
             if t is None:
                 t = tracks[info.ch] = score.new_track(name=info.name, program=info.program,
                                                       channel=9 if info.drums else info.ch % 9)
+                t.sound = getattr(style, "sounds", {}).get(getattr(info, "item", ""), "")
                 t.is_percussion = bool(info.drums)
             t.add(score_module.Note(key, int(round((at + beat) * tpq)),
                                     max(1, int(round(length * tpq))), vel, cents,
@@ -466,23 +471,31 @@ def base_engine(engine):
 
 
 class StyleSink(object):
-    """Plays a style's notes on a General MIDI engine, tuned by the cent."""
+    """Plays a style's notes, tuned by the cent: on the sounds of its own set
+    where it has them, and on a General MIDI engine otherwise."""
 
-    def __init__(self, engine, volume, a4):
+    def __init__(self, engine, volume, a4, samplers=None):
         self._engine, self._volume, self._a4 = engine, volume, a4
+        self._samplers = samplers or {}     # id of an item of the set -> SFZEngine
 
     def note_on(self, info, key, cents, vel):
         part = 100 if info.volume is None else info.volume
         vel = int(max(1, min(127, vel * part / 100.0 * self._volume() / 0.7)))
+        freq = self._a4 * 2 ** ((key - 69 + cents / 100.0) / 12.0)
+        sampler = self._samplers.get(getattr(info, "item", ""))
+        if sampler is not None:
+            return ("sampled", sampler, sampler.note_on(freq, velocity=vel, key=key))
         if info.drums:
             self._engine.play_drum(key, velocity=vel)
             return None             # a drum ends by itself
-        freq = self._a4 * 2 ** ((key - 69 + cents / 100.0) / 12.0)
         return self._engine.note_on(freq, velocity=vel, program=info.program,
                                     pan=max(-1.0, min(1.0, (info.pan - 64) / 63.0)))
 
     def note_off(self, handle):
-        self._engine.note_off(handle)
+        if isinstance(handle, tuple) and len(handle) == 3 and handle[0] == "sampled":
+            handle[1].note_off(handle[2])
+        else:
+            self._engine.note_off(handle)
 
 
 class Sounds(object):
@@ -517,11 +530,32 @@ class Sounds(object):
                 raise RuntimeError(engine.error)
         return path, engine
 
+    def _style(self, w, entry, item, folder=None, play=True):
+        """A Style with .sounds {item id: .sfz} for the parts made for a sound of
+        the same set. A sound that fails is left to General MIDI."""
+        style = w.style(entry["path"], item["id"])
+        style.sounds = {}
+        wanted = set()
+        for channels in [style.channels] + [s.channels for s in style.sections]:
+            wanted.update(getattr(c, "item", "") for c in channels.values())
+        for sound in sorted(wanted - {""}):
+            try:
+                if play:
+                    path, engine = self._engine(w, entry, {"id": sound})
+                    style.sounds[sound] = path
+                    self._plugin._add_sampler(path, engine, list(style.sounds.values()))
+                else:
+                    style.sounds[sound] = w.sfz(entry["path"], sound, folder=folder)
+            except Exception:
+                if w.cancelled:
+                    raise
+        return style
+
     def use(self, entry, item, done):
         """Put a program or kit on the keyboard, or make a style the rhythm."""
         def work(w):
             if item["kind"] == "style":
-                return w.style(entry["path"], item["id"])
+                return self._style(w, entry, item)
             path, engine = self._engine(w, entry, item)
             self._plugin._use_sampler(engine, path, item["name"], item["kind"] == "kit")
         return self.worker.start(work, done)
@@ -536,11 +570,11 @@ class Sounds(object):
         """result: the .sfz of a program, or the Style. The files go to a folder
         that lasts, because projects point at them."""
         def work(w):
-            if item["kind"] == "style":
-                return w.style(entry["path"], item["id"])
             folder = os.path.join(self._folder, "".join(
                 c if c.isalnum() or c in " -_" else "_" for c in entry["name"]).strip() or "_")
             os.makedirs(folder, exist_ok=True)
+            if item["kind"] == "style":
+                return self._style(w, entry, item, folder, play=False)
             return w.sfz(entry["path"], item["id"], folder=folder)
         return self.worker.start(work, done)
 
@@ -554,7 +588,7 @@ class Sounds(object):
 
         def work(w):
             if item["kind"] == "style":
-                style = w.style(entry["path"], item["id"])
+                style = self._style(w, entry, item)
                 player = self._plugin._style_player(style, "all", stop,
                                                     tempo=lambda: style.tempo)
                 if not player.start():
