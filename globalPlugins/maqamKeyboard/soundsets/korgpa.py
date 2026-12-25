@@ -23,8 +23,8 @@ _TOP = 64 << 20
 
 
 def unpack(d):
-    """Undo Korg's OC31 compression: literal runs and copies of earlier bytes."""
-    if d[:4] != b"OC31" or len(d) < 11:
+    """Undo Korg's compression (OC31, OC32): literal runs and copies of earlier bytes."""
+    if d[:4] not in (b"OC31", b"OC32") or len(d) < 11:
         raise damaged()
     size = int.from_bytes(d[4:8], "little")
     if size > _TOP:
@@ -371,6 +371,7 @@ def _rom():
 
 def items(ctx, path, files):
     """Programs and kits of a .SET; what only the keyboard has says so."""
+    from . import korgstyle         # which reads its chunks with the functions above
     here = {}
     for f in files:
         here.setdefault(os.path.splitext(f)[1].lower(), []).append(f)
@@ -383,12 +384,16 @@ def items(ctx, path, files):
         unreadable = e
         ctx.warn(str(e))
         bank = Bank(ctx, None, ())
-    out, used = [], set()
+    out, used, own = [], set(), {}
     pcgs = [f for f in here.get(".pcg", ()) if _is(f)]
     for f in pcgs:
         kit = "dk" in os.path.basename(f).lower()
-        n = 0
-        for typ, version, flags, pos, size in chunks(f, (0x07, 0x10)):
+        n, rows = 0, b""
+        for typ, version, flags, pos, size in chunks(f, (0x05, 0x07, 0x10)):
+            if typ == 0x05:                     # the names, and each sound's place in the keyboard
+                rows = body(f, pos, size, flags)
+                continue
+            row = rows[n * 24 + 18:n * 24 + 21]
             n += 1
             ctx.step(n, n + 1, os.path.basename(f))
             kind, problem, details = "kit" if kit else "program", "", ""
@@ -406,6 +411,9 @@ def items(ctx, path, files):
                 if not flat:
                     raise unreadable or SoundSetError(_rom(), "rom_only")
                 used.update(z.sample.key for z in flat)
+                if len(row) == 3 and row[1] in (9, 10, 11):
+                    own[kit, 64 if row[1] == 11 else 55 + row[1], row[2]] = "pcg:%s/%d" % (
+                        os.path.basename(f), n)
                 details = _("{n} samples").format(n=len({z.sample.key for z in flat}))
             except SoundSetError as e:
                 problem = str(e)
@@ -413,6 +421,12 @@ def items(ctx, path, files):
                 problem = str(damaged(name))
             out.append(Item(kind, name, "pcg:%s/%d" % (os.path.basename(f), n),
                             _loader(bank, f, pos, size, flags, kind, key, name), problem, details))
+    for f in here.get(".sty", ()):
+        if _is(f):
+            try:
+                out += korgstyle.items(ctx, f, own)
+            except (SoundSetError, struct.error, IndexError) as e:
+                ctx.warn(str(e) if isinstance(e, SoundSetError) else str(damaged(os.path.basename(f))))
     # Recordings no program of the set uses can still be played as they are.
     for i, name in enumerate(bank.multis):
         try:

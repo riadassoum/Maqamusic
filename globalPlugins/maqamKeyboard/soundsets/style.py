@@ -116,7 +116,11 @@ FOLLOW_NOT = Rule(True, BYPASS)
 
 
 class ChannelInfo(object):
-    """part: "drums", "bass", "chord1", "chord2", "pad", "phrase1" or "phrase2"."""
+    """part: "drums", "bass", "chord1", "chord2", "pad", "phrase1" or "phrase2".
+    item: id of the program in the same set that this part was made for, or "".
+    Without it, program is a General MIDI number (for drums, a kit number)."""
+
+    item = ""
 
     def __init__(self, ch, name="", part="phrase1", program=0, bank_msb=0, bank_lsb=0,
                  drums=False, volume=100, pan=64, rule=FOLLOW_NOT):
@@ -126,7 +130,10 @@ class ChannelInfo(object):
 
 
 class Section(object):
-    def __init__(self, name, kind, letter, length, notes, channels):
+    def __init__(self, name, kind, letter, length, notes, channels, variants=None):
+        # variants: {chord number: (notes, the rule of each)}, for keyboards that
+        # record another phrase for minor chords, or phrases on different chords
+        self.variants = variants
         self.name, self.kind, self.letter, self.length = name, kind, letter, length
         self.notes, self.channels = notes, channels
 
@@ -143,14 +150,18 @@ class Style(object):
             number = 0
         root %= 12
         out = []
-        for beat, length, ch, key, vel in section.notes:
+        notes, rules = section.notes, None
+        if section.variants:
+            notes, rules = section.variants.get(number) or section.variants[0]
+        for n, (beat, length, ch, key, vel) in enumerate(notes):
             info = section.channels.get(ch)
             if info is None:
                 continue
             if not info.drums:
-                if not info.rule.plays(root, number):
+                rule = rules[n] if rules else info.rule
+                if not rule.plays(root, number):
                     continue
-                key = info.rule.move(key, root, number, bass)
+                key = rule.move(key, root, number, bass)
                 if key is None:
                     continue
             out.append((beat, length, ch, key, vel))

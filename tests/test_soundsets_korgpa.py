@@ -197,3 +197,103 @@ def test_damaged_packing_never_crashes():
             korgpa.unpack(mutate(good, rng))
         except (soundsets.SoundSetError, IndexError):
             pass
+
+
+# ---- styles ----
+
+def ticks(n):
+    out = [n & 127 | 128]
+    while n > 127:
+        n >>= 7
+        out.insert(0, n & 127 | 128)
+    return bytes(out)
+
+
+def phrase(notes, end, tail=b""):
+    """notes: (tick, length, key); every one at velocity 100."""
+    ev = sorted([(t, 1, k) for t, _n, k in notes] + [(t + n, 0, k) for t, n, k in notes])
+    b, now = b"", 0
+    for t, on, k in ev:
+        if t > now:
+            b += ticks(t - now)
+        now = t
+        b += bytes((on, k, (100 if on else 64) | 128))
+    b += (ticks(end - now) if end > now else b"") + b"\x09\x2f\0\0"
+    return struct.pack(">II", end, len(b)) + b + tail
+
+
+def plan(starts, end, parts):
+    b = b"".join(bytes((9, 0x7E, 0, 4, 3, i, 0, 0)) for i in starts) + ticks(end) + b"\x09\x2f\0\0"
+    return struct.pack(">II", end, len(b)) + b + bytes((len(parts),)) + b"".join(
+        bytes((0 if p < 2 else 1 if p == 2 else 2, p)) for p in parts)
+
+
+def style_bank(packed=True):
+    """Variation 1 with a phrase of its own for minor chords, then a fill."""
+    pool = [chunk(2, 0, 0, phrase([(0, 96, 36)], 1536)),
+            chunk(3, 0, 0, phrase([(0, 384, 45)], 1536, bytes((7, 9)))),            # in A minor
+            chunk(4, 0, 0, phrase([(384, 96, k) for k in (57, 60, 64)], 1536, bytes((7, 9)))),
+            chunk(4, 0, 0, phrase([(768, 96, 61), (768, 96, 65)], 1536, bytes((0, 1))))]    # in D flat
+    pool = [bytes(p[:3]) + b"\x08" + p[4:] for p in pool]
+
+    def leaf(kind, b):
+        return bytes((kind, 0, 0, 8)) + struct.pack(">I", len(b)) + b
+
+    def branch(kind, *kids):
+        return bytes((kind, 0, 0, 0)) + struct.pack(">I", len(b"".join(kids))) + b"".join(kids)
+    refs = [1, 2, 3, 1, 4, 1]
+    table = bytes((0,) * 7 + (1,) * 5 + (0,) * 12)
+    sounds = b"".join(bytes(x) + b"\x15\x6c" for x in (
+        (127, 120, 64, 0), (100, 120, 0, 0), (100, 121, 0, 33), (90, 121, 64, 0),
+        (90, 121, 0, 0), (90, 121, 0, 0), (90, 121, 0, 0), (90, 121, 0, 0)))
+    tree = branch(1, leaf(1, b"\x06Maqsum\xaa\xa0\xf8" + bytes((0, 0b1000001, 1))),
+                  branch(2, leaf(1, struct.pack(">HH6H", 4, 6, *refs)), *pool),
+                  branch(3, leaf(1, bytes((3, 0x22, 24)) + table + b"\2"), leaf(2, sounds),
+                         leaf(3, plan((0, 1, 2), 1536, (0, 2, 3))), leaf(3, plan((0, 1), 1536, (0, 3)))),
+                  branch(3, leaf(1, bytes((1, 0x22, 24)) + bytes(25)), leaf(2, sounds),
+                         leaf(3, plan((0,), 1536, (0,)))))
+    tree = tree.replace(b"\xaa\xa0\xf8" + bytes((0, 0b1000001, 1)), b"\xaa\xa0\xf8\0" + bytes((0b1000001, 1)))
+    names = b"Maqsum Riad".ljust(18, b"\0") + bytes((2, 0x12, 0, 0, 0, 0)) + \
+        b"Maqsum Riad".ljust(18, b"\0") + bytes((7, 0x12, 0, 0, 3, 0))
+    return korf(chunk(5, 0, 0, names), chunk(6, 0, 0, tree, packed),
+                chunk(9, 0, 3, bytes(25) + bytes((96,)) + bytes(50), packed))
+
+
+def with_style(folder):
+    d = make_set(folder)
+    (d / "STYLE").mkdir()
+    (d / "STYLE" / "USER01.STY").write_bytes(style_bank())
+    b = korf(chunk(5, 0, 0, b"Oud Riad".ljust(18, b"\0") + bytes((4, 9, 0, 0, 2, 0))),
+             chunk(7, 0, 2, program("Oud Riad", oscillator())))
+    (d / "SOUND" / "USER01.PCG").write_bytes(b)
+    return d
+
+
+def test_a_style_follows_chords_from_the_chord_it_was_recorded_on(tmp_path):
+    s = soundsets.open(str(with_style(tmp_path / "Riad.SET")))
+    item = next(i for i in s.items if i.kind == "style")
+    y = s.style(item)
+    assert (y.name, y.tempo, y.meter) == ("Maqsum Riad", 96.0, (4, 4))
+    assert [(x.name, x.kind, x.letter, x.length) for x in y.sections] == [
+        ("Variation 1", "main", "A", 4.0), ("Fill 1", "fill", "A", 4.0)]
+    main = y.sections[0]
+    assert main.channels[0].drums and main.channels[2].part == "bass"
+    assert main.channels[3].item == s.items[0].id           # the oud saved in the same set
+
+    def keys(ch, **kw):
+        return sorted(n[3] for n in y.render(main, **kw) if n[2] == ch)
+    # recorded on A minor, played on C major: C E G
+    assert [k % 12 for k in keys(2)] == [0] and {k % 12 for k in keys(3)} == {0, 4, 7}
+    # a minor chord has the other phrase, recorded on D flat: its root and third
+    assert keys(2, root=9, chord="min") == []
+    assert {k % 12 for k in keys(3, root=9, chord="min")} == {9, 0}
+    assert keys(0, root=9, chord="min") == [36]
+
+
+def test_damaged_style_banks_never_crash(tmp_path):
+    d, rng = with_style(tmp_path / "Riad.SET"), random.Random(21)
+    for packed in (False, True):
+        good = style_bank(packed)
+        for _i in range(150):
+            (d / "STYLE" / "USER01.STY").write_bytes(mutate(good, rng))
+            survive(d)
