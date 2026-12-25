@@ -66,7 +66,7 @@ msgstr "لم ينجح هذا الأمر. تجد التفاصيل في سجلّ N
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Bend range {n} semitones"
-msgstr "مدى الثني {n} نصف نغمة"
+msgstr "مدى الثني {n} من أنصاف النغمات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Maqam keyboard off."
@@ -88,26 +88,26 @@ msgstr "{note} نصف بيمول"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle the maqam musical keyboard on or off"
-msgstr "تشغيل أو إيقاف لوحة مفاتيح المقامات الموسيقية"
+msgstr "تشغيل لوحة المقامات الموسيقية أو إيقافها"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Maqam keyboard needs NVDA 2025.1 or newer to play notes. Commands still "
 "work."
 msgstr ""
-"تحتاج لوحة المقامات إلى NVDA 2025.1 أو أحدث لعزف النغمات. الأوامر تعمل رغم "
-"ذلك."
+"تحتاج لوحة المقامات إلى NVDA 2025.1 أو أحدث لعزف النغمات. وتبقى الأوامر "
+"عاملة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Maqam keyboard on. {maqam}, {inst}. Play the letter keys. Press F1 for help."
 msgstr ""
-"لوحة المقامات تعمل. {maqam}، {inst}. اعزف على مفاتيح الحروف. اضغط F1 "
+"لوحة المقامات مفعّلة. {maqam}، {inst}. اعزف على مفاتيح الحروف. اضغط F1 "
 "للمساعدة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Maqam keyboard on."
-msgstr "لوحة المقامات تعمل."
+msgstr "لوحة المقامات مفعّلة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Next maqam"
@@ -127,19 +127,19 @@ msgstr "الآلة السابقة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Cycle the upper jins to build a compound maqam"
-msgstr "تغيير الجنس العلوي لبناء مقام مركّب"
+msgstr "الجنس العلوي التالي، لبناء مقام مركّب"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Cycle the upper jins backward"
-msgstr "تغيير الجنس العلوي للخلف"
+msgstr "الجنس العلوي السابق"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Cycle the lower jins"
-msgstr "تغيير الجنس السفلي"
+msgstr "الجنس السفلي التالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Cycle the lower jins backward"
-msgstr "تغيير الجنس السفلي للخلف"
+msgstr "الجنس السفلي السابق"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reset the maqam to its own ajnas"
@@ -151,19 +151,19 @@ msgstr "العودة إلى {name}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Transpose up a semitone"
-msgstr "النقل لأعلى نصف درجة (transpose)"
+msgstr "النقل إلى أعلى نصف نغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Transpose down a semitone"
-msgstr "النقل لأسفل نصف درجة (transpose)"
+msgstr "النقل إلى أسفل نصف نغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Transpose {n}"
-msgstr "النقل (transpose) {n}"
+msgstr "النقل {n}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle the rhythm pattern on or off"
-msgstr "تشغيل أو إيقاف الإيقاع"
+msgstr "تشغيل الإيقاع أو إيقافه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Next rhythm pattern"
@@ -171,19 +171,19 @@ msgstr "الإيقاع التالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle rhythm ornamentation (soft fill strokes between the main beats)"
-msgstr "تبديل تزيين الإيقاع (ضربات تعبئة خفيفة بين الضربات الأساسية)"
+msgstr "تشغيل تزيين الإيقاع أو إيقافه (ضربات تعبئة خفيفة بين الضربات الأساسية)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Rhythm ornaments on"
-msgstr "تزيين الإيقاع مُفعّل"
+msgstr "تزيين الإيقاع مفعّل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Rhythm ornaments off"
-msgstr "تزيين الإيقاع مُعطّل"
+msgstr "تزيين الإيقاع متوقف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle speaking the note names as you play"
-msgstr "تشغيل أو إيقاف نطق أسماء النغمات أثناء العزف"
+msgstr "تشغيل نطق أسماء النغمات أثناء العزف أو إيقافه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Speak notes on"
@@ -195,7 +195,7 @@ msgstr "نطق النغمات متوقف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Speak the current maqam, jins, instrument and transpose"
-msgstr "نطق المقام والجنس والآلة والنقل (transpose) الحالي"
+msgstr "نطق المقام والجنس والآلة ومقدار النقل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Faster tempo"
@@ -211,15 +211,15 @@ msgstr "خفض السرعة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Tempo is locked while you have layers. Clear them to change it."
-msgstr "السرعة مثبَّتة ما دامت لديك طبقات. امسحها لتغييرها."
+msgstr "السرعة مثبَّتة ما دامت لديك طبقات. امسح الطبقات لتغييرها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Tap tempo: tap this several times in rhythm to set the tempo"
-msgstr "تحديد السرعة بالنقر: انقر هذا عدّة مرّات على الإيقاع لضبط السرعة"
+msgstr "تحديد السرعة بالنقر: انقر عدّة مرّات مع الإيقاع لضبط السرعة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Tap again to set the tempo."
-msgstr "انقر ثانيةً لضبط السرعة."
+msgstr "انقر مرّة أخرى لضبط السرعة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Stop all sound now"
@@ -229,7 +229,7 @@ msgstr "إيقاف كل الأصوات الآن"
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
 msgid "Stopped"
-msgstr "تم الإيقاف"
+msgstr "توقف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Stop all sound and exit the keyboard"
@@ -237,7 +237,7 @@ msgstr "إيقاف كل الأصوات والخروج من اللوحة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Maqam keyboard stopped and off."
-msgstr "تم إيقاف لوحة المقامات وإغلاقها."
+msgstr "توقفت كل الأصوات وأُغلقت لوحة المقامات."
 
 #. Translators: headings in the command reference
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -274,7 +274,7 @@ msgstr "تكرار الطبقات لصنع مقطوعة أطول:"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Opening and playing files (MIDI, MusicXML, ABC):"
-msgstr "فتح الملفّات وعزفها (MIDI، MusicXML، ABC):"
+msgstr "فتح الملفات وعزفها (MIDI، MusicXML، ABC):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Changing the recording or the loaded file:"
@@ -290,11 +290,11 @@ msgstr "النظريات والتمرين:"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Maqamusic — command reference"
-msgstr "مقاميوزيك — مرجع الأوامر"
+msgstr "مقاميوزيك: مرجع الأوامر"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Turn the keyboard on or off: NVDA+Shift+P"
-msgstr "تشغيل أو إيقاف اللوحة: NVDA+Shift+P"
+msgstr "تشغيل اللوحة أو إيقافها: NVDA+Shift+P"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing notes:"
@@ -312,11 +312,11 @@ msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  Hold Shift with a key for a flat (bemol) note."
-msgstr "  اضغط Shift مع مفتاح لنغمة بيمول (منخفضة نصف درجة)."
+msgstr "  اضغط Shift مع المفتاح لنغمة بيمول (أخفض بنصف نغمة)."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  Hold Alt with a key for a half-flat (half bemol) note."
-msgstr "  اضغط Alt مع مفتاح لنغمة نصف بيمول (منخفضة ربع درجة)."
+msgstr "  اضغط Alt مع المفتاح لنغمة نصف بيمول (أخفض بربع نغمة)."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -328,19 +328,19 @@ msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Keys that work while playing (no modifier):"
-msgstr "مفاتيح تعمل أثناء العزف (دون مفتاح تعديل):"
+msgstr "مفاتيح تعمل وحدها أثناء العزف (دون Shift أو Control أو Alt):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  Minus ( - ): transpose down a semitone"
-msgstr "  ناقص ( - ): النقل لأسفل نصف درجة"
+msgstr "  علامة الناقص ( - ): النقل إلى أسفل نصف نغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  Equals ( = ): transpose up a semitone"
-msgstr "  يساوي ( = ): النقل لأعلى نصف درجة"
+msgstr "  علامة يساوي ( = ): النقل إلى أعلى نصف نغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  Backspace: reset the jins to the maqam default"
-msgstr "  Backspace: إعادة الأجناس إلى وضع المقام الافتراضي"
+msgstr "  Backspace: إعادة أجناس المقام الأصلية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  Space: stop all sound"
@@ -356,7 +356,7 @@ msgstr "  F1: فتح مرجع الأوامر هذا"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  F2: start or stop recording      F3: play the recording"
-msgstr "  F2: بدء أو إيقاف التسجيل      F3: تشغيل التسجيل"
+msgstr "  F2: بدء التسجيل أو إيقافه      F3: تشغيل التسجيل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  F4: save recording      F5: load the selected recording"
@@ -379,16 +379,16 @@ msgid ""
 "  Hold Right or Left arrow: bend the sounding notes up or down; release to "
 "spring back"
 msgstr ""
-"  أمسِك السهم الأيمن أو الأيسر: اثنِ النغمات المعزوفة صعوداً أو هبوطاً؛ "
-"اترك ليرتدّ إلى الوسط"
+"  إبقاء السهم الأيمن أو الأيسر مضغوطاً: ثني النغمات المعزوفة صعوداً أو "
+"هبوطاً؛ وعند رفع الإصبع تعود إلى الوسط"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  A quick tap of Right or Left: a short vibrato"
-msgstr "  نقرة سريعة على الأيمن أو الأيسر: فيبراتو قصير"
+msgstr "  نقرة سريعة على السهم الأيمن أو الأيسر: فيبراتو قصير"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "  Up / Down arrow: widen or narrow how far a full bend reaches"
-msgstr "  السهم الأعلى/الأسفل: توسيع أو تضييق مدى الثني الكامل"
+msgstr "  السهم الأعلى أو الأسفل: توسيع مدى الثني الكامل أو تضييقه"
 
 #. Translators: one line of the command reference, a shortcut and what it does
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -407,9 +407,9 @@ msgid ""
 "playback to the SoundFont engine) have no default shortcut and can be "
 "assigned there too."
 msgstr ""
-"يمكن إعادة تعيين كلّ أمر أعلاه في مربّع إيماءات الإدخال في NVDA، ضمن فئة "
-"مقاميوزيك. وبعض الأوامر الإضافية (مثل تحويل عزف MIDI إلى محرّك SoundFont) "
-"بلا اختصار افتراضي ويمكن تعيينها هناك أيضاً."
+"يمكن تغيير اختصار كل أمر مما سبق في نافذة «تخصيص اختصارات NVDA»، ضمن فئة "
+"مقاميوزيك. وهناك أوامر أخرى بلا اختصار افتراضي (مثل تحويل عزف MIDI إلى "
+"محرّك الساوندفونت) يمكن أن تعيّن لها اختصارات في النافذة نفسها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -426,13 +426,14 @@ msgid ""
 "resets. All commands are in NVDA Input Gestures, Maqamusic category."
 msgstr ""
 "مرجع لوحة المقامات. اضغط NVDA+Shift+P للتشغيل أو الإيقاف. صفوف الحروف تعزف؛ "
-"Shift للبيمول، وAlt لنصف البيمول. ناقص ويساوي للنقل، وBackspace للإعادة. كل "
-"الأوامر في إيماءات الإدخال في NVDA، فئة مقاميوزيك."
+"Shift للبيمول، وAlt لنصف البيمول. علامة الناقص وعلامة يساوي للنقل، "
+"وBackspace لإعادة الأجناس الأصلية. تجد كل الأوامر في «تخصيص اختصارات NVDA»، "
+"فئة مقاميوزيك."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "The enhanced engine needs the graphical interface and isn't available here."
-msgstr "يحتاج المحرّك المحسّن إلى الواجهة الرسومية وهو غير متاح هنا."
+msgstr "يحتاج المحرّك المحسّن إلى الواجهة الرسومية، وهي غير متاحة هنا."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The enhanced engine files are missing from the add-on."
@@ -443,8 +444,8 @@ msgid ""
 "The enhanced WebAudio engine could not start because this copy of NVDA has "
 "no web view component. Please use the built-in engine."
 msgstr ""
-"تعذّر بدء محرّك WebAudio المحسّن لأن نسخة NVDA هذه لا تحتوي مكوّن عرض "
-"الويب. الرجاء استخدام المحرّك المدمج."
+"تعذّر بدء محرّك WebAudio المحسّن لأن نسخة NVDA هذه لا تحوي مكوّن عرض الويب. "
+"استعمل المحرّك المدمج."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Enhanced WebAudio engine open. Press Escape in its window to close it."
@@ -466,12 +467,12 @@ msgstr ""
 "الحاسوب. والمحرّكان المدمج وSoundFont يعملان دونها.\n"
 "\n"
 "أتريد تنزيل مثبّت WebView2 الآن؟ اختيار «نعم» ينزّل مثبّتاً صغيراً من "
-"مايكروسوفت (MicrosoftEdgeWebview2Setup.exe)؛ شغّله مرّةً، ثمّ أعد فتح "
-"المحرّك المحسّن."
+"مايكروسوفت (MicrosoftEdgeWebview2Setup.exe)؛ شغّله مرّة، ثم أعد فتح المحرّك "
+"المحسّن."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Enhanced engine needs WebView2"
-msgstr "المحرّك المحسّن يحتاج WebView2"
+msgstr "المحرّك المحسّن يحتاج إلى WebView2"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -502,20 +503,20 @@ msgid ""
 "Could not open the reference window. All commands are in NVDA Input "
 "Gestures, Maqamusic category."
 msgstr ""
-"تعذّر فتح نافذة المرجع. كل الأوامر في إيماءات الإدخال في NVDA، فئة "
+"تعذّر فتح نافذة المرجع. تجد كل الأوامر في «تخصيص اختصارات NVDA»، فئة "
 "مقاميوزيك."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle the drone (ison) on the tonic"
-msgstr "تشغيل أو إيقاف الطنين (الإيزون) على القرار"
+msgstr "تشغيل الطنين (الإيزون) على القرار أو إيقافه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle the metronome"
-msgstr "تشغيل أو إيقاف الميترونوم"
+msgstr "تشغيل الميترونوم أو إيقافه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle no-sustain (short notes) mode"
-msgstr "تشغيل أو إيقاف وضع النغمات القصيرة"
+msgstr "تشغيل وضع النغمات القصيرة أو إيقافه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Short notes on"
@@ -523,29 +524,28 @@ msgstr "النغمات القصيرة مفعّلة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Sustain restored"
-msgstr "عاد الامتداد (sustain)"
+msgstr "عاد امتداد النغمات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle the hold pedal (keep notes ringing after release)"
 msgstr ""
-"تشغيل أو إيقاف دواسة الاستمرار (sustain، إبقاء النغمات ممتدة بعد رفع "
-"المفتاح)"
+"تشغيل دوّاسة الاستمرار أو إيقافها (تبقى النغمات ممتدّة بعد رفع المفتاح)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Hold pedal on"
-msgstr "دواسة الاستمرار (sustain) مفعّلة"
+msgstr "دوّاسة الاستمرار مفعّلة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Hold pedal off"
-msgstr "دواسة الاستمرار (sustain) متوقفة"
+msgstr "دوّاسة الاستمرار متوقفة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Next instrument in the second bank (jump forward by ten)"
-msgstr "الآلة التالية بقفزة عشر آلات إلى الأمام"
+msgstr "القفز عشر آلات إلى الأمام"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Previous instrument bank (jump back by ten)"
-msgstr "الآلة السابقة بقفزة عشر آلات إلى الخلف"
+msgstr "القفز عشر آلات إلى الخلف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open a list to choose the instrument (type a number or letter to jump)"
@@ -561,7 +561,7 @@ msgstr "تحتاج قائمة المقامات إلى الواجهة الرسو�
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose a maqam"
-msgstr "اختر مقاماً"
+msgstr "اختيار مقام"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the maqam list."
@@ -573,15 +573,15 @@ msgstr "نطق نغمات السلّم الحالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open a list of all rhythms (iqa'at) to choose from (type to jump)"
-msgstr "افتح قائمة بكلّ الإيقاعات للاختيار منها (اكتب للقفز)"
+msgstr "فتح قائمة بكل الإيقاعات للاختيار منها (اكتب للقفز)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Read out the beats of the current rhythm (dum, tak and rests)"
-msgstr "اقرأ نقرات الإيقاع الحالي (دم وتك وسكتات)"
+msgstr "قراءة ضربات الإيقاع الحالي (دم وتك وسكتات)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{name}, {beats} beats: {pattern}"
-msgstr "{name}، {beats} نقرات: {pattern}"
+msgstr "{name}، عدد النبضات {beats}: {pattern}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The rhythm list needs the graphical interface."
@@ -589,7 +589,7 @@ msgstr "تحتاج قائمة الإيقاعات إلى الواجهة الرس�
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose a rhythm"
-msgstr "اختر إيقاعاً"
+msgstr "اختيار إيقاع"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the rhythm list."
@@ -687,7 +687,7 @@ msgstr "الانتقال إلى مقام عشوائي (للتمرين والاك
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle reverb (adds a sense of space)"
-msgstr "تشغيل أو إيقاف الترديد (reverb، يضيف إحساساً بالمكان)"
+msgstr "تشغيل الترديد (reverb) أو إيقافه (يضيف إحساساً بالمكان)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reverb on"
@@ -699,23 +699,25 @@ msgstr "الترديد (reverb) متوقف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Toggle echo: rhythmic stereo repeats for a studio feel"
-msgstr "تشغيل الصدى أو إيقافه: تكرارات مجسَّمة إيقاعية تمنح إحساس الاستوديو"
+msgstr "تشغيل الصدى أو إيقافه: تكرارات إيقاعية مجسَّمة تعطي إحساس الاستوديو"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Echo on"
-msgstr "الصدى يعمل"
+msgstr "الصدى مفعّل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Echo off"
-msgstr "الصدى متوقّف"
+msgstr "الصدى متوقف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Pitch wheel: bend the sounding notes up (hold), or tap for vibrato"
-msgstr "عجلة الثني: اثنِ النغمات المعزوفة صعوداً (أمسِك)، أو انقر للفيبراتو"
+msgstr ""
+"عجلة الثني: ثني النغمات المعزوفة صعوداً (ضغط مستمرّ)، أو فيبراتو (نقرة)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Pitch wheel: bend the sounding notes down (hold), or tap for vibrato"
-msgstr "عجلة الثني: اثنِ النغمات المعزوفة هبوطاً (أمسِك)، أو انقر للفيبراتو"
+msgstr ""
+"عجلة الثني: ثني النغمات المعزوفة هبوطاً (ضغط مستمرّ)، أو فيبراتو (نقرة)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Pitch wheel: return to centre (no bend)"
@@ -723,23 +725,23 @@ msgstr "عجلة الثني: العودة إلى الوسط (بلا ثني)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Pitch centre"
-msgstr "وسط النغمة"
+msgstr "عاد الثني إلى الوسط"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Bend {amount} semitones"
-msgstr "ثنيٌ بمقدار {amount} نصف نغمة"
+msgstr "الثني {amount} من أنصاف النغمات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Panic: stop all sound immediately (clears any stuck notes)"
-msgstr "إيقاف الطوارئ: إسكات كل الأصوات فوراً (يلغي أي نغمات عالقة)"
+msgstr "طوارئ: إسكات كل الأصوات فوراً (ينهي أيّ نغمة عالقة)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "All sound stopped"
-msgstr "تَوقّف كل الصوت"
+msgstr "توقفت كل الأصوات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open the menu bar (File, Play, Instrument, Effects, and more)"
-msgstr "فتح شريط القوائم (ملف، عزف، آلة، مؤثّرات، وغيرها)"
+msgstr "فتح شريط القوائم (ملف، عزف، آلة، مؤثرات، وغيرها)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The menu needs the graphical interface."
@@ -748,7 +750,7 @@ msgstr "يحتاج شريط القوائم إلى الواجهة الرسومي�
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Maqamusic menu"
-msgstr "قائمة Maqamusic"
+msgstr "قائمة مقاميوزيك"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the menu."
@@ -760,23 +762,23 @@ msgstr "وصل لوحة مفاتيح MIDI أو فصلها (تجريبي)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI keyboard support isn't available in this copy of the add-on."
-msgstr "دعم لوحة مفاتيح MIDI غير متوفّر في هذه النسخة من الإضافة."
+msgstr "دعم لوحة مفاتيح MIDI غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI keyboard disconnected"
-msgstr "فُصِلت لوحة مفاتيح MIDI"
+msgstr "فُصلت لوحة مفاتيح MIDI"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No MIDI keyboard was found. Connect one and try again."
-msgstr "لم يُعثَر على لوحة مفاتيح MIDI. وصّل واحدة ثم أعد المحاولة."
+msgstr "لم يُعثر على لوحة مفاتيح MIDI. صِل واحدة ثم أعد المحاولة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose a MIDI keyboard"
-msgstr "اختر لوحة مفاتيح MIDI"
+msgstr "اختيار لوحة مفاتيح MIDI"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI keyboard connected: {name}"
-msgstr "وُصِلت لوحة مفاتيح MIDI: {name}"
+msgstr "وُصلت لوحة مفاتيح MIDI: {name}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the MIDI keyboard ({why})."
@@ -795,12 +797,12 @@ msgstr "انفصلت لوحة مفاتيح MIDI: {name}"
 msgid ""
 "Open the enhanced WebAudio engine (experimental; needs a browser engine on "
 "the system)"
-msgstr "فتح محرّك WebAudio المحسّن (تجريبي؛ يحتاج محرّك متصفّح على النظام)"
+msgstr "فتح محرّك WebAudio المحسّن (تجريبي؛ يحتاج إلى محرّك متصفّح في النظام)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Switch between the built-in, SoundFont, and enhanced WebAudio sound engines"
-msgstr "التنقّل بين محرّكات الصوت: المدمج، والساوندفونت، وWebAudio المحسَّن"
+msgstr "التنقّل بين محرّكات الصوت: المدمج والساوندفونت وWebAudio المحسّن"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Built-in engine"
@@ -812,21 +814,20 @@ msgstr "محرّك الساوندفونت. الآلة: {prog}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The SoundFont engine isn't available in this copy of the add-on."
-msgstr "محرّك الساوندفونت غير متوفّر في هذه النسخة من الإضافة."
+msgstr "محرّك الساوندفونت غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "No SoundFont file was found. Choose one in the add-on settings, or "
 "reinstall to restore the bundled SoundFont."
 msgstr ""
-"لم يُعثَر على ملف ساوندفونت. اختر ملفاً من إعدادات الإضافة، أو أعد تثبيتها "
+"لم يُعثر على ملف ساوندفونت. اختر ملفاً من إعدادات الإضافة، أو أعد تثبيتها "
 "لاستعادة الملف المرفق."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "The SoundFont engine could not start ({why}). Using the built-in engine."
-msgstr ""
-"تعذّر تشغيل محرّك الساوندفونت ({why})، وسيُستعمَل المحرّك المدمج بدلاً منه."
+msgstr "تعذّر تشغيل محرّك الساوندفونت ({why}). سيُستعمل المحرّك المدمج."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Play the current scale ascending and descending"
@@ -834,7 +835,7 @@ msgstr "عزف السلّم الحالي صعوداً وهبوطاً"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Play the tonic as a pitch reference"
-msgstr "عزف القرار كمرجع للنغمة"
+msgstr "عزف القرار ليكون مرجعاً للنغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Tonic {t}"
@@ -847,15 +848,15 @@ msgstr "مفاتيح الأوكتاف معطّلة في إعدادات مقام�
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Shift the whole keyboard up an octave"
-msgstr "رفع اللوحة كلها أوكتافاً (جواباً)"
+msgstr "رفع اللوحة كلها أوكتافاً (إلى الجواب)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Octave {n}"
-msgstr "الأوكتاف (octave) {n}"
+msgstr "الأوكتاف {n}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Shift the whole keyboard down an octave"
-msgstr "خفض اللوحة كلها أوكتافاً (قراراً)"
+msgstr "خفض اللوحة كلها أوكتافاً (إلى القرار)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/studio/commands.py
@@ -872,11 +873,11 @@ msgstr "أخفض صوتاً"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Start or stop recording your playing"
-msgstr "بدء أو إيقاف تسجيل عزفك"
+msgstr "بدء تسجيل عزفك أو إيقافه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Recording stopped, {n} notes"
-msgstr "توقّف التسجيل، {n} نغمة"
+msgstr "توقف التسجيل، عدد النغمات {n}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Recording started"
@@ -888,11 +889,11 @@ msgstr "تشغيل تسجيلك"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Nothing recorded yet"
-msgstr "لا يوجد تسجيل بعد"
+msgstr "لا تسجيل بعد"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing recording, {n} notes"
-msgstr "تشغيل التسجيل، {n} نغمة"
+msgstr "يُعزف التسجيل، عدد النغمات {n}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Clear your recording"
@@ -908,7 +909,7 @@ msgstr "حفظ التسجيل الحالي في ملف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Nothing to save"
-msgstr "لا يوجد ما يُحفظ"
+msgstr "لا شيء لحفظه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Saved as {name}"
@@ -928,66 +929,66 @@ msgstr "تصدير التسجيل الحالي كملف MIDI"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Convert an audio file (WAV, or MP3 with FFmpeg) to MIDI"
-msgstr "تحويل ملفّ صوتي (WAV، أو MP3 مع FFmpeg) إلى MIDI"
+msgstr "تحويل ملف صوتي (WAV، أو MP3 مع FFmpeg) إلى MIDI"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The audio-to-MIDI feature isn't available in this copy of the add-on."
-msgstr "ميزة تحويل الصوت إلى MIDI غير متوفّرة في هذه النسخة من الإضافة."
+msgstr "ميزة تحويل الصوت إلى MIDI غير متاحة في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Convert a MIDI file to audio (WAV, or MP3 with FFmpeg) using the current "
 "engine's sound"
 msgstr ""
-"تحويل ملفّ MIDI إلى صوت (WAV، أو MP3 مع FFmpeg) باستعمال صوت المحرّك الحالي"
+"تحويل ملف MIDI إلى صوت (WAV، أو MP3 مع FFmpeg) باستعمال صوت المحرّك الحالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The MIDI-to-audio feature isn't available in this copy of the add-on."
-msgstr "ميزة تحويل MIDI إلى صوت غير متوفّرة في هذه النسخة من الإضافة."
+msgstr "ميزة تحويل MIDI إلى صوت غير متاحة في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Audio files|*.wav;*.mp3;*.m4a;*.ogg;*.flac;*.aac|WAV files "
 "(*.wav)|*.wav|All files (*.*)|*.*"
 msgstr ""
-"ملفّات صوتية|*.wav;*.mp3;*.m4a;*.ogg;*.flac;*.aac|ملفّات WAV "
-"(*.wav)|*.wav|كلّ الملفّات (*.*)|*.*"
+"ملفات صوتية|*.wav;*.mp3;*.m4a;*.ogg;*.flac;*.aac|ملفات WAV (*.wav)|*.wav|كل "
+"الملفات (*.*)|*.*"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "WAV files (*.wav)|*.wav|All files (*.*)|*.*"
-msgstr "ملفّات WAV (*.wav)|*.wav|كلّ الملفّات (*.*)|*.*"
+msgstr "ملفات WAV (*.wav)|*.wav|كل الملفات (*.*)|*.*"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose an audio file to convert to MIDI"
-msgstr "اختر ملفّاً صوتيّاً لتحويله إلى MIDI"
+msgstr "اختيار ملف صوتي لتحويله إلى MIDI"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Save the MIDI file as"
-msgstr "احفظ ملفّ MIDI باسم"
+msgstr "حفظ ملف MIDI باسم"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI files (*.mid)|*.mid|All files (*.*)|*.*"
-msgstr "ملفّات MIDI (*.mid)|*.mid|كلّ الملفّات (*.*)|*.*"
+msgstr "ملفات MIDI (*.mid)|*.mid|كل الملفات (*.*)|*.*"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reading the audio..."
-msgstr "يجري قراءة الصوت..."
+msgstr "تجري قراءة الصوت..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Finding notes... {p}%"
-msgstr "يجري إيجاد النغمات... {p}%"
+msgstr "يجري البحث عن النغمات... {p}%"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Writing the MIDI file..."
-msgstr "يجري كتابة ملفّ MIDI..."
+msgstr "تجري كتابة ملف MIDI..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Conversion cancelled."
-msgstr "أُلغِي التحويل."
+msgstr "أُلغي التحويل."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Done. {n} notes written to the MIDI file."
-msgstr "تمّ. كُتِبت {n} نغمة في ملفّ MIDI."
+msgstr "انتهى. عدد النغمات المكتوبة في ملف MIDI: {n}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Converting audio to MIDI"
@@ -995,15 +996,15 @@ msgstr "تحويل الصوت إلى MIDI"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Starting..."
-msgstr "يبدأ..."
+msgstr "يبدأ الآن..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose a MIDI file to convert to audio"
-msgstr "اختر ملفّ MIDI لتحويله إلى صوت"
+msgstr "اختيار ملف MIDI لتحويله إلى صوت"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI files (*.mid)|*.mid;*.midi|All files (*.*)|*.*"
-msgstr "ملفّات MIDI (*.mid)|*.mid;*.midi|كلّ الملفّات (*.*)|*.*"
+msgstr "ملفات MIDI (*.mid)|*.mid;*.midi|كل الملفات (*.*)|*.*"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -1019,7 +1020,7 @@ msgstr "صوت WAV (*.wav)|*.wav"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Save the audio as"
-msgstr "احفظ الصوت باسم"
+msgstr "حفظ الصوت باسم"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "SoundFont"
@@ -1027,23 +1028,23 @@ msgstr "ساوندفونت"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "built-in"
-msgstr "المحرّك المدمج"
+msgstr "المدمج"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reading the MIDI file..."
-msgstr "يجري قراءة ملفّ MIDI..."
+msgstr "تجري قراءة ملف MIDI..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Rendering with the {which} sound..."
-msgstr "يجري التحويل بصوت {which}..."
+msgstr "يجري التحويل إلى صوت بمحرّك {which}..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Rendering... {p}%"
-msgstr "يجري التحويل... {p}%"
+msgstr "يجري التحويل إلى صوت... {p}%"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Done. Audio saved ({n} notes, {s:.0f} seconds)."
-msgstr "تمّ. حُفِظ الصوت ({n} نغمة، {s:.0f} ثانية)."
+msgstr "انتهى. حُفظ الصوت (عدد النغمات {n}، المدّة بالثواني {s:.0f})."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Converting MIDI to audio"
@@ -1058,8 +1059,8 @@ msgid ""
 "Sensitivity: higher catches more (quieter, subtler) notes but may add "
 "spurious ones; lower keeps only the clear, strong notes."
 msgstr ""
-"الحساسية: الأعلى يلتقط نغماتٍ أكثر (أهدأ وأدقّ) لكن قد يضيف زائفة؛ والأدنى "
-"يُبقي النغمات الواضحة القويّة فقط."
+"الحساسية: الأعلى تلتقط نغمات أكثر (أخفت وأدقّ) لكنها قد تضيف نغمات زائفة؛ "
+"والأدنى تُبقي النغمات الواضحة القوية فقط."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Sensitivity"
@@ -1071,24 +1072,24 @@ msgid ""
 "needed for MP3 and other compressed formats. Try using a WAV file instead, "
 "or install FFmpeg."
 msgstr ""
-"يستغرق هذا وقتاً. يبدو أنّ FFmpeg غير مثبّت، وهو لازمٌ لـ MP3 والصيغ "
-"المضغوطة الأخرى. جرّب ملفّ WAV بدلاً منه، أو ثبّت FFmpeg."
+"يستغرق هذا وقتاً. يبدو أن FFmpeg غير مثبَّت، وهو لازم لملفات MP3 وغيرها من "
+"الصيغ المضغوطة. جرّب ملف WAV بدلاً منه، أو ثبّت FFmpeg."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "This is taking a while. A long or high-quality file can take some time; you "
 "can keep waiting or press Cancel."
 msgstr ""
-"يستغرق هذا وقتاً. الملفّ الطويل أو عالي الجودة قد يأخذ وقتاً؛ يمكنك "
-"الانتظار أو الضغط على إلغاء."
+"يستغرق هذا وقتاً. قد يطول العمل على ملف طويل أو عالي الجودة؛ يمكنك الانتظار "
+"أو ضغط زرّ الإلغاء."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Couldn't handle that format because FFmpeg wasn't found. Use a WAV file, or "
 "install FFmpeg to enable MP3 and other formats."
 msgstr ""
-"تعذّر التعامل مع تلك الصيغة لأنّ FFmpeg غير موجود. استعمل ملفّ WAV، أو ثبّت "
-"FFmpeg لتمكين MP3 وصيغٍ أخرى."
+"تعذّر التعامل مع هذه الصيغة لأن FFmpeg غير موجود. استعمل ملف WAV، أو ثبّت "
+"FFmpeg لتشغيل MP3 وغيره من الصيغ."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The conversion failed: {err}"
@@ -1097,11 +1098,11 @@ msgstr "فشل التحويل: {err}"
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Layering: start or finish recording a layer (overdub over existing layers)"
-msgstr "التطبيق الطبقي: بدء تسجيل طبقة أو إنهاؤه (تركيب فوق الطبقات الموجودة)"
+msgstr "الطبقات: بدء تسجيل طبقة أو إنهاؤه (فوق الطبقات الموجودة)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layering isn't available in this copy of the add-on."
-msgstr "التطبيق الطبقي غير متوفّر في هذه النسخة من الإضافة."
+msgstr "الطبقات غير متاحة في هذه النسخة من الإضافة."
 
 #. Translators: the count-in before recording a layer was called off
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -1110,11 +1111,11 @@ msgstr "أُلغيت الطبقة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num} saved. {total} layers in all."
-msgstr "حُفِظت الطبقة {num}. المجموع {total} طبقة."
+msgstr "حُفظت الطبقة {num}. عدد الطبقات الآن {total}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer discarded (nothing was played)."
-msgstr "أُهمِلت الطبقة (لم يُعزَف شيء)."
+msgstr "أُهملت الطبقة لأنك لم تعزف شيئاً."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Counting in."
@@ -1127,21 +1128,22 @@ msgstr "الطبقة 1"
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Recording the first layer with {inst}. Play, then press again to keep it."
-msgstr "تسجيل الطبقة الأولى بـ{inst}. اعزف، ثمّ اضغط ثانيةً لحفظها."
+msgstr ""
+"تُسجَّل الطبقة الأولى بآلة {inst}. اعزف، ثم اضغط مرّة أخرى للاحتفاظ بها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Overdubbing layer {num} with {inst}. The earlier layers are playing. Play "
 "along."
-msgstr "تركيب الطبقة {num} بـ{inst}. الطبقات السابقة تُعزَف. اعزف معها."
+msgstr "تُسجَّل الطبقة {num} بآلة {inst} فوق الطبقات السابقة. اعزف معها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layering: play back all recorded layers together"
-msgstr "التطبيق الطبقي: عزف كل الطبقات المسجَّلة معاً"
+msgstr "الطبقات: عزف كل الطبقات المسجَّلة معاً"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No layers recorded yet."
-msgstr "لا توجد طبقات مسجَّلة بعد."
+msgstr "لا طبقات مسجَّلة بعد."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Finish the current layer first."
@@ -1149,11 +1151,11 @@ msgstr "أنهِ الطبقة الحالية أولاً."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing {n} layers."
-msgstr "عزف {n} طبقة."
+msgstr "تُعزف الطبقات، وعددها {n}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layering: remove the last recorded layer"
-msgstr "التطبيق الطبقي: إزالة آخر طبقة مسجَّلة"
+msgstr "الطبقات: إزالة آخر طبقة مسجَّلة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No layers to remove."
@@ -1161,11 +1163,11 @@ msgstr "لا توجد طبقات لإزالتها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Last layer removed. {n} remaining."
-msgstr "أُزيلت آخر طبقة. بقيت {n} طبقة."
+msgstr "أُزيلت آخر طبقة. عدد الطبقات الباقية {n}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layering: export all layers as a multi-track MIDI file"
-msgstr "التطبيق الطبقي: تصدير كل الطبقات كملف MIDI متعدّد المسارات"
+msgstr "الطبقات: تصدير كل الطبقات كملف MIDI متعدّد المسارات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No layers to export."
@@ -1173,7 +1175,7 @@ msgstr "لا توجد طبقات لتصديرها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layering: clear all recorded layers and start over"
-msgstr "التطبيق الطبقي: مسح كل الطبقات المسجَّلة والبدء من جديد"
+msgstr "الطبقات: مسح كل الطبقات المسجَّلة والبدء من جديد"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "There are no layers to clear."
@@ -1181,23 +1183,23 @@ msgstr "لا توجد طبقات لمسحها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "All layers cleared."
-msgstr "مُسِحت كل الطبقات."
+msgstr "مُسحت كل الطبقات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Record some layers first (NVDA+Alt+L), then you can mix them."
-msgstr "سجّل بعض الطبقات أوّلاً (NVDA+Alt+L)، ثمّ يمكنك مزجها."
+msgstr "سجّل بعض الطبقات أولاً (NVDA+Alt+L)، ثم يمكنك مزجها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The mixer isn't available in this copy of the add-on."
-msgstr "المازج غير متوفّر في هذه النسخة من الإضافة."
+msgstr "المازج غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Mixer: select the next layer to mix"
-msgstr "المازج: اختر الطبقة التالية للمزج"
+msgstr "المازج: اختيار الطبقة التالية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Mixer: select the previous layer to mix"
-msgstr "المازج: اختر الطبقة السابقة للمزج"
+msgstr "المازج: اختيار الطبقة السابقة"
 
 #. Translators: pan position in the middle.
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -1207,11 +1209,11 @@ msgstr "الوسط"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "left {pct}%"
-msgstr "يسار {pct}٪"
+msgstr "يسار {pct}%"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "right {pct}%"
-msgstr "يمين {pct}٪"
+msgstr "يمين {pct}%"
 
 #. Translators: an item or note that is part of the selection.
 #. Translators: undo name, then the two states of an item.
@@ -1224,14 +1226,14 @@ msgstr "يمين {pct}٪"
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
 #: globalPlugins/maqamKeyboard/studio/window.py
 msgid "muted"
-msgstr "مكتومة"
+msgstr "كتم مفعّل"
 
 #. Translators: a track heard alone.
 #. Translators: undo name, then the two states.
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
 msgid "solo"
-msgstr "منفردة"
+msgstr "إفراد مفعّل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num}: volume {db} dB, pan {pan}{extra}"
@@ -1239,7 +1241,7 @@ msgstr "الطبقة {num}: المستوى {db} ديسيبل، البانورا�
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Mixer: turn the selected layer up"
-msgstr "المازج: ارفع مستوى الطبقة المختارة"
+msgstr "المازج: رفع مستوى الطبقة المختارة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num} volume {db} dB"
@@ -1247,15 +1249,15 @@ msgstr "الطبقة {num} المستوى {db} ديسيبل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Mixer: turn the selected layer down"
-msgstr "المازج: اخفض مستوى الطبقة المختارة"
+msgstr "المازج: خفض مستوى الطبقة المختارة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Mixer: pan the selected layer left"
-msgstr "المازج: حرّك الطبقة المختارة يساراً"
+msgstr "المازج: تحريك الطبقة المختارة يساراً"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Mixer: pan the selected layer right"
-msgstr "المازج: حرّك الطبقة المختارة يميناً"
+msgstr "المازج: تحريك الطبقة المختارة يميناً"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num} pan centre"
@@ -1263,19 +1265,19 @@ msgstr "الطبقة {num} البانوراما في الوسط"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num} pan left {pct}%"
-msgstr "الطبقة {num} البانوراما يسار {pct}٪"
+msgstr "الطبقة {num} البانوراما يسار {pct}%"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num} pan right {pct}%"
-msgstr "الطبقة {num} البانوراما يمين {pct}٪"
+msgstr "الطبقة {num} البانوراما يمين {pct}%"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Mixer: mute or unmute the selected layer"
-msgstr "المازج: اكتم الطبقة المختارة أو ألغِ كتمها"
+msgstr "المازج: كتم الطبقة المختارة أو إلغاء كتمها"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num} {state}"
-msgstr "الطبقة {num} {state}"
+msgstr "الطبقة {num}: {state}"
 
 #. Translators: undo name, then the two states of an item.
 #. Translators: undo name, then the two states.
@@ -1286,11 +1288,11 @@ msgstr "الطبقة {num} {state}"
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
 #: globalPlugins/maqamKeyboard/studio/window.py
 msgid "unmuted"
-msgstr "غير مكتومة"
+msgstr "كتم متوقف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Mixer: solo or unsolo the selected layer"
-msgstr "المازج: أفرِد الطبقة المختارة أو ألغِ إفرادها"
+msgstr "المازج: إفراد الطبقة المختارة أو إلغاء إفرادها"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "solo on"
@@ -1300,12 +1302,12 @@ msgstr "إفراد مفعّل"
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
 msgid "solo off"
-msgstr "إفراد ملغًى"
+msgstr "إفراد متوقف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Mixer: play all layers through the mix (volumes, mutes and solos applied)"
-msgstr "المازج: اعزف كلّ الطبقات عبر المزيج (بتطبيق المستويات والكتم والإفراد)"
+msgstr "المازج: عزف كل الطبقات عبر المزيج (بالمستويات والكتم والإفراد)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not build the mix."
@@ -1313,49 +1315,49 @@ msgstr "تعذّر بناء المزيج."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The mix is silent — check your mutes and solos."
-msgstr "المزيج صامت — تحقّق من الكتم والإفراد."
+msgstr "المزيج صامت. تحقّق من الكتم والإفراد."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing the mix: {n} layers."
-msgstr "عزف المزيج: {n} طبقات."
+msgstr "يُعزف المزيج، عدد الطبقات {n}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Mixer: reset the selected layer to default volume and pan"
-msgstr "المازج: أعد الطبقة المختارة إلى المستوى والبانوراما الافتراضيين"
+msgstr "المازج: إعادة الطبقة المختارة إلى المستوى والبانوراما الافتراضيين"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num} reset to 0 dB, centre."
-msgstr "أُعيدت الطبقة {num} إلى 0 ديسيبل، الوسط."
+msgstr "أُعيدت الطبقة {num} إلى 0 ديسيبل وإلى الوسط."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Automation: fade the selected layer in (silent to full over its length)"
 msgstr ""
-"الأتمتة: تلاشٍ تصاعدي للطبقة المختارة (من الصمت إلى المستوى الكامل عبر "
-"طولها)"
+"الأتمتة: تصاعد تدريجي للطبقة المختارة (من الصمت إلى المستوى الكامل على "
+"امتداد طولها)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Automation isn't available in this copy of the add-on."
-msgstr "الأتمتة غير متوفّرة في هذه النسخة من الإضافة."
+msgstr "الأتمتة غير متاحة في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num}: fade in over {secs} seconds."
-msgstr "الطبقة {num}: تلاشٍ تصاعدي عبر {secs} ثانية."
+msgstr "الطبقة {num}: تصاعد تدريجي، المدّة بالثواني {secs}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Automation: fade the selected layer out (full to silent over its length)"
 msgstr ""
-"الأتمتة: تلاشٍ تنازلي للطبقة المختارة (من المستوى الكامل إلى الصمت عبر "
-"طولها)"
+"الأتمتة: تلاشٍ تدريجي للطبقة المختارة (من المستوى الكامل إلى الصمت على "
+"امتداد طولها)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num}: fade out over {secs} seconds."
-msgstr "الطبقة {num}: تلاشٍ تنازلي عبر {secs} ثانية."
+msgstr "الطبقة {num}: تلاشٍ تدريجي، المدّة بالثواني {secs}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Automation: clear the volume automation on the selected layer"
-msgstr "الأتمتة: امسح أتمتة المستوى على الطبقة المختارة"
+msgstr "الأتمتة: مسح أتمتة المستوى على الطبقة المختارة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num} has no automation."
@@ -1363,15 +1365,15 @@ msgstr "لا أتمتة على الطبقة {num}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {num} automation cleared."
-msgstr "مُسِحت أتمتة الطبقة {num}."
+msgstr "مُسحت أتمتة الطبقة {num}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Arrangement: play your layers repeated several times as a longer piece"
-msgstr "التوزيع: اعزف طبقاتك مكرّرةً عدّة مرّات كمقطوعة أطول"
+msgstr "التوزيع: عزف طبقاتك مكرّرة عدّة مرّات كمقطوعة أطول"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Arrangement isn't available in this copy of the add-on."
-msgstr "التوزيع غير متوفّر في هذه النسخة من الإضافة."
+msgstr "التوزيع غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not build the arrangement."
@@ -1379,35 +1381,35 @@ msgstr "تعذّر بناء التوزيع."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "There is nothing to arrange yet."
-msgstr "لا شيء للتوزيع بعد."
+msgstr "لا شيء لتوزيعه بعد."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing your piece {reps} times through."
-msgstr "عزف مقطوعتك {reps} مرّات كاملة."
+msgstr "تُعزف مقطوعتك كاملة، عدد المرّات {reps}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Arrangement: more repeats"
-msgstr "التوزيع: تكرارات أكثر"
+msgstr "التوزيع: زيادة التكرارات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Arrangement: {reps} repeats."
-msgstr "التوزيع: {reps} تكرارات."
+msgstr "التوزيع: عدد التكرارات {reps}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Arrangement: fewer repeats"
-msgstr "التوزيع: تكرارات أقلّ"
+msgstr "التوزيع: إنقاص التكرارات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Arrangement: export your repeated piece as a MIDI file"
-msgstr "التوزيع: صدّر مقطوعتك المكرّرة كملفّ MIDI"
+msgstr "التوزيع: تصدير المقطوعة المكرّرة كملف MIDI"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Arrangement export isn't available in this copy of the add-on."
-msgstr "تصدير التوزيع غير متوفّر في هذه النسخة من الإضافة."
+msgstr "تصدير التوزيع غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open and play a music file (MIDI, MusicXML or ABC)"
-msgstr "افتح واعزف ملفّاً موسيقيّاً (MIDI أو MusicXML أو ABC)"
+msgstr "فتح ملف موسيقي وعزفه (MIDI أو MusicXML أو ABC)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playback isn't available in this copy of the add-on."
@@ -1415,7 +1417,7 @@ msgstr "العزف غير متاح في هذه النسخة من الإضافة.
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open a music file (MIDI, MusicXML or ABC)"
-msgstr "افتح ملفّاً موسيقيّاً (MIDI أو MusicXML أو ABC)"
+msgstr "فتح ملف موسيقي (MIDI أو MusicXML أو ABC)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -1423,82 +1425,82 @@ msgid ""
 "files (*.mid)|*.mid;*.midi;*.kar|MusicXML (*.xml; *.musicxml; "
 "*.mxl)|*.xml;*.musicxml;*.mxl|ABC notation (*.abc)|*.abc|All files (*.*)|*.*"
 msgstr ""
-"كلّ الملفّات "
-"المدعومة|*.mid;*.midi;*.kar;*.xml;*.musicxml;*.mxl;*.abc|ملفّات MIDI "
-"(*.mid)|*.mid;*.midi;*.kar|MusicXML (*.xml; *.musicxml; "
-"*.mxl)|*.xml;*.musicxml;*.mxl|تدوين ABC (*.abc)|*.abc|كلّ الملفّات (*.*)|*.*"
+"كل الملفات المدعومة|*.mid;*.midi;*.kar;*.xml;*.musicxml;*.mxl;*.abc|ملفات "
+"MIDI (*.mid)|*.mid;*.midi;*.kar|MusicXML (*.xml; *.musicxml; "
+"*.mxl)|*.xml;*.musicxml;*.mxl|تدوين ABC (*.abc)|*.abc|كل الملفات (*.*)|*.*"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open or play that file."
-msgstr "تعذّر فتح ذلك الملفّ أو عزفه."
+msgstr "تعذّر فتح هذا الملف أو عزفه."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "That file type isn't supported, or the file could not be read. Supported "
 "types are MIDI, MusicXML and ABC."
 msgstr ""
-"نوع الملفّ غير مدعوم، أو تعذّرت قراءته. الأنواع المدعومة هي MIDI وMusicXML "
+"نوع الملف غير مدعوم، أو تعذّرت قراءته. الأنواع المدعومة هي MIDI وMusicXML "
 "وABC."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "That file has no notes to play."
-msgstr "لا نغمات في ذلك الملفّ لعزفها."
+msgstr "لا نغمات في هذا الملف لعزفها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Playing {name}: {summary}. NVDA+Alt+S stops; studio commands work on this "
 "file (NVDA+Alt+U for your recording)."
 msgstr ""
-"عزف {name}: {summary}. NVDA+Alt+S يوقف؛ أوامر الاستوديو تعمل على هذا الملفّ "
-"(NVDA+Alt+U لتسجيلك)."
+"يُعزف {name}: {summary}. NVDA+Alt+S للإيقاف؛ وأوامر الاستوديو تعمل على هذا "
+"الملف (NVDA+Alt+U للعودة إلى تسجيلك)."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Loaded {name}: {summary}. NVDA+Alt+Space plays; studio commands work on "
 "this file."
 msgstr ""
-"حُمِّل {name}: {summary}. NVDA+Alt+Space يعزف؛ أوامر الاستوديو تعمل على هذا "
-"الملفّ."
+"حُمِّل {name}: {summary}. NVDA+Alt+Space للعزف؛ وأوامر الاستوديو تعمل على "
+"هذا الملف."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "MIDI player: turn looping on or off (repeat the file or piece when it ends)"
 msgstr ""
-"مشغّل MIDI: شغّل أو أوقف التكرار (إعادة الملفّ أو المقطوعة عند انتهائها)"
+"مشغّل MIDI: تشغيل التكرار أو إيقافه (إعادة الملف أو المقطوعة عند الانتهاء)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Looping on."
-msgstr "التكرار مشغَّل."
+msgstr "التكرار مفعّل."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Looping off."
-msgstr "التكرار موقَف."
+msgstr "التكرار متوقف."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "MIDI player: toggle playing MIDI files through the SoundFont engine (like a "
 "normal media player)"
 msgstr ""
-"مشغّل MIDI: بدّل عزف ملفّات MIDI عبر محرّك SoundFont (كمشغّل وسائط عادي)"
+"مشغّل MIDI: تشغيل عزف ملفات MIDI بمحرّك الساوندفونت أو إيقافه (كأيّ مشغّل "
+"وسائط)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "MIDI files will play through the SoundFont engine, like a media player."
-msgstr "ستُعزَف ملفّات MIDI عبر محرّك SoundFont، كمشغّل وسائط."
+msgstr "ستُعزف ملفات MIDI بمحرّك الساوندفونت، كأيّ مشغّل وسائط."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI files will play through your selected engine."
-msgstr "ستُعزَف ملفّات MIDI عبر المحرّك الذي اخترته."
+msgstr "ستُعزف ملفات MIDI بالمحرّك الذي اخترته."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{n} notes, {tracks} tracks, about {secs} seconds"
-msgstr "{n} نغمة، {tracks} مسارات، نحو {secs} ثانية"
+msgstr "عدد النغمات {n}، المسارات {tracks}، المدّة بالثواني نحو {secs}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{n} notes, about {secs} seconds"
-msgstr "{n} نغمة، نحو {secs} ثانية"
+msgstr "عدد النغمات {n}، المدّة بالثواني نحو {secs}"
 
 #. Translators: what an item holds.
 #. Translators: a number of notes.
@@ -1507,11 +1509,11 @@ msgstr "{n} نغمة، نحو {secs} ثانية"
 #: globalPlugins/maqamKeyboard/studio/actions_notes.py
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
 msgid "{n} notes"
-msgstr "{n} نغمة"
+msgstr "{n} من النغمات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI export isn't available in this copy of the add-on."
-msgstr "تصدير MIDI غير متوفّر في هذه النسخة من الإضافة."
+msgstr "تصدير MIDI غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Nothing to export"
@@ -1535,14 +1537,14 @@ msgstr "تعذّر حفظ ملف MIDI"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "This studio feature isn't available in this copy of the add-on."
-msgstr "ميزة الاستوديو هذه غير متوفّرة في هذه النسخة من الإضافة."
+msgstr "ميزة الاستوديو هذه غير متاحة في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Record something first (NVDA+Control+E) or open a MIDI file (NVDA+Alt+O), "
 "then try again."
 msgstr ""
-"سجّل شيئاً أوّلاً (NVDA+Control+E) أو افتح ملفّ MIDI (NVDA+Alt+O)، ثمّ أعد "
+"سجّل شيئاً أولاً (NVDA+Control+E) أو افتح ملف MIDI (NVDA+Alt+O)، ثم أعد "
 "المحاولة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -1551,44 +1553,43 @@ msgstr "تعذّر تحضير التسجيل."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Save file"
-msgstr "حفظ الملفّ"
+msgstr "حفظ الملف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: switch the studio commands back to your live recording (forget the "
 "loaded MIDI file)"
-msgstr ""
-"الاستوديو: أعد أوامر الاستوديو إلى تسجيلك الحيّ (تجاهل ملفّ MIDI المحمّل)"
+msgstr "الاستوديو: إعادة أوامر الاستوديو إلى تسجيلك (وترك ملف MIDI المحمَّل)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Already using your recording."
-msgstr "يُستعمَل تسجيلك أصلاً."
+msgstr "أوامر الاستوديو تعمل على تسجيلك أصلاً."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "the file"
-msgstr "الملفّ"
+msgstr "الملف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio commands now use your recording again (was using {name})."
-msgstr "تستعمل أوامر الاستوديو تسجيلك مجدّداً (كانت تستعمل {name})."
+msgstr "عادت أوامر الاستوديو إلى تسجيلك (كانت تعمل على {name})."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: describe the loaded MIDI file (its tracks, instruments, tempo and "
 "length)"
-msgstr "الاستوديو: صف ملفّ MIDI المحمّل (مساراته وآلاته وسرعته وطوله)"
+msgstr "الاستوديو: وصف ملف MIDI المحمَّل (مساراته وآلاته وسرعته وطوله)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No MIDI file is loaded. Open one with NVDA+Alt+O."
-msgstr "لا ملفّ MIDI محمّل. افتح واحداً بـNVDA+Alt+O."
+msgstr "لا ملف MIDI محمَّل. افتح ملفاً بالاختصار NVDA+Alt+O."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: describe the musical statistics of the recording or loaded file "
 "(range, length, polyphony, microtones)"
 msgstr ""
-"الاستوديو: صف إحصاءات التسجيل أو الملفّ المحمّل (المدى، الطول، التعدّد، "
-"أرباع النغمات)"
+"الاستوديو: وصف إحصاءات التسجيل أو الملف المحمَّل (المدى والطول وتعدّد "
+"الأصوات وأرباع النغمات)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not analyse the piece."
@@ -1600,7 +1601,7 @@ msgstr "لا نغمات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{n} notes across {tracks} tracks, about {secs} seconds."
-msgstr "{n} نغمة في {tracks} مسارات، نحو {secs} ثانية."
+msgstr "عدد النغمات {n}، المسارات {tracks}، المدّة بالثواني نحو {secs}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Range: {lo} to {hi}."
@@ -1608,26 +1609,26 @@ msgstr "المدى: من {lo} إلى {hi}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Average note about {b} beats."
-msgstr "متوسّط النغمة نحو {b} نبضة."
+msgstr "متوسط طول النغمة بالنبضات نحو {b}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Up to {p} notes at once."
-msgstr "حتّى {p} نغمات معاً."
+msgstr "أكبر عدد من النغمات معاً {p}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{m} notes use quarter tones."
-msgstr "{m} نغمة تستعمل أرباع النغمات."
+msgstr "عدد النغمات التي فيها أرباع: {m}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: describe each track of the loaded MIDI file (instrument, range, "
 "note count)"
 msgstr ""
-"الاستوديو: صف كلّ مسار في ملفّ MIDI المحمّل (الآلة، المدى، عدد النغمات)"
+"الاستوديو: وصف كل مسار في ملف MIDI المحمَّل (الآلة والمدى وعدد النغمات)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The MIDI tools aren't available in this copy of the add-on."
-msgstr "أدوات MIDI غير متوفّرة في هذه النسخة من الإضافة."
+msgstr "أدوات MIDI غير متاحة في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not describe the tracks."
@@ -1635,85 +1636,85 @@ msgstr "تعذّر وصف المسارات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: stop studio playback (layers, mix, MIDI file)"
-msgstr "الاستوديو: أوقف عزف الاستوديو (الطبقات، المزيج، ملفّ MIDI)"
+msgstr "الاستوديو: إيقاف عزف الاستوديو (الطبقات والمزيج وملف MIDI)"
 
 #. Translators: loading was cancelled
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/soundsdialog.py
 msgid "Stopped."
-msgstr "تَوقّف."
+msgstr "توقف."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Nothing is playing."
-msgstr "لا شيء قيد العزف."
+msgstr "لا شيء يُعزف الآن."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI player: play or stop the loaded MIDI file"
-msgstr "مشغّل MIDI: اعزف أو أوقف ملفّ MIDI المحمّل"
+msgstr "مشغّل MIDI: عزف ملف MIDI المحمَّل أو إيقافه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing {name}."
-msgstr "عزف {name}."
+msgstr "يُعزف {name}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI player: open the next MIDI file in the same folder"
-msgstr "مشغّل MIDI: افتح ملفّ MIDI التالي في المجلّد نفسه"
+msgstr "مشغّل MIDI: فتح ملف MIDI التالي في المجلد نفسه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MIDI player: open the previous MIDI file in the same folder"
-msgstr "مشغّل MIDI: افتح ملفّ MIDI السابق في المجلّد نفسه"
+msgstr "مشغّل MIDI: فتح ملف MIDI السابق في المجلد نفسه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open a MIDI file first with NVDA+Alt+O."
-msgstr "افتح ملفّ MIDI أوّلاً بـNVDA+Alt+O."
+msgstr "افتح ملف MIDI أولاً بالاختصار NVDA+Alt+O."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No MIDI files in this folder."
-msgstr "لا ملفّات MIDI في هذا المجلّد."
+msgstr "لا ملفات MIDI في هذا المجلد."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: export the current recording as a MusicXML score (for notation "
 "software)"
 msgstr ""
-"الاستوديو: صدّر التسجيل الحالي كنوتة MusicXML (لبرامج التدوين الموسيقي)"
+"الاستوديو: تصدير التسجيل الحالي كنوتة MusicXML (لبرامج التدوين الموسيقي)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MusicXML export isn't available in this copy of the add-on."
-msgstr "تصدير MusicXML غير متوفّر في هذه النسخة من الإضافة."
+msgstr "تصدير MusicXML غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "MusicXML files (*.musicxml)|*.musicxml"
-msgstr "ملفّات MusicXML (*.musicxml)|*.musicxml"
+msgstr "ملفات MusicXML (*.musicxml)|*.musicxml"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not save the MusicXML file."
-msgstr "تعذّر حفظ ملفّ MusicXML."
+msgstr "تعذّر حفظ ملف MusicXML."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: export the current recording as an ABC notation file"
-msgstr "الاستوديو: صدّر التسجيل الحالي كملفّ تدوين ABC"
+msgstr "الاستوديو: تصدير التسجيل الحالي كملف تدوين ABC"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "ABC export isn't available in this copy of the add-on."
-msgstr "تصدير ABC غير متوفّر في هذه النسخة من الإضافة."
+msgstr "تصدير ABC غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "ABC files (*.abc)|*.abc"
-msgstr "ملفّات ABC (*.abc)|*.abc"
+msgstr "ملفات ABC (*.abc)|*.abc"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not save the ABC file."
-msgstr "تعذّر حفظ ملفّ ABC."
+msgstr "تعذّر حفظ ملف ABC."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: analyse the current recording and name the maqam it most resembles"
-msgstr "الاستوديو: حلّل التسجيل الحالي وسمِّ المقام الأقرب إليه"
+msgstr "الاستوديو: تحليل التسجيل الحالي وتسمية المقام الأقرب إليه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Maqam analysis isn't available in this copy of the add-on."
-msgstr "تحليل المقام غير متوفّر في هذه النسخة من الإضافة."
+msgstr "تحليل المقام غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not analyse the recording."
@@ -1723,11 +1724,11 @@ msgstr "تعذّر تحليل التسجيل."
 msgid ""
 "Theory: describe the current maqam — its family and its lower and upper "
 "ajnas"
-msgstr "النظرية: صف المقام الحالي — عائلته وجنسيه السفلي والعلوي"
+msgstr "النظريات: وصف المقام الحالي: عائلته وجنساه السفلي والعلوي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The theory guide isn't available in this copy of the add-on."
-msgstr "دليل النظرية غير متوفّر في هذه النسخة من الإضافة."
+msgstr "دليل النظريات غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not describe this maqam."
@@ -1735,7 +1736,7 @@ msgstr "تعذّر وصف هذا المقام."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Theory: name each interval of the current maqam's scale, step by step"
-msgstr "النظرية: سمِّ كلّ بُعد في سلّم المقام الحالي، خطوةً خطوة"
+msgstr "النظريات: تسمية أبعاد سلّم المقام الحالي، خطوة خطوة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not name the intervals."
@@ -1743,7 +1744,7 @@ msgstr "تعذّرت تسمية الأبعاد."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Theory: suggest maqams you can modulate to from the current one"
-msgstr "النظرية: اقترح مقامات يمكن الانتقال إليها من الحالي"
+msgstr "النظريات: اقتراح مقامات يمكن الانتقال إليها من المقام الحالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No modulation suggestions for this maqam."
@@ -1755,11 +1756,11 @@ msgstr "من {maqam} قد تنتقل إلى:"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{maqam} — {reason}."
-msgstr "{maqam} — {reason}."
+msgstr "{maqam}: {reason}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Theory: compare the current maqam with another, tone by tone"
-msgstr "النظرية: قارن المقام الحالي بآخر، نغمةً نغمة"
+msgstr "النظريات: مقارنة المقام الحالي بمقام آخر، نغمة نغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not compare those maqamat."
@@ -1767,7 +1768,7 @@ msgstr "تعذّرت مقارنة هذين المقامين."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Compare {maqam} with…"
-msgstr "قارن {maqam} بـ…"
+msgstr "مقارنة {maqam} بمقام…"
 
 #. Translators: input help for the command that opens the studio
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -1792,7 +1793,7 @@ msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No effects. Press NVDA+Alt+Shift+F to choose some."
-msgstr "لا مؤثّرات. اضغط NVDA+Alt+Shift+F لاختيار بعضها."
+msgstr "لا مؤثرات. اضغط NVDA+Alt+Shift+F لاختيار توليفة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "bass"
@@ -1808,11 +1809,11 @@ msgstr "الحادّ"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{band} up {n}"
-msgstr "{band} +{n}"
+msgstr "{band} مرفوع {n}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{band} down {n}"
-msgstr "{band} -{n}"
+msgstr "{band} مخفوض {n}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "flat"
@@ -1828,31 +1829,31 @@ msgstr "{label}: {ms} ملّي ثانية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Effects: "
-msgstr "المؤثّرات: "
+msgstr "المؤثرات: "
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: choose an effects preset for the sound"
-msgstr "الاستوديو: اختر توليفة مؤثّرات للصوت"
+msgstr "الاستوديو: اختيار توليفة مؤثرات للصوت"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The effects rack isn't available in this copy of the add-on."
-msgstr "رفّ المؤثّرات غير متاح في هذه النسخة من الإضافة."
+msgstr "المؤثرات غير متاحة في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No effects (dry)"
-msgstr "بلا مؤثّرات (جافّ)"
+msgstr "بلا مؤثرات (الصوت كما هو)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Describe the current effects"
-msgstr "صِف المؤثّرات الحالية"
+msgstr "وصف المؤثرات الحالية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Effects off."
-msgstr "أُطفئت المؤثّرات."
+msgstr "المؤثرات متوقفة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Effects"
-msgstr "المؤثّرات"
+msgstr "المؤثرات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{name}. {chain}"
@@ -1860,11 +1861,11 @@ msgstr "{name}. {chain}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the effects list."
-msgstr "تعذّر فتح قائمة المؤثّرات."
+msgstr "تعذّر فتح قائمة المؤثرات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Native support isn't available in this copy."
-msgstr "الدعم الأصلي غير متوفر في هذه النسخة."
+msgstr "دعم الصوت الأصلي غير متاح في هذه النسخة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -1873,14 +1874,14 @@ msgid ""
 "python.exe under Set up native libraries. Alternatively run Maqamusic on "
 "32-bit NVDA (2025.x)."
 msgstr ""
-"هذه الإضافة بنظام 32 بت. لاستعمالها على NVDA بنظام 64 بت، ضع نسخة بايثون "
-"مضمّنة (embeddable) بنظام 32 بت في مجلد python32 داخل الإضافة (انظر ملف "
-"الشرح فيه)، أو حدّد python.exe بنظام 32 بت من «إعداد المكتبات الأصلية». أو "
-"شغّل مقاميوزيك على NVDA بنظام 32 بت (إصدار 2025)."
+"هذا الملحق بنظام 32 بت. لاستعماله على NVDA بنظام 64 بت، ضع نسخة بايثون "
+"قابلة للتضمين (embeddable) بنظام 32 بت في مجلد python32 داخل الإضافة (انظر "
+"ملف الشرح فيه)، أو حدّد python.exe بنظام 32 بت من «إعداد المكتبات الأصلية». "
+"أو شغّل مقاميوزيك على NVDA بنظام 32 بت (إصدارات 2025)."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The 32-bit audio helper could not start."
-msgstr "تعذّر بدء مساعد الصوت بنظام 32 بت."
+msgstr "تعذّر بدء برنامج الصوت المساعد بنظام 32 بت."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -1898,8 +1899,8 @@ msgid ""
 "This plug-in is 64-bit but NVDA is 32-bit, so it can't be loaded. Use a "
 "64-bit plug-in, or run Maqamusic on 64-bit NVDA (2026.1+)."
 msgstr ""
-"هذه الإضافة بنظام 64 بت بينما NVDA بنظام 32 بت، فلا يمكن تحميلها. استعمل "
-"إضافةً بنظام 32 بت، أو شغّل مقاميوزيك على NVDA بنظام 64 بت (2026.1 فما فوق)."
+"هذا الملحق بنظام 64 بت أما NVDA فبنظام 32 بت، فلا يمكن تحميله. استعمل "
+"ملحقاً بنظام 32 بت، أو شغّل مقاميوزيك على NVDA بنظام 64 بت (2026.1 فما بعد)."
 
 #. Translators: added when only 32-bit plug-ins can be loaded.
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -1933,22 +1934,23 @@ msgstr "لتحميله من جديد، اضغط NVDA+Alt+Shift+V واختر «إ
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: VST plug-ins and native audio"
-msgstr "الاستوديو: إضافات VST والصوت الأصلي"
+msgstr "الاستوديو: ملحقات VST والصوت الأصلي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Native plug-in support isn't available in this copy of the add-on."
-msgstr "دعم الإضافات الأصلية غير متاح في هذه النسخة من الإضافة."
+msgstr "دعم الملحقات الصوتية غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Starting native audio support..."
-msgstr "جارٍ تشغيل دعم الصوت الأصلي..."
+msgstr "يجري تشغيل الصوت الأصلي..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Native audio is not set up. {why} Press NVDA+Alt+Shift+V again for setup "
 "instructions."
 msgstr ""
-"الصوت الأصلي غير مُعدّ. {why} اضغط NVDA+Alt+Shift+V ثانيةً لتعليمات الإعداد."
+"الصوت الأصلي غير مُعَدّ. {why} اضغط NVDA+Alt+Shift+V مرّة أخرى لتعليمات "
+"الإعداد."
 
 #. Translators: Maqamusic's own audio engine is running.
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -1966,11 +1968,11 @@ msgstr "دعم FluidSynth غير متاح في هذه النسخة من الإض
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "FluidSynth needs 64-bit NVDA, version 2026.1 or later."
-msgstr "يحتاج FluidSynth إلى NVDA بنواة 64 بت، الإصدار 2026.1 أو أحدث."
+msgstr "يحتاج FluidSynth إلى NVDA بنظام 64 بت، الإصدار 2026.1 أو أحدث."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Starting FluidSynth..."
-msgstr "جارٍ تشغيل FluidSynth..."
+msgstr "يجري تشغيل FluidSynth..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "FluidSynth did not start: {why}"
@@ -1978,23 +1980,23 @@ msgstr "لم يبدأ FluidSynth: {why}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "What is available"
-msgstr "ما هو المتاح"
+msgstr "ما هو متاح الآن"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open a VST plug-in file..."
-msgstr "افتح ملف إضافة VST..."
+msgstr "فتح ملف ملحق صوتي..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Scan a folder for VST plug-ins"
-msgstr "افحص مجلّداً بحثاً عن إضافات VST"
+msgstr "البحث في مجلد عن ملحقات VST"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Browse free VST instruments to download"
-msgstr "تصفَّح آلات VST مجانية للتنزيل"
+msgstr "تصفّح آلات VST مجانية للتنزيل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Install VST plug-ins from a folder"
-msgstr "ثبِّت إضافات VST من مجلد"
+msgstr "تثبيت ملحقات VST من مجلد"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Effects chain..."
@@ -2002,11 +2004,11 @@ msgstr "سلسلة المؤثرات..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Turn on FluidSynth for SoundFonts"
-msgstr "شغّل FluidSynth لملفّات الساوندفونت"
+msgstr "تشغيل FluidSynth لملفات الساوندفونت"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Where to get free SoundFonts"
-msgstr "من أين تحصل على ملفّات ساوندفونت مجّانية"
+msgstr "من أين تحصل على ملفات ساوندفونت مجانية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Set up the native libraries (FluidSynth and BASS)"
@@ -2014,7 +2016,7 @@ msgstr "إعداد المكتبات الأصلية (FluidSynth وBASS)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Stop native audio"
-msgstr "أوقف الصوت الأصلي"
+msgstr "إيقاف الصوت الأصلي"
 
 #. Translators: menu item, for a plug-in that crashed.
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -2024,7 +2026,7 @@ msgstr "إعادة التحميل: {name}"
 #. Translators: menu item, for a plug-in that crashed.
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Loaded instrument controls"
-msgstr "عناصر التحكم بالآلة المحمَّلة"
+msgstr "عناصر التحكم في الآلة المحمَّلة"
 
 #. Translators: menu item, for a plug-in that crashed.
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -2055,11 +2057,11 @@ msgstr "مدى ثني النغمة في هذه الآلة..."
 #. Translators: menu item. Quarter tones are played with pitch bend, so they are only right when this matches the plug-in's setting.
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Play the built-in engine instead of the VST"
-msgstr "العزف بالمحرّك المدمج بدل الـVST"
+msgstr "العزف بالمحرّك المدمج بدلاً من آلة VST"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Play the loaded VST from the keyboard"
-msgstr "العزف بآلة الـVST المحمَّلة من لوحة المفاتيح"
+msgstr "العزف بآلة VST المحمَّلة من لوحة المفاتيح"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Native audio"
@@ -2071,51 +2073,51 @@ msgstr "لوحة المفاتيح تعزف الآن بالمحرّك المدم�
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The keyboard now plays the loaded VST instrument."
-msgstr "لوحة المفاتيح تعزف الآن بآلة الـVST المحمَّلة."
+msgstr "لوحة المفاتيح تعزف الآن بآلة VST المحمَّلة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Native audio stopped."
-msgstr "أُوقف الصوت الأصلي."
+msgstr "توقف الصوت الأصلي."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "What is installed"
-msgstr "ما المُثبَّت"
+msgstr "ما هو مثبَّت الآن"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Install FluidSynth from my Downloads folder"
-msgstr "ثبِّت FluidSynth من مجلد التنزيلات"
+msgstr "تثبيت FluidSynth من مجلد التنزيلات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Install FluidSynth from a folder I choose"
-msgstr "ثبِّت FluidSynth من مجلد أختاره"
+msgstr "تثبيت FluidSynth من مجلد أختاره"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Install BASS (64-bit) from my Downloads folder"
-msgstr "ثبّت BASS (64 بت) من مجلد التنزيلات"
+msgstr "تثبيت BASS (64 بت) من مجلد التنزيلات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Install BASS (64-bit) from a folder I choose"
-msgstr "ثبّت BASS (64 بت) من مجلد أختاره"
+msgstr "تثبيت BASS (64 بت) من مجلد أختاره"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Install BASS (32-bit) for 32-bit plug-ins from my Downloads folder"
-msgstr "ثبّت BASS (32 بت) لإضافات 32 بت من مجلد التنزيلات"
+msgstr "تثبيت BASS (32 بت) لملحقات 32 بت من مجلد التنزيلات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Install BASS (32-bit) for 32-bit plug-ins from a folder I choose"
-msgstr "ثبّت BASS (32 بت) لإضافات 32 بت من مجلد أختاره"
+msgstr "تثبيت BASS (32 بت) لملحقات 32 بت من مجلد أختاره"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Set the 32-bit Python for 32-bit plug-ins..."
-msgstr "تحديد بايثون 32 بت لإضافات 32 بت..."
+msgstr "تحديد بايثون 32 بت لملحقات 32 بت..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open the FluidSynth download page"
-msgstr "افتح صفحة تنزيل FluidSynth"
+msgstr "فتح صفحة تنزيل FluidSynth"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open the BASS download pages"
-msgstr "افتح صفحات تنزيل BASS"
+msgstr "فتح صفحات تنزيل BASS"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Full setup instructions"
@@ -2131,33 +2133,32 @@ msgstr "python.exe|python*.exe|كل الملفات ‏(‎*.*)‏|*.*"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose a 32-bit python.exe"
-msgstr "اختر python.exe بنظام 32 بت"
+msgstr "اختيار python.exe بنظام 32 بت"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Checking that Python..."
-msgstr "يجري فحص ذلك البايثون..."
+msgstr "يجري فحص نسخة بايثون..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "That Python is 64-bit. For 32-bit plug-ins you need a 32-bit Python. "
 "Nothing was changed."
 msgstr ""
-"ذلك البايثون بنظام 64 بت. تحتاج لإضافات 32 بت إلى بايثون 32 بت. لم يتغيّر "
-"شيء."
+"نسخة بايثون هذه بنظام 64 بت. تحتاج ملحقات 32 بت إلى بايثون بنظام 32 بت. لم "
+"يتغيّر شيء."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Maqamusic could not confirm that is a working Python. Nothing was changed."
-msgstr ""
-"تعذّر على مقاميوزيك التأكّد من أن ذلك بايثون صالح للعمل. لم يتغيّر شيء."
+msgstr "لم يستطع مقاميوزيك التأكّد من أن هذه نسخة بايثون صالحة. لم يتغيّر شيء."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Saved. 32-bit plug-ins will now load through this Python."
-msgstr "تم الحفظ. ستُحمَّل إضافات 32 بت الآن عبر هذا البايثون."
+msgstr "تم الحفظ. ستُحمَّل ملحقات 32 بت من الآن عبر نسخة بايثون هذه."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Setup support isn't available in this copy of the add-on."
-msgstr "دعم الإعداد غير متوفر في هذه النسخة من الإضافة."
+msgstr "دعم الإعداد غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Looking in your Downloads folder..."
@@ -2165,15 +2166,15 @@ msgstr "يجري البحث في مجلد التنزيلات..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Installed {n} file(s): {names}. Restart NVDA to use them."
-msgstr "تم تثبيت {n} ملف: {names}. أعِد تشغيل NVDA لاستخدامها."
+msgstr "عدد الملفات المثبَّتة {n}: {names}. أعد تشغيل NVDA لاستعمالها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Nothing was installed."
-msgstr "لم يُثبَّت أي شيء."
+msgstr "لم يُثبَّت شيء."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose the folder with the downloaded files"
-msgstr "اختر المجلد الذي يحوي الملفات المنزَّلة"
+msgstr "اختيار المجلد الذي فيه الملفات المنزَّلة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Installing..."
@@ -2181,11 +2182,11 @@ msgstr "يجري التثبيت..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Installed {n} file(s). Restart NVDA to use them."
-msgstr "تم تثبيت {n} ملف. أعِد تشغيل NVDA لاستخدامها."
+msgstr "عدد الملفات المثبَّتة {n}. أعد تشغيل NVDA لاستعمالها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The VST library isn't available in this copy of the add-on."
-msgstr "مكتبة الـVST غير متوفرة في هذه النسخة من الإضافة."
+msgstr "مكتبة VST غير متاحة في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Free VST instruments"
@@ -2197,19 +2198,19 @@ msgstr "{name}. {note}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose the folder with your downloaded plug-ins"
-msgstr "اختر المجلد الذي يحوي إضافاتك المنزَّلة"
+msgstr "اختيار المجلد الذي فيه الملحقات المنزَّلة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Installing plug-ins..."
-msgstr "يجري تثبيت الإضافات..."
+msgstr "يجري تثبيت الملحقات..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Installed {n} plug-in(s) into your Maqamusic VST folder: {names}."
-msgstr "تم تثبيت {n} إضافة في مجلد VST الخاص بمقاميوزيك: {names}."
+msgstr "عدد الملحقات المثبَّتة في مجلد VST الخاصّ بمقاميوزيك {n}: {names}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose a VST plug-in file"
-msgstr "اختر ملف إضافة VST"
+msgstr "اختيار ملف ملحق صوتي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Plug-ins (*.dll;*.vst3;*.clap)|*.dll;*.vst3;*.clap|All files (*.*)|*.*"
@@ -2223,11 +2224,11 @@ msgstr "يجري فحص {name}..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "That plug-in can't be loaded."
-msgstr "تعذّر تحميل تلك الإضافة."
+msgstr "لا يمكن تحميل هذا الملحق."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "That file is not a usable VST plug-in: {why}"
-msgstr "هذا الملف ليس إضافة VST صالحة للاستخدام: {why}"
+msgstr "هذا الملف ليس ملحقاً صوتياً صالحاً للاستعمال: {why}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The audio engine could not be started."
@@ -2239,22 +2240,22 @@ msgstr "يجري تحميل الآلة {name}..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not load that instrument: {why}"
-msgstr "تعذَّر تحميل تلك الآلة: {why}"
+msgstr "تعذّر تحميل هذه الآلة: {why}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "{name} loaded as a playable instrument: {n} controls, {p} presets. Play it "
 "from the maqam keyboard."
 msgstr ""
-"تم تحميل {name} كآلة قابلة للعزف: {n} عنصر تحكم، {p} إعداد مسبق. اعزفها من "
-"لوحة مفاتيح المقام."
+"حُمِّل {name} كآلة للعزف. عناصر التحكم: {n}، الإعدادات المسبقة: {p}. اعزفه "
+"من لوحة المقامات."
 
 #. Translators: an effect plug-in was chosen before any instrument.
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "{name} is an effect. Load a plug-in instrument first; the effect then works "
 "on its sound."
-msgstr "{name} مؤثّر. حمّل آلة أولاً، ثم أضف المؤثّر ليعمل على صوتها."
+msgstr "{name} مؤثر. حمّل آلة أولاً، ثم أضف المؤثر ليعمل على صوتها."
 
 #. Translators: for example a 32-bit effect and a 64-bit instrument.
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -2267,23 +2268,23 @@ msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Adding effect {name}..."
-msgstr "يجري إضافة المؤثر {name}..."
+msgstr "تجري إضافة المؤثر {name}..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not add that effect: {why}"
-msgstr "تعذَّر إضافة ذلك المؤثر: {why}"
+msgstr "تعذّرت إضافة هذا المؤثر: {why}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{name} added to the effects chain ({n} in the chain)."
-msgstr "أُضيف {name} إلى سلسلة المؤثرات ({n} في السلسلة)."
+msgstr "أُضيف {name} إلى سلسلة المؤثرات (عددها الآن {n})."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The effects chain is empty. Load an effect plug-in to add one."
-msgstr "سلسلة المؤثرات فارغة. حمِّل إضافة مؤثر لإضافة واحد."
+msgstr "سلسلة المؤثرات فارغة. حمّل ملحق مؤثرات لتضيفه إليها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{n} effects in the chain."
-msgstr "{n} مؤثر في السلسلة."
+msgstr "عدد المؤثرات في السلسلة {n}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Effects chain"
@@ -2295,11 +2296,11 @@ msgstr "تعذَّر عرض سلسلة المؤثرات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Bypassed."
-msgstr "مُتجاوَز."
+msgstr "المؤثر متجاوَز."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Active."
-msgstr "فعّال."
+msgstr "المؤثر فعّال."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{name} removed."
@@ -2311,7 +2312,7 @@ msgstr "تعديل عناصر التحكم"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Bypass on/off"
-msgstr "تجاوز: تشغيل/إيقاف"
+msgstr "تشغيل التجاوز أو إيقافه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Remove from chain"
@@ -2321,7 +2322,7 @@ msgstr "إزالة من السلسلة"
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Control"
-msgstr "مقبض"
+msgstr "عنصر تحكم"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Value, 0 to 100 percent:"
@@ -2338,35 +2339,35 @@ msgstr "تعذّر تغيير {name}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{name} set to {v} percent"
-msgstr "ضُبِط {name} على {v} بالمئة"
+msgstr "أصبح {name} على {v} بالمئة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{name} controls"
-msgstr "عناصر التحكم بـ{name}"
+msgstr "عناصر التحكم في {name}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "That effect reports no controls."
-msgstr "لا يقدّم هذا المؤثر أي عناصر تحكم."
+msgstr "ليس لهذا المؤثر عناصر تحكم."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not show the effect controls."
-msgstr "تعذَّر عرض عناصر التحكم بالمؤثر."
+msgstr "تعذّر عرض عناصر التحكم في المؤثر."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No instrument is loaded."
-msgstr "لا توجد آلة محمَّلة."
+msgstr "لا آلة محمَّلة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Plug-in controls"
-msgstr "مقابض الإضافة"
+msgstr "عناصر التحكم في الملحق"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "That plug-in reports no controls."
-msgstr "تلك الإضافة لا تُبلِغ عن أيّ مقابض."
+msgstr "ليس لهذا الملحق عناصر تحكم."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not show the plug-in controls."
-msgstr "تعذّر عرض مقابض الإضافة."
+msgstr "تعذّر عرض عناصر التحكم في الملحق."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reverb {v} percent"
@@ -2404,7 +2405,7 @@ msgstr "البانوراما"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Pan (left -100 to right 100)"
-msgstr "البانوراما (يسار ‎-100‎ إلى يمين ‎100‎)"
+msgstr "البانوراما (من ناقص 100 يساراً إلى 100 يميناً)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Value from {lo} to {hi}:"
@@ -2413,7 +2414,7 @@ msgstr "قيمة من {lo} إلى {hi}:"
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Please type a number."
-msgstr "رجاءً اكتب رقماً."
+msgstr "اكتب رقماً من فضلك."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reverb and mix"
@@ -2421,7 +2422,7 @@ msgstr "الترديد (reverb) والمزج"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the mix controls."
-msgstr "تعذّر فتح عناصر التحكم بالمزج."
+msgstr "تعذّر فتح إعدادات المزج."
 
 #. Translators: a pitch bend range.
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -2449,11 +2450,11 @@ msgstr "مدى ثني النغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "This instrument has no selectable presets."
-msgstr "لا تملك هذه الآلة إعدادات مسبقة قابلة للاختيار."
+msgstr "ليس لهذه الآلة إعدادات مسبقة تختار منها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{n} presets."
-msgstr "{n} إعداد مسبق."
+msgstr "عدد الإعدادات المسبقة {n}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Preset: {name}"
@@ -2461,7 +2462,7 @@ msgstr "الإعداد المسبق: {name}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not select that preset."
-msgstr "تعذَّر اختيار ذلك الإعداد المسبق."
+msgstr "تعذّر اختيار هذا الإعداد المسبق."
 
 #. Translators: the list of presets.
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -2524,39 +2525,39 @@ msgstr "تعذّر تحميل الصوت."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose your VST plug-in folder"
-msgstr "اختر مجلّد إضافات VST"
+msgstr "اختيار مجلد ملحقات VST"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Scanning..."
-msgstr "جارٍ الفحص..."
+msgstr "يجري البحث..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No plug-ins found in that folder."
-msgstr "لم تُوجَد إضافات في ذلك المجلّد."
+msgstr "لم يُعثر على ملحقات في هذا المجلد."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "VST plug-ins"
-msgstr "إضافات VST"
+msgstr "ملحقات VST"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Theory: play a characteristic phrase (sayr) of the current maqam"
-msgstr "النظرية: اعزف عبارة مميّزة (سير) للمقام الحالي"
+msgstr "النظريات: عزف جملة مميّزة (سير) للمقام الحالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not build a phrase for this maqam."
-msgstr "تعذّر بناء عبارة لهذا المقام."
+msgstr "تعذّر بناء جملة لهذا المقام."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing a characteristic phrase of {maqam}."
-msgstr "عزف عبارة مميّزة لـ{maqam}."
+msgstr "تُعزف جملة مميّزة من مقام {maqam}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Generate and play an algorithmic taqsim outline for the current maqam"
-msgstr "توليد وعزف مخطط تقسيم آلي للمقام الحالي"
+msgstr "تأليف هيكل تقسيم آلي للمقام الحالي وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The taqsim generator isn't available in this copy of the add-on."
-msgstr "مولّد التقاسيم غير متوفر في هذه النسخة من الإضافة."
+msgstr "مولّد التقاسيم غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not generate a taqsim for this maqam."
@@ -2564,7 +2565,7 @@ msgstr "تعذّر توليد تقسيم لهذا المقام."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Improvising a taqsim in {maqam}."
-msgstr "ارتجال تقسيم في مقام {maqam}."
+msgstr "يُرتجل تقسيم في مقام {maqam}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "unknown error"
@@ -2618,15 +2619,15 @@ msgstr "توقّف نمط المرافقة: {reason}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Load an SFZ multisample instrument to play from the keyboard"
-msgstr "تحميل آلة عيّنات SFZ للعزف بها من لوحة المفاتيح"
+msgstr "تحميل آلة عيّنات SFZ لعزفها من لوحة المفاتيح"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The SFZ engine isn't available in this copy of the add-on."
-msgstr "محرّك SFZ غير متوفر في هذه النسخة من الإضافة."
+msgstr "محرّك SFZ غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose an SFZ instrument file"
-msgstr "اختر ملفّ آلة SFZ"
+msgstr "اختيار ملف آلة SFZ"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -2637,30 +2638,29 @@ msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Loading {name}..."
-msgstr "جارٍ تحميل {name}..."
+msgstr "يجري تحميل {name}..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not load that SFZ: {why}"
-msgstr "تعذّر تحميل ملفّ SFZ: {why}"
+msgstr "تعذّر تحميل ملف SFZ: {why}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Loaded SFZ instrument {name} with {n} regions. Play it from the maqam "
 "keyboard."
-msgstr ""
-"تم تحميل آلة SFZ باسم {name} بعدد {n} منطقة. اعزفها من لوحة مفاتيح المقام."
+msgstr "حُمِّلت آلة SFZ باسم {name}، عدد مناطقها {n}. اعزفها من لوحة المقامات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Export the current maqam as Scala tuning files (.scl and .kbm)"
-msgstr "تصدير المقام الحالي كملفّي دوزنة سكالا (‎.scl‎ و‎.kbm‎)"
+msgstr "تصدير المقام الحالي كملفي دوزنة سكالا (‎.scl‎ و‎.kbm‎)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Scala export isn't available in this copy of the add-on."
-msgstr "تصدير سكالا غير متوفر في هذه النسخة من الإضافة."
+msgstr "تصدير سكالا غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Exported {name} as Scala tuning to {folder}."
-msgstr "تم تصدير {name} كدوزنة سكالا إلى {folder}."
+msgstr "صُدِّرت دوزنة {name} بصيغة سكالا إلى {folder}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not export the tuning: {why}"
@@ -2668,33 +2668,33 @@ msgstr "تعذّر تصدير الدوزنة: {why}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Theory: the traditional mood and character of the current maqam"
-msgstr "النظرية: المزاج والطابع التقليدي للمقام الحالي"
+msgstr "النظريات: مزاج المقام الحالي وطابعه في التقليد الموسيقي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{maqam} is in the {family} family."
-msgstr "{maqam} من عائلة {family}."
+msgstr "مقام {maqam} من عائلة {family}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "It is traditionally associated with {mood}."
-msgstr "يرتبط تقليدياً بـ{mood}."
+msgstr "يرتبط في التقليد الموسيقي بما يلي: {mood}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No traditional mood is recorded for {maqam}."
-msgstr "لا مزاج تقليدي مسجّل لـ{maqam}."
+msgstr "لم يُسجَّل مزاج تقليدي لمقام {maqam}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "These associations are conventions and are felt differently by different "
 "listeners."
-msgstr "هذه الارتباطات أعراف، ويشعر بها المستمعون على نحوٍ مختلف."
+msgstr "هذه الارتباطات أعراف متداولة، ويختلف وقعها من مستمع إلى آخر."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Theory: list the maqams in the same family as the current one"
-msgstr "النظرية: اسرد المقامات من عائلة المقام الحالي"
+msgstr "النظريات: سرد مقامات عائلة المقام الحالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The family of {maqam} isn't recorded."
-msgstr "عائلة {maqam} غير مسجّلة."
+msgstr "عائلة مقام {maqam} غير مسجَّلة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The {family} family includes: {members}."
@@ -2702,15 +2702,15 @@ msgstr "تضمّ عائلة {family}: {members}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{maqam} is the {family} family."
-msgstr "{maqam} هو عائلة {family}."
+msgstr "لا يُذكر في عائلة {family} غير مقام {maqam}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Open the interactive practice and ear-training window (maqam, interval, "
 "scale-degree, jins and tuning games)"
 msgstr ""
-"افتح نافذة التمرين وتدريب الأذن التفاعلية (ألعاب المقام والبُعد ودرجة "
-"السلّم والجنس والتنغيم)"
+"فتح نافذة التمرين وتدريب الأذن (ألعاب المقام والبُعد ودرجة السلّم والجنس "
+"وأرباع النغمات)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The practice window isn't available in this copy of the add-on."
@@ -2718,7 +2718,7 @@ msgstr "نافذة التمرين غير متاحة في هذه النسخة م�
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The practice trainer could not start."
-msgstr "تعذّر بدء مدرّب التمرين."
+msgstr "تعذّر بدء التمرين."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the practice window."
@@ -2729,12 +2729,12 @@ msgid ""
 "Open the layer editor: view a MIDI or Maqamusic (.mqm) file as editable "
 "layers, hear each on its own, and edit notes as text"
 msgstr ""
-"افتح محرّر الطبقات: اعرض ملفّ MIDI أو Maqamusic (.mqm) كطبقات قابلة "
-"للتحرير، واسمع كلاًّ وحدها، وحرّر النغمات كنصّ"
+"فتح محرّر الطبقات: عرض ملف MIDI أو مقاميوزيك (.mqm) كطبقات قابلة للتحرير، "
+"وسماع كل منها وحدها، وتحرير النغمات كنصّ"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The layer editor isn't available in this copy of the add-on."
-msgstr "محرّر الطبقات غير متوفّر في هذه النسخة من الإضافة."
+msgstr "محرّر الطبقات غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the layer editor."
@@ -2745,41 +2745,39 @@ msgid ""
 "Jam along: loop the current rhythm and a drone in this maqam so you can "
 "improvise over it (press again to stop)"
 msgstr ""
-"اعزف معه: كرّر الإيقاع الحالي وطنيناً في هذا المقام لتُرتجل فوقه (اضغط "
-"ثانيةً للإيقاف)"
+"العزف المشترك: تكرار الإيقاع الحالي مع طنين في هذا المقام لترتجل فوقهما "
+"(الاختصار نفسه للإيقاف)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Jam stopped."
-msgstr "تَوقّف العزف المشترك."
+msgstr "توقف العزف المشترك."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not build a backing track."
-msgstr "تعذّر بناء مسار مصاحب."
+msgstr "تعذّر بناء المرافقة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "the maqam"
-msgstr "المقام"
+msgstr "المقام الحالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Jamming in {maqam}. Play over the rhythm and drone. Press the same command "
 "again to stop."
-msgstr ""
-"عزف مشترك في {maqam}. اعزف فوق الإيقاع والطنين. اضغط الأمر نفسه ثانيةً "
-"للإيقاف."
+msgstr "عزف مشترك في مقام {maqam}. اعزف فوق الإيقاع والطنين. الأمر نفسه يوقفه."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: transpose the current recording by a number of semitones and play it"
-msgstr "الاستوديو: انقل التسجيل الحالي بعدد من أنصاف الدرجات واعزفه"
+msgstr "الاستوديو: نقل التسجيل الحالي بعدد من أنصاف النغمات وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Transforms aren't available in this copy of the add-on."
-msgstr "التحويلات غير متوفّرة في هذه النسخة من الإضافة."
+msgstr "التحويلات غير متاحة في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Transpose by how many semitones? (negative for down)"
-msgstr "النقل بكم نصف درجة؟ (بالسالب للأسفل)"
+msgstr "بكم من أنصاف النغمات تريد النقل؟ (بالسالب إلى أسفل)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Transpose recording"
@@ -2787,7 +2785,7 @@ msgstr "نقل التسجيل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Please type a whole number of semitones."
-msgstr "اكتب عدداً صحيحاً من أنصاف الدرجات."
+msgstr "اكتب عدداً صحيحاً من أنصاف النغمات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not transpose."
@@ -2795,31 +2793,31 @@ msgstr "تعذّر النقل."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Transposed {name} by {n} semitones."
-msgstr "نُقِل {name} بمقدار {n} نصف درجة."
+msgstr "نُقل {name} بمقدار {n} من أنصاف النغمات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Transposed by {n} semitones."
-msgstr "نُقِل بمقدار {n} نصف درجة."
+msgstr "نُقل بمقدار {n} من أنصاف النغمات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: retune the current recording to the current maqam (snap to quarter "
 "tones) and play it"
 msgstr ""
-"الاستوديو: أعد ضبط التسجيل الحالي على المقام الحالي (محاذاة لأرباع النغمات) "
-"واعزفه"
+"الاستوديو: إعادة دوزنة التسجيل الحالي على المقام الحالي (مع محاذاة أرباع "
+"النغمات) وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not retune."
-msgstr "تعذّرت إعادة الضبط."
+msgstr "تعذّرت إعادة الدوزنة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Retuned to {name}."
-msgstr "أُعيد الضبط على {name}."
+msgstr "أُعيدت الدوزنة على {name}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: quantize the recording (snap notes to the beat) and play it"
-msgstr "الاستوديو: حاذِ التسجيل (محاذاة النغمات للنبضة) واعزفه"
+msgstr "الاستوديو: محاذاة نغمات التسجيل إلى النبضات وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not quantize."
@@ -2827,11 +2825,11 @@ msgstr "تعذّرت المحاذاة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Quantized to the beat."
-msgstr "حوذِيَت على النبضة."
+msgstr "حوذيت النغمات إلى النبضات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: add a swing feel to the recording and play it"
-msgstr "الاستوديو: أضف إحساس أرجحة إلى التسجيل واعزفه"
+msgstr "الاستوديو: إضافة أرجحة (سوينغ) إلى التسجيل وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not add swing."
@@ -2839,13 +2837,13 @@ msgstr "تعذّرت إضافة الأرجحة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Added a swing feel."
-msgstr "أُضيف إحساس أرجحة."
+msgstr "أُضيفت الأرجحة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: humanize the recording (subtle timing and loudness variation) and "
 "play it"
-msgstr "الاستوديو: أنسِن التسجيل (تنويع خفيف في التوقيت والعلوّ) واعزفه"
+msgstr "الاستوديو: أنسنة التسجيل (تنويع خفيف في التوقيت والقوّة) وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not humanize."
@@ -2853,12 +2851,12 @@ msgstr "تعذّرت الأنسنة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Humanized the timing and loudness."
-msgstr "أُنسِنَ التوقيت والعلوّ."
+msgstr "تمت أنسنة التوقيت والقوّة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: add a held drone (ison) on the tonic under the recording and play it"
-msgstr "الاستوديو: أضف طنيناً ممدوداً (إيزون) على القرار تحت التسجيل واعزفه"
+msgstr "الاستوديو: إضافة طنين ممدود (إيزون) على القرار تحت التسجيل وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not add a drone."
@@ -2870,11 +2868,11 @@ msgstr "أُضيف طنين على القرار."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: make the recording smooth and connected (legato) and play it"
-msgstr "الاستوديو: اجعل التسجيل سلساً موصولاً (ليغاتو) واعزفه"
+msgstr "الاستوديو: جعل التسجيل موصولاً (ليغاتو) وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Smoothed to legato."
-msgstr "صار ليغاتو."
+msgstr "أصبح ليغاتو."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not apply legato."
@@ -2882,11 +2880,11 @@ msgstr "تعذّر تطبيق الليغاتو."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: make the recording short and detached (staccato) and play it"
-msgstr "الاستوديو: اجعل التسجيل قصيراً منفصلاً (ستاكاتو) واعزفه"
+msgstr "الاستوديو: جعل التسجيل متقطّعاً (ستاكاتو) وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Shortened to staccato."
-msgstr "صار ستاكاتو."
+msgstr "أصبح ستاكاتو."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not apply staccato."
@@ -2894,12 +2892,12 @@ msgstr "تعذّر تطبيق الستاكاتو."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: reverse the recording in time (retrograde) and play it"
-msgstr "الاستوديو: اعكس التسجيل زمنياً (تراجعي) واعزفه"
+msgstr "الاستوديو: عكس التسجيل زمنياً (من آخره إلى أوله) وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Reversed."
-msgstr "عُكِس."
+msgstr "تم العكس."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not reverse."
@@ -2908,7 +2906,7 @@ msgstr "تعذّر العكس."
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: apply a crescendo (grow louder) across the recording and play it"
-msgstr "الاستوديو: طبّق كريشندو (علوّ متزايد) على التسجيل واعزفه"
+msgstr "الاستوديو: تطبيق كريشندو (ازدياد القوّة) على التسجيل وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Added a crescendo."
@@ -2921,7 +2919,7 @@ msgstr "تعذّر تطبيق الكريشندو."
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: apply a diminuendo (grow softer) across the recording and play it"
-msgstr "الاستوديو: طبّق ديمينويندو (علوّ متناقص) على التسجيل واعزفه"
+msgstr "الاستوديو: تطبيق ديمينويندو (تناقص القوّة) على التسجيل وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Added a diminuendo."
@@ -2934,21 +2932,21 @@ msgstr "تعذّر تطبيق الديمينويندو."
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: even out the loud and soft notes (compress dynamics) and play it"
-msgstr "الاستوديو: سوِّ بين النغمات العالية والخافتة (ضغط الديناميكا) واعزفه"
+msgstr "الاستوديو: التقريب بين النغمات القوية والخافتة وعزف التسجيل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Evened out the dynamics."
-msgstr "سُوِّيت الديناميكا."
+msgstr "سُوّيت القوّة بين النغمات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not compress the dynamics."
-msgstr "تعذّر ضغط الديناميكا."
+msgstr "تعذّرت تسوية القوّة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Studio: mirror the melody upside-down around its centre (melodic inversion) "
 "and play it"
-msgstr "الاستوديو: اقلب اللحن رأساً على عقب حول مركزه (قلب لحني) واعزفه"
+msgstr "الاستوديو: قلب اللحن رأساً على عقب حول مركزه وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Inverted the melody."
@@ -2960,11 +2958,11 @@ msgstr "تعذّر قلب اللحن."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: add a parallel harmony a third above the recording and play it"
-msgstr "الاستوديو: أضف هارموني موازياً بثالثة فوق التسجيل واعزفه"
+msgstr "الاستوديو: إضافة هارموني موازٍ على بُعد ثالثة فوق التسجيل وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Added a harmony a third above."
-msgstr "أُضيف هارموني بثالثة فوقه."
+msgstr "أُضيف هارموني على بُعد ثالثة إلى أعلى."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not add a harmony."
@@ -2972,7 +2970,7 @@ msgstr "تعذّرت إضافة هارموني."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Studio: add a fading echo to the recording and play it"
-msgstr "الاستوديو: أضف صدى متلاشياً إلى التسجيل واعزفه"
+msgstr "الاستوديو: إضافة صدى متلاشٍ إلى التسجيل وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Added an echo."
@@ -2986,12 +2984,11 @@ msgstr "تعذّرت إضافة صدى."
 msgid ""
 "Studio: change the recording's tempo (asks for a new beats-per-minute) and "
 "play it"
-msgstr ""
-"الاستوديو: غيّر سرعة التسجيل (يسأل عن عدد ضربات جديد في الدقيقة) واعزفه"
+msgstr "الاستوديو: تغيير سرعة التسجيل (يسألك عن عدد النبضات في الدقيقة) وعزفه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Tempo changed to {bpm} beats per minute."
-msgstr "تغيّرت السرعة إلى {bpm} ضربة في الدقيقة."
+msgstr "تغيّرت السرعة، والنبضات في الدقيقة الآن {bpm}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not change the tempo."
@@ -2999,7 +2996,7 @@ msgstr "تعذّر تغيير السرعة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "New tempo in beats per minute (20 to 300):"
-msgstr "السرعة الجديدة بالضربات في الدقيقة (20 إلى 300):"
+msgstr "السرعة الجديدة بالنبضات في الدقيقة (من 20 إلى 300):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Change tempo"
@@ -3007,15 +3004,15 @@ msgstr "تغيير السرعة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Please type a whole number for the tempo."
-msgstr "رجاءً اكتب عدداً صحيحاً للسرعة."
+msgstr "اكتب عدداً صحيحاً للسرعة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The note editor isn't available in this copy of the add-on."
-msgstr "محرّر النغمات غير متوفّر في هذه النسخة من الإضافة."
+msgstr "محرّر النغمات غير متاح في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "There are no notes to edit yet. Record something or open a MIDI file."
-msgstr "لا نغمات للتحرير بعد. سجّل شيئاً أو افتح ملفّ MIDI."
+msgstr "لا نغمات لتحريرها بعد. سجّل شيئاً أو افتح ملف MIDI."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the note editor."
@@ -3032,7 +3029,7 @@ msgstr "نغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: move to the next note and read it"
-msgstr "محرّر النغمات: انتقل إلى النغمة التالية واقرأها"
+msgstr "محرّر النغمات: الانتقال إلى النغمة التالية وقراءتها"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -3041,28 +3038,28 @@ msgstr "لا نغمات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: move to the previous note and read it"
-msgstr "محرّر النغمات: انتقل إلى النغمة السابقة واقرأها"
+msgstr "محرّر النغمات: الانتقال إلى النغمة السابقة وقراءتها"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: go to the first note"
-msgstr "محرّر النغمات: اذهب إلى النغمة الأولى"
+msgstr "محرّر النغمات: الذهاب إلى النغمة الأولى"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: go to the last note"
-msgstr "محرّر النغمات: اذهب إلى النغمة الأخيرة"
+msgstr "محرّر النغمات: الذهاب إلى النغمة الأخيرة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: raise the current note by a semitone"
-msgstr "محرّر النغمات: ارفع النغمة الحالية نصف درجة"
+msgstr "محرّر النغمات: رفع النغمة الحالية نصف نغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: lower the current note by a semitone"
-msgstr "محرّر النغمات: اخفض النغمة الحالية نصف درجة"
+msgstr "محرّر النغمات: خفض النغمة الحالية نصف نغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Note editor: make the current note a quarter-tone flat (maqam half-flat)"
-msgstr "محرّر النغمات: اخفض النغمة الحالية ربع نغمة (نصف بيمول)"
+msgstr "محرّر النغمات: خفض النغمة الحالية ربع نغمة (نصف بيمول)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Quarter flat."
@@ -3070,7 +3067,7 @@ msgstr "نصف بيمول."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: make the current note a quarter-tone sharp"
-msgstr "محرّر النغمات: ارفع النغمة الحالية ربع نغمة (نصف دييز)"
+msgstr "محرّر النغمات: رفع النغمة الحالية ربع نغمة (نصف دييز)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Quarter sharp."
@@ -3078,16 +3075,16 @@ msgstr "نصف دييز."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: clear the current note's microtonal tuning (natural)"
-msgstr "محرّر النغمات: امسح الضبط الميكروتوني للنغمة الحالية (طبيعي)"
+msgstr "محرّر النغمات: إلغاء ربع النغمة من النغمة الحالية (بيكار)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Natural."
-msgstr "طبيعية (بيكار)."
+msgstr "بيكار."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: make the current note longer (double its length)"
-msgstr "محرّر النغمات: اجعل النغمة الحالية أطول (ضاعِف طولها)"
+msgstr "محرّر النغمات: إطالة النغمة الحالية (ضعف طولها)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -3096,7 +3093,7 @@ msgstr "أطول."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: make the current note shorter (halve its length)"
-msgstr "محرّر النغمات: اجعل النغمة الحالية أقصر (انصُف طولها)"
+msgstr "محرّر النغمات: تقصير النغمة الحالية (نصف طولها)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -3105,7 +3102,7 @@ msgstr "أقصر."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: louder current note"
-msgstr "محرّر النغمات: ارفع علوّ النغمة الحالية"
+msgstr "محرّر النغمات: زيادة شدّة النغمة الحالية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -3114,11 +3111,11 @@ msgstr "الشدّة {v}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: quieter current note"
-msgstr "محرّر النغمات: اخفض علوّ النغمة الحالية"
+msgstr "محرّر النغمات: إنقاص شدّة النغمة الحالية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: nudge the current note slightly earlier"
-msgstr "محرّر النغمات: قدّم النغمة الحالية قليلاً"
+msgstr "محرّر النغمات: تقديم النغمة الحالية قليلاً"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -3127,18 +3124,19 @@ msgstr "أبكر."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: nudge the current note slightly later"
-msgstr "محرّر النغمات: أخّر النغمة الحالية قليلاً"
+msgstr "محرّر النغمات: تأخير النغمة الحالية قليلاً"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Later."
-msgstr "أكثر تأخّراً."
+msgstr "أبعد."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Note editor: cycle the editing grid (whole, half, quarter, eighth, "
 "sixteenth)"
-msgstr "محرّر النغمات: بدّل شبكة التحرير (كاملة، نصف، ربع، ثُمن، نصف ثُمن)"
+msgstr ""
+"محرّر النغمات: تغيير شبكة التحرير (نوتة كاملة، نصف، ربع، ثُمن، نصف ثُمن)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -3147,20 +3145,19 @@ msgstr "الشبكة: {name}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: delete the current note"
-msgstr "محرّر النغمات: احذف النغمة الحالية"
+msgstr "محرّر النغمات: حذف النغمة الحالية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Deleted."
-msgstr "حُذِفت."
+msgstr "تم الحذف."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Note editor: insert a note at the current note's position using the current "
 "maqam tonic"
 msgstr ""
-"محرّر النغمات: أدرِج نغمةً عند موضع النغمة الحالية باستعمال قرار المقام "
-"الحالي"
+"محرّر النغمات: إدراج نغمة في موضع النغمة الحالية، هي قرار المقام الحالي"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -3170,40 +3167,40 @@ msgstr "تعذّر إدراج نغمة."
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Inserted."
-msgstr "أُدرِجت."
+msgstr "تم الإدراج."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: undo the last edit"
-msgstr "محرّر النغمات: تراجع عن آخر تعديل"
+msgstr "محرّر النغمات: التراجع عن آخر تعديل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Undone."
-msgstr "تَراجَع."
+msgstr "تم التراجع."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Nothing to undo."
-msgstr "لا شيء للتراجع."
+msgstr "لا شيء للتراجع عنه."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note editor: redo the last undone edit"
-msgstr "محرّر النغمات: أعِد آخر تعديل متراجَع عنه"
+msgstr "محرّر النغمات: إعادة آخر تعديل تراجعت عنه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Redone."
-msgstr "أُعيد."
+msgstr "تمت الإعادة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Nothing to redo."
-msgstr "لا شيء للإعادة."
+msgstr "لا شيء لإعادته."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Note editor: say where you are (note number out of how many) and the note"
-msgstr "محرّر النغمات: قل أين أنت (رقم النغمة من كم) والنغمة"
+msgstr "محرّر النغمات: أين أنا (رقم النغمة وعدد النغمات) وقراءة النغمة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note {pos} of {total}: {desc}"
@@ -3212,11 +3209,11 @@ msgstr "النغمة {pos} من {total}: {desc}"
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Open the note editor in its own window (single-key editing, Escape to close)"
-msgstr "افتح محرّر النغمات في نافذته (تحرير بمفتاح واحد، Escape للإغلاق)"
+msgstr "فتح محرّر النغمات في نافذته (كل أمر بمفتاح واحد، وEscape للإغلاق)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The note editor window isn't available in this copy of the add-on."
-msgstr "نافذة محرّر النغمات غير متوفّرة في هذه النسخة من الإضافة."
+msgstr "نافذة محرّر النغمات غير متاحة في هذه النسخة من الإضافة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the note editor window."
@@ -3227,8 +3224,8 @@ msgid ""
 "Open the right window for the loaded file: MIDI tools for a MIDI file, the "
 "note editor for MusicXML or ABC (single-key controls, Escape to close)"
 msgstr ""
-"افتح النافذة المناسبة للملفّ المحمّل: أدوات MIDI لملفّ MIDI، ومحرّر النغمات "
-"لـ MusicXML أو ABC (تحكّم بمفتاح واحد، Escape للإغلاق)"
+"فتح النافذة المناسبة للملف المحمَّل: أدوات MIDI لملف MIDI، ومحرّر النغمات "
+"لملف MusicXML أو ABC (كل أمر بمفتاح واحد، وEscape للإغلاق)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The tool windows aren't available in this copy of the add-on."
@@ -3236,7 +3233,7 @@ msgstr "نوافذ الأدوات غير متاحة في هذه النسخة م�
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Open a file first with NVDA+Alt+O."
-msgstr "افتح ملفّاً أولاً بـ NVDA+Alt+O."
+msgstr "افتح ملفاً أولاً بالاختصار NVDA+Alt+O."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open the MIDI tools window."
@@ -3256,11 +3253,11 @@ msgstr "حذف التسجيل المحفوظ المحدّد"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reset transpose to zero"
-msgstr "إعادة النقل (transpose) إلى الصفر"
+msgstr "إلغاء النقل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Transpose zero"
-msgstr "النقل (transpose) صفر"
+msgstr "بلا نقل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Announce the current jins (lower and upper)"
@@ -3268,7 +3265,7 @@ msgstr "نطق الجنس الحالي (السفلي والعلوي)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{name} has fixed jins"
-msgstr "{name} له أجناس ثابتة"
+msgstr "أجناس {name} ثابتة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Announce the current instrument"
@@ -3300,19 +3297,19 @@ msgstr "إعادة كل شيء إلى الإعدادات الافتراضية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reset to Rast, Qanun, defaults"
-msgstr "العودة إلى راست، قانون، الإعدادات الافتراضية"
+msgstr "عاد كل شيء إلى الإعدادات الافتراضية: راست، قانون"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Save the current setup (maqam, jins, instrument, tempo) as preset 1"
-msgstr "حفظ الإعداد الحالي (المقام، الجنس، الآلة، السرعة) كإعداد محفوظ 1"
+msgstr "حفظ الإعداد الحالي (المقام والجنس والآلة والسرعة) في الموضع 1"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Save the current setup as preset 2"
-msgstr "حفظ الإعداد الحالي كإعداد محفوظ 2"
+msgstr "حفظ الإعداد الحالي في الموضع 2"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Save the current setup as preset 3"
-msgstr "حفظ الإعداد الحالي كإعداد محفوظ 3"
+msgstr "حفظ الإعداد الحالي في الموضع 3"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Recall preset 1"
@@ -3328,7 +3325,7 @@ msgstr "استدعاء الإعداد المحفوظ 3"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Saved preset {n}: {maqam}"
-msgstr "حُفِظ الإعداد {n}: {maqam}"
+msgstr "حُفظ الإعداد في الموضع {n}: {maqam}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not save the preset"
@@ -3336,15 +3333,15 @@ msgstr "تعذّر حفظ الإعداد"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Preset {n} is empty"
-msgstr "الإعداد {n} فارغ"
+msgstr "الموضع {n} فارغ"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Preset {n}: {maqam}"
-msgstr "الإعداد {n}: {maqam}"
+msgstr "الإعداد المحفوظ {n}: {maqam}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Speak the keyboard help summary"
-msgstr "نطق ملخّص مساعدة اللوحة"
+msgstr "نطق ملخّص المساعدة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
@@ -3353,19 +3350,19 @@ msgid ""
 "and instrument. NVDA control arrows build jins. Space stops sound, escape "
 "exits. Find all commands in NVDA Input Gestures, Maqamusic category."
 msgstr ""
-"لوحة المقامات. NVDA مع شِفت وحرف P يشغّل العزف. صفوف الحروف تعزف؛ شِفت "
-"للبيمول، وزر alt لنصف البيمول. مفاتيح الأرقام تختار المقام. NVDA مع شِفت "
-"والأسهم يغيّر المقام والآلة. NVDA مع control والأسهم يبني الأجناس. المسافة "
-"توقف الصوت، والهروب يخرج. تجد كل الأوامر في إيماءات الإدخال في NVDA، فئة "
+"لوحة المقامات. NVDA مع شِفت وP للتشغيل أو الإيقاف. صفوف الحروف تعزف؛ شِفت "
+"للبيمول، وألت لنصف البيمول. مفاتيح الأرقام تختار المقام. NVDA مع شِفت "
+"والأسهم لتغيير المقام والآلة. NVDA مع كنترول والأسهم لبناء الأجناس. المسافة "
+"توقف الصوت، وEscape للخروج. تجد كل الأوامر في «تخصيص اختصارات NVDA»، فئة "
 "مقاميوزيك."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Test the sound and report which audio engine is active"
-msgstr "اختبار الصوت وبيان محرّك الصوت المُستخدَم"
+msgstr "اختبار الصوت ومعرفة محرّك الصوت المستعمَل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "real-time mixer"
-msgstr "الخالط الصوتي الفوري"
+msgstr "المازج الفوري"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "simple player"
@@ -3373,11 +3370,11 @@ msgstr "المشغّل البسيط"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No audio output is available on this system."
-msgstr "لا يوجد خرج صوتي على هذا النظام."
+msgstr "لا خرج صوتياً في هذا النظام."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing a test note using the {engine}."
-msgstr "عزف نغمة اختبار باستخدام {engine}."
+msgstr "تُعزف نغمة اختبار باستعمال {engine}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The test note could not be played."
@@ -3397,7 +3394,7 @@ msgstr "أجناس هذا المقام ثابتة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "In the Sikah family, change the upper jins to switch maqam"
-msgstr "في عائلة السيكاه، غيّر الجنس العلوي لتبديل المقام"
+msgstr "في عائلة السيكاه، غيّر الجنس العلوي لتنتقل إلى مقام آخر"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{name}: {lower} plus {upper}"
@@ -3409,7 +3406,7 @@ msgstr "القرار {t}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "transpose {n}"
-msgstr "النقل (transpose) {n}"
+msgstr "النقل {n}"
 
 #. Translators: part of "where am I": whose quarter tones are played
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -3463,15 +3460,15 @@ msgstr "السلّم"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Phrase for {name}"
-msgstr "جملة لمقام {name}"
+msgstr "جملة من مقام {name}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No saved recordings"
-msgstr "لا توجد تسجيلات محفوظة"
+msgstr "لا تسجيلات محفوظة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ", {n} notes, {maqam}"
-msgstr "، {n} نغمة، {maqam}"
+msgstr "، عدد النغمات {n}، {maqam}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Recording {num}{info}"
@@ -3483,7 +3480,7 @@ msgstr "تعذّر تحميل التسجيل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Loaded recording {num}, {n} notes. Press play to hear it."
-msgstr "حُمّل التسجيل {num}، {n} نغمة. اضغط تشغيل لسماعه."
+msgstr "حُمِّل التسجيل {num}، عدد النغمات {n}. اضغط F3 لسماعه."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not delete the recording"
@@ -3491,11 +3488,13 @@ msgstr "تعذّر حذف التسجيل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Deleted recording {num}"
-msgstr "حُذف التسجيل {num}"
+msgstr "تم حذف التسجيل {num}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "{n} notes, {tracks} tracks, range {lo} to {hi}, about {secs} seconds."
-msgstr "{n} نغمة، {tracks} مسارات، المدى من {lo} إلى {hi}، نحو {secs} ثانية."
+msgstr ""
+"عدد النغمات {n}، المسارات {tracks}، المدى من {lo} إلى {hi}، المدّة بالثواني "
+"نحو {secs}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "left {p}%"
@@ -3507,19 +3506,19 @@ msgstr "يمين {p}%"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "percussion"
-msgstr "إيقاع"
+msgstr "آلة إيقاع"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "melodic"
-msgstr "لحنية"
+msgstr "آلة لحنية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "soloed"
-msgstr "مُفردة"
+msgstr "إفراد مفعّل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {i}: {name}, {kind}, {n} notes, volume {v}%, {pan}{state}."
-msgstr "الطبقة {i}: {name}، {kind}، {n} نغمة، المستوى {v}%، {pan}{state}."
+msgstr "الطبقة {i}: {name}، {kind}، النغمات {n}، المستوى {v}%، {pan}{state}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "unnamed"
@@ -3527,7 +3526,7 @@ msgstr "بلا اسم"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No layer selected."
-msgstr "لم تُحدَّد طبقة."
+msgstr "لم تُحدَّد أيّ طبقة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not apply: {err}"
@@ -3535,15 +3534,15 @@ msgstr "تعذّر التطبيق: {err}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Applied {n} notes to layer {i}."
-msgstr "طُبِّقت {n} نغمة على الطبقة {i}."
+msgstr "طُبّق النصّ على الطبقة {i}، عدد النغمات {n}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Renamed to {name}."
-msgstr "أُعيدت التسمية إلى {name}."
+msgstr "الاسم الجديد: {name}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer deleted."
-msgstr "حُذفت الطبقة."
+msgstr "تم حذف الطبقة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "New layer"
@@ -3559,27 +3558,27 @@ msgstr "تعذّرت إضافة طبقة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {i} muted."
-msgstr "كُتِمت الطبقة {i}."
+msgstr "الطبقة {i}: كتم مفعّل."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {i} unmuted."
-msgstr "أُلغي كتم الطبقة {i}."
+msgstr "الطبقة {i}: كتم متوقف."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {i} soloed."
-msgstr "أُفرِدت الطبقة {i}."
+msgstr "الطبقة {i}: إفراد مفعّل."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {i} unsoloed."
-msgstr "أُلغي إفراد الطبقة {i}."
+msgstr "الطبقة {i}: إفراد متوقف."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {i} volume set to {v}%."
-msgstr "ضُبط مستوى الطبقة {i} على {v}%."
+msgstr "مستوى الطبقة {i} الآن {v}%."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {i} placed {pan}."
-msgstr "وُضِعت الطبقة {i} {pan}."
+msgstr "موضع الطبقة {i} الآن: {pan}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Nothing to play."
@@ -3588,19 +3587,19 @@ msgstr "لا شيء لعزفه."
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "No note here to play."
-msgstr "لا نغمة هنا لتُعزَف."
+msgstr "لا نغمة هنا لعزفها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not play that note."
-msgstr "تعذّر عزف تلك النغمة."
+msgstr "تعذّر عزف هذه النغمة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing 1 note."
-msgstr "عزف نغمةٍ واحدة."
+msgstr "تُعزف نغمة واحدة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing {n} notes."
-msgstr "عزف {n} نغمة."
+msgstr "تُعزف {n} من النغمات."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "No note on this line."
@@ -3608,7 +3607,7 @@ msgstr "لا نغمة في هذا السطر."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "This line is a heading, not a note."
-msgstr "هذا السطر ترويسة، لا نغمة."
+msgstr "هذا السطر عنوان، لا نغمة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "This line is not a note."
@@ -3624,11 +3623,11 @@ msgstr "نصف دييز"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "microtonal"
-msgstr "ميكروتوني"
+msgstr "بدوزنة خاصّة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "tied"
-msgstr "موصولة"
+msgstr "موصولة بالتالية"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note {pitch}, starts at {start}, lasts {dur}, velocity {vel}{extra}."
@@ -3636,27 +3635,27 @@ msgstr "النغمة {pitch}، تبدأ عند {start}، تدوم {dur}، الش
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "This layer has no notes to play."
-msgstr "لا نغمات في هذه الطبقة لتُعزَف."
+msgstr "لا نغمات في هذه الطبقة لعزفها."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing layer {i}."
-msgstr "عزف الطبقة {i}."
+msgstr "تُعزف الطبقة {i}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing the whole piece."
-msgstr "عزف القطعة كاملةً."
+msgstr "تُعزف المقطوعة كاملة."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open that MIDI file: {err}"
-msgstr "تعذّر فتح ملفّ MIDI: {err}"
+msgstr "تعذّر فتح ملف MIDI هذا: {err}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Opened {name}: {n} layers."
-msgstr "فُتِح {name}: {n} طبقة."
+msgstr "فُتح {name}، عدد الطبقات {n}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not open that Maqamusic file: {err}"
-msgstr "تعذّر فتح ملفّ Maqamusic: {err}"
+msgstr "تعذّر فتح ملف مقاميوزيك هذا: {err}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Could not save: {err}"
@@ -3672,7 +3671,7 @@ msgstr "صُدِّر {name}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Maqamusic — Enhanced (WebAudio) engine"
-msgstr "مقاميوزيك — المحرّك المحسّن (WebAudio)"
+msgstr "مقاميوزيك: المحرّك المحسّن (WebAudio)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "&Choose"
@@ -3723,7 +3722,7 @@ msgstr "ا&ختيار"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Maqamusic — Command Reference"
-msgstr "مقاميوزيك — مرجع الأوامر"
+msgstr "مقاميوزيك: مرجع الأوامر"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "&Copy to clipboard"
@@ -3743,11 +3742,11 @@ msgstr "المدمج (موصى به)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "SoundFont — sample playback, 128 instruments"
-msgstr "ساوندفونت — أصوات آلات حقيقية، ١٢٨ آلة"
+msgstr "ساوندفونت: عيّنات من آلات حقيقية، 128 آلة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Enhanced WebAudio (experimental, use at your own risk)"
-msgstr "WebAudio المحسَّن (تجريبي، واستعماله على مسؤوليتك)"
+msgstr "WebAudio المحسّن (تجريبي، واستعماله على مسؤوليتك)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Sound &engine:"
@@ -3767,7 +3766,7 @@ msgstr "ا&ستعمال المحدَّد"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "&Add .sf2 file..."
-msgstr "إ&ضافة ملفّ sf2..."
+msgstr "إ&ضافة ملف sf2..."
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "&Remove from list"
@@ -3779,11 +3778,11 @@ msgstr "ملف جنرال ميدي المرفق"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "In use: {p}"
-msgstr "المستعمَل: {p}"
+msgstr "المستعمَل الآن: {p}"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Download more SoundFonts (opens/copies a link for your browser):"
-msgstr "تنزيل مزيد من الساوندفونت (يفتح/ينسخ رابطاً لمتصفّحك):"
+msgstr "تنزيل المزيد من ملفات الساوندفونت (يفتح رابطاً في متصفّحك أو ينسخه):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "&Copy download link"
@@ -3824,19 +3823,19 @@ msgstr "ال&إيقاع الافتراضي:"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Default &tempo (BPM):"
-msgstr "ال&سرعة الافتراضية (نبضة/دقيقة):"
+msgstr "ال&سرعة الافتراضية (نبضة في الدقيقة):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Master &volume (percent):"
-msgstr "مستوى الصوت ال&رئيسي (نسبة مئوية):"
+msgstr "مستوى الصوت ال&رئيسي (بالمئة):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Default trans&pose (semitones):"
-msgstr "ال&نقل الافتراضي (transpose، أنصاف درجات):"
+msgstr "ال&نقل الافتراضي (بأنصاف النغمات):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Default &octave shift:"
-msgstr "إزاحة الأ&وكتاف الافتراضية (octave):"
+msgstr "إزاحة الأ&وكتاف الافتراضية:"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Pitch &wheel range (semitones each way):"
@@ -3844,27 +3843,27 @@ msgstr "مدى عجلة ال&ثني (أنصاف النغمات في كل اتج�
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Pitch wheel &step per press (cents, 50 is a quarter tone):"
-msgstr "&خطوة عجلة الثني لكل ضغطة (سنت، 50 تساوي ربع نغمة):"
+msgstr "&خطوة عجلة الثني لكل ضغطة (بالسنت، 50 تساوي ربع نغمة):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "&Drone (ison) volume (percent):"
-msgstr "مستوى صوت ال&طنين (الإيزون) (نسبة مئوية):"
+msgstr "مستوى ال&طنين (الإيزون) (بالمئة):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "&Rhythm volume (percent):"
-msgstr "مستوى صوت الإي&قاع (نسبة مئوية):"
+msgstr "مستوى الإي&قاع (بالمئة):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "&Ornament the rhythm (add soft fill strokes between the main beats)"
-msgstr "&زيّن الإيقاع (أضف ضربات تعبئة خفيفة بين الضربات الأساسية)"
+msgstr "ت&زيين الإيقاع (إضافة ضربات تعبئة خفيفة بين الضربات الأساسية)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Concert &pitch, A4 in Hertz (440 is standard):"
-msgstr "&طبقة الصوت المرجعية، لا4 بالهرتز (440 هي المعيار):"
+msgstr "ال&طبقة المرجعية، تردّد A4 بالهرتز (المعيار 440):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reverb amount (per&cent, 0 disables):"
-msgstr "مقدار ال&ترديد (reverb، نسبة مئوية، 0 يعطّله):"
+msgstr "مقدار ال&ترديد (reverb) (بالمئة، والصفر يوقفه):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Speak note &names as you play (by default)"
@@ -3872,15 +3871,15 @@ msgstr "نطق أ&سماء النغمات أثناء العزف (افتراضي�
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Speak the full note name (off = scale &degree only)"
-msgstr "نطق اسم النغمة كاملاً (إيقاف = ال&درجة فقط)"
+msgstr "نطق اسم النغمة كاملاً (وإلا نُطقت ال&درجة وحدها)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Say \"&flat\" and \"half-flat\" with accidental notes"
-msgstr "انطق \"&بيمول\" و\"نصف بيمول\" مع النوتات ذات العلامات العَرَضية"
+msgstr "نطق «&بيمول» و«نصف بيمول» مع النغمات المخفوضة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "&Interrupt speech on each note (snappier, can be chatty)"
-msgstr "&مقاطعة النطق عند كل نغمة (أسرع، قد يكون كثير الكلام)"
+msgstr "&مقاطعة النطق عند كل نغمة (أسرع، وقد يكثر الكلام)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Interrupt speech when switching &instruments"
@@ -3888,7 +3887,7 @@ msgstr "مقاطعة النطق عند تبديل ال&آلات"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Interrupt speech for add-on &messages (recommended)"
-msgstr "مقاطعة النطق ل&رسائل الإضافة (مستحسَن)"
+msgstr "مقاطعة النطق ل&رسائل الإضافة (موصى به)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Speak degree names while &playing the scale"
@@ -3912,15 +3911,15 @@ msgstr "إ&علان المقام والآلة عند تشغيل اللوحة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Enable re&verb (sense of space)"
-msgstr "تفعيل ال&ترديد (reverb، إحساس بالمكان)"
+msgstr "تفعيل ال&ترديد (reverb) (إحساس بالمكان)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Enable &echo (rhythmic stereo repeats)"
-msgstr "تفعيل ال&صدى (تكرارات مجسَّمة إيقاعية)"
+msgstr "تفعيل ال&صدى (تكرارات إيقاعية مجسَّمة)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Echo &amount (percent):"
-msgstr "&مقدار الصدى (نسبة مئوية):"
+msgstr "&مقدار الصدى (بالمئة):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Echo &time (milliseconds):"
@@ -3928,15 +3927,15 @@ msgstr "&زمن الصدى (بالملّي ثانية):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Play a MIDI &file straight away when it is opened"
-msgstr "اعزف م&لفّ MIDI فوراً عند فتحه"
+msgstr "عزف م&لف MIDI فور فتحه"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Play MIDI files through the &SoundFont engine, like a normal media player "
 "(keeps your selected engine for the keyboard)"
 msgstr ""
-"اعزف ملفّات MIDI عبر محرّك &SoundFont، كمشغّل وسائط عادي (يُبقي محرّكك "
-"المختار للوحة المفاتيح)"
+"عزف ملفات MIDI بمحرّك ال&ساوندفونت، كأيّ مشغّل وسائط (ويبقى محرّكك المختار "
+"للوحة المفاتيح)"
 
 #. Translators: a setting: the delay from pressing a key to its sound
 #: globalPlugins/maqamKeyboard/__init__.py
@@ -3955,16 +3954,16 @@ msgid ""
 "Use &WASAPI for the SoundFont engine (newer NVDA; can lower latency — takes "
 "effect when the SoundFont engine next starts)"
 msgstr ""
-"استعمل &WASAPI لمحرّك SoundFont (لإصدارات NVDA الأحدث؛ قد يخفّض زمن "
-"الاستجابة — يسري عند تشغيل محرّك SoundFont التالي)"
+"استعمال &WASAPI لمحرّك الساوندفونت (لإصدارات NVDA الأحدث؛ قد يقصّر زمن "
+"الاستجابة؛ ويسري عند التشغيل التالي لمحرّك الساوندفونت)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "True &stereo for the built-in engine (widen the sound across both channels "
 "instead of the same signal in each)"
 msgstr ""
-"&ستيريو حقيقي للمحرّك المدمج (وسّع الصوت عبر القناتين بدل الإشارة نفسها في "
-"كلّ منهما)"
+"ا&ستريو حقيقي للمحرّك المدمج (توزيع الصوت على القناتين بدلاً من الصوت نفسه "
+"في كلتيهما)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Note &loudness (velocity, 1-127):"
@@ -3973,19 +3972,19 @@ msgstr "&قوّة النغمة (الشدّة، 1-127):"
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
 "Louder on the &upper rows, softer on the lower (velocity follows the row)"
-msgstr "أعلى في الصفوف ال&عليا، وأخفض في السفلى (الشدّة تتبع الصفّ)"
+msgstr "أقوى في الصفوف ال&عليا، وأخفت في السفلى (الشدّة تتبع الصفّ)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "How long a released note &rings (milliseconds):"
-msgstr "مدّة &رنين النغمة بعد الإفلات (بالملّي ثانية):"
+msgstr "مدّة &رنين النغمة بعد رفع المفتاح (بالملّي ثانية):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Tonic only"
-msgstr "القرار فقط"
+msgstr "القرار وحده"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Fifth only"
-msgstr "الخامسة فقط"
+msgstr "الخامسة وحدها"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Tonic and fifth"
@@ -3997,23 +3996,23 @@ msgstr "ما يعزفه ال&طنين:"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Metronome/rhythm &click loudness (percent):"
-msgstr "قوّة &نقرة الميترونوم/الإيقاع (بالمئة):"
+msgstr "مستوى &نقرة الميترونوم والإيقاع (بالمئة):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Enable the &octave shift shortcut keys"
-msgstr "تمكين مفاتيح اختصار إزاحة ال&أوكتاف"
+msgstr "تفعيل مفاتيح إزاحة ال&أوكتاف"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Short confirming &beep when the maqam changes"
-msgstr "&صفير تأكيدٍ قصير عند تغيّر المقام"
+msgstr "&صفير قصير للتأكيد عند تغيّر المقام"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Show brief on-screen and braille &confirmations"
-msgstr "إظهار &تأكيداتٍ موجزة على الشاشة وعلى البرايل"
+msgstr "إظهار ر&سائل تأكيد موجزة على الشاشة وعلى سطر برايل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Shorter, &terser spoken read-outs"
-msgstr "قراءاتٌ منطوقة أ&قصر وأوجز"
+msgstr "نطق أ&قصر وأوجز"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Default audio-to-MIDI &sensitivity (0-100):"
@@ -4021,23 +4020,23 @@ msgstr "&حساسية تحويل الصوت إلى MIDI الافتراضية (0-
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Keep &quarter tones when transcribing audio to MIDI"
-msgstr "الحفاظ على أ&رباع النغمات عند تفريغ الصوت إلى MIDI"
+msgstr "الاحتفاظ بأ&رباع النغمات عند تفريغ الصوت إلى MIDI"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Estimate the &tempo of a transcription"
-msgstr "تقدير &سرعة التفريغ"
+msgstr "تقدير &سرعة التسجيل المفرَّغ"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Ignore transcribed notes shorter than (&milliseconds):"
-msgstr "تجاهل النغمات المفرَّغة الأقصر من (بالملّي &ثانية):"
+msgstr "تجاهل النغمات المفرَّغة الأقصر من (بالم&لّي ثانية):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Audio &bitrate for MP3 and other compressed files (kbps):"
-msgstr "&معدّل بِتّ الصوت لـ MP3 والملفّات المضغوطة الأخرى (kbps):"
+msgstr "&معدّل البت لملفات MP3 والملفات المضغوطة الأخرى (كيلوبت في الثانية):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Extra &tail added when rendering MIDI to audio (milliseconds):"
-msgstr "&ذيلٌ إضافي يُضاف عند تحويل MIDI إلى صوت (بالملّي ثانية):"
+msgstr "&ذيل إضافي عند تحويل MIDI إلى صوت (بالملّي ثانية):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Choose a SoundFont file"
@@ -4081,7 +4080,7 @@ msgstr "يجري الإلغاء..."
 
 #: globalPlugins/maqamKeyboard/convprogress.py
 msgid "Working..."
-msgstr "يعمل..."
+msgstr "يجري العمل..."
 
 #. Translators: spoken when there is no note to describe.
 #: globalPlugins/maqamKeyboard/editor.py
@@ -4124,15 +4123,15 @@ msgstr "الرسائل:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Maqamusic — Note editor"
-msgstr "مقاميوزيك — محرّر النغمات"
+msgstr "مقاميوزيك: محرّر النغمات"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "Note editor. Up and Down move between notes. Press H for help, Escape to "
 "close."
 msgstr ""
-"محرّر النغمات. السهمان أعلى وأسفل للتنقّل بين النغمات. اضغط H للمساعدة، "
-"Escape للإغلاق."
+"محرّر النغمات. السهمان الأعلى والأسفل للتنقّل بين النغمات. اضغط H للمساعدة، "
+"وEscape للإغلاق."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "{pos} of {total}: {desc}"
@@ -4140,7 +4139,7 @@ msgstr "{pos} من {total}: {desc}"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Duplicated."
-msgstr "كُرِّر."
+msgstr "تم التكرار."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Could not duplicate."
@@ -4148,7 +4147,7 @@ msgstr "تعذّر التكرار."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Playing."
-msgstr "يُعزَف."
+msgstr "بدأ العزف."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Note editor keys:"
@@ -4156,7 +4155,8 @@ msgstr "مفاتيح محرّر النغمات:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Up and Down: move between notes. Home and End: first and last."
-msgstr "أعلى وأسفل: التنقّل بين النغمات. Home وEnd: الأولى والأخيرة."
+msgstr ""
+"السهمان الأعلى والأسفل: التنقّل بين النغمات. Home وEnd: الأولى والأخيرة."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
@@ -4169,12 +4169,12 @@ msgstr ""
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "Plus and minus: louder and quieter. Full stop and comma: longer and shorter."
-msgstr "زائد وناقص: أعلى وأخفت. النقطة والفاصلة: أطول وأقصر."
+msgstr "علامتا الزائد والناقص: أقوى وأخفت. النقطة والفاصلة: أطول وأقصر."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "Less-than and greater-than: nudge earlier or later. G: change the grid."
-msgstr "أصغر من وأكبر من: تقديم أو تأخير. G: تغيير الشبكة."
+msgstr "علامتا أصغر من وأكبر من: تقديم أو تأخير. G: تغيير الشبكة."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Delete: delete. I: insert. D: duplicate. Z: undo. Y: redo."
@@ -4182,58 +4182,59 @@ msgstr "Delete: حذف. I: إدراج. D: تكرار. Z: تراجع. Y: إعاد
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "P: play the piece. W: where am I. Escape: close."
-msgstr "P: اعزف المقطوعة. W: أين أنا. Escape: إغلاق."
+msgstr "P: عزف المقطوعة. W: أين أنا. Escape: إغلاق."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Maqamusic — MIDI tools"
-msgstr "مقاميوزيك — أدوات MIDI"
+msgstr "مقاميوزيك: أدوات MIDI"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "no file"
-msgstr "لا ملفّ"
+msgstr "لا ملف"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "MIDI tools for {name}. Space plays or stops. Press H for help, Escape to "
 "close."
 msgstr ""
-"أدوات MIDI لـ{name}. المسافة تعزف أو توقف. اضغط H للمساعدة، Escape للإغلاق."
+"أدوات MIDI للملف {name}. المسافة للعزف أو الإيقاف. اضغط H للمساعدة، وEscape "
+"للإغلاق."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Retuned."
-msgstr "أُعيد ضبطه."
+msgstr "أُعيدت الدوزنة."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Quantized."
-msgstr "حوذِيَ."
+msgstr "تمت المحاذاة."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Added swing."
-msgstr "أُضيفت أرجحة."
+msgstr "أُضيفت الأرجحة."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Humanized."
-msgstr "أُنسِن."
+msgstr "تمت الأنسنة."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Toggled the drone."
-msgstr "تبديل الطنين."
+msgstr "تغيّرت حالة الطنين."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Merged all tracks into one."
-msgstr "دُمِجت كلّ المسارات في واحد."
+msgstr "دُمجت كل المسارات في مسار واحد."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Split into one track per channel."
-msgstr "قُسِّم إلى مسار لكلّ قناة."
+msgstr "أصبح لكل قناة مسار."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Playing track {n} alone (press {n} again for all)."
-msgstr "عزف المسار {n} وحده (اضغط {n} ثانيةً للجميع)."
+msgstr "يُعزف المسار {n} وحده (اضغط {n} مرّة أخرى لعزف الجميع)."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Playing all tracks together."
-msgstr "عزف كلّ المسارات معاً."
+msgstr "تُعزف كل المسارات معاً."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "MIDI tools keys:"
@@ -4241,11 +4242,11 @@ msgstr "مفاتيح أدوات MIDI:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Space: play or stop. Right and Left: next and previous file."
-msgstr "المسافة: عزف أو إيقاف. يمين ويسار: الملفّ التالي والسابق."
+msgstr "المسافة: عزف أو إيقاف. السهمان الأيمن والأيسر: الملف التالي والسابق."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "L: loop. T: transpose. R: retune. Q: quantize. S: swing. U: humanize."
-msgstr "L: تكرار. T: نقل. R: إعادة ضبط. Q: محاذاة. S: أرجحة. U: أنسنة."
+msgstr "L: تكرار. T: نقل. R: إعادة دوزنة. Q: محاذاة. S: أرجحة. U: أنسنة."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "O: drone. V: reverse. E: export. D: describe."
@@ -4260,19 +4261,19 @@ msgid ""
 "Number keys 1 to 9: play that track alone; press it again, or 0, to play "
 "all tracks together. Escape: close."
 msgstr ""
-"مفاتيح الأرقام 1 إلى 9: اعزف ذلك المسار وحده؛ اضغطه ثانيةً، أو 0، لعزف كلّ "
-"المسارات معاً. Escape: إغلاق."
+"مفاتيح الأرقام من 1 إلى 9: عزف المسار وحده؛ والمفتاح نفسه مرّة أخرى، أو 0، "
+"لعزف كل المسارات معاً. Escape: إغلاق."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Maqamusic — practice and ear training"
-msgstr "مقاميوزيك — التمرين وتدريب الأذن"
+msgstr "مقاميوزيك: التمرين وتدريب الأذن"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "Practice. Choose a mode with M, answer with the number keys, R repeats, S "
 "for your score, Escape to stop."
 msgstr ""
-"التمرين. اختر وضعاً بـ M، وأجب بمفاتيح الأرقام، وR يعيد، وS لنتيجتك، "
+"التمرين. M لاختيار اللعبة، ومفاتيح الأرقام للإجابة، وR للإعادة، وS لنتيجتك، "
 "وEscape للإيقاف."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -4301,27 +4302,27 @@ msgstr "نداء وجواب"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Mode: {m}."
-msgstr "الوضع: {m}."
+msgstr "اللعبة: {m}."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "In call-and-response, the number keys 1 to 8 play the scale from the tonic "
 "up; play the phrase back, then press Enter."
 msgstr ""
-"في النداء والجواب، مفاتيح الأرقام 1 إلى 8 تعزف السُّلّم من القرار صعوداً؛ "
-"اعزف العبارة ثم اضغط Enter."
+"في النداء والجواب، تعزف مفاتيح الأرقام من 1 إلى 8 السلّم صعوداً من القرار؛ "
+"أعد عزف الجملة ثم اضغط Enter."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "In the other games, number keys 1 to 4 answer. R hears it again, N is the "
 "next question."
 msgstr ""
-"في الألعاب الأخرى، مفاتيح الأرقام 1 إلى 4 تُجيب. R يعيد السماع، وN السؤال "
-"التالي."
+"في الألعاب الأخرى، تجيب بمفاتيح الأرقام من 1 إلى 4. R لإعادة السماع، وN "
+"للسؤال التالي."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "M switches game. S reads your score. Escape stops practising."
-msgstr "M يبدّل اللعبة. S يقرأ نتيجتك. Escape يوقف التمرين."
+msgstr "M لتغيير اللعبة. S لقراءة نتيجتك. Escape لإنهاء التمرين."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
@@ -4379,11 +4380,11 @@ msgstr "نصف دييز (رُبع نغمة صعوداً)"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Comma flat (about an eighth down)"
-msgstr "خفض كوما (نحو ثُمن نغمة)"
+msgstr "خفض بمقدار كوما (نحو ثُمن نغمة)"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Comma sharp (about an eighth up)"
-msgstr "رفع كوما (نحو ثُمن نغمة)"
+msgstr "رفع بمقدار كوما (نحو ثُمن نغمة)"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Kick / bass drum"
@@ -4451,11 +4452,11 @@ msgstr "تشاينا"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Cowbell"
-msgstr "جرس البقرة"
+msgstr "جرس البقر"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Tambourine (riqq)"
-msgstr "رقّ (دفّ)"
+msgstr "رقّ"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Shaker"
@@ -4475,7 +4476,7 @@ msgstr "كلافيس"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Woodblock"
-msgstr "وودبلوك"
+msgstr "وودبلوك (خشبة)"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Bongo"
@@ -4483,7 +4484,7 @@ msgstr "بونغو"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Conga"
-msgstr "كونجا"
+msgstr "كونغا"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Triangle"
@@ -4491,11 +4492,11 @@ msgstr "مثلّث"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Add a note"
-msgstr "أضف نغمة"
+msgstr "إضافة نغمة"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Start (ticks):"
-msgstr "البداية (بوحدات ticks):"
+msgstr "البداية (بوحدات تِك):"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Note:"
@@ -4503,11 +4504,11 @@ msgstr "النغمة:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Accidental:"
-msgstr "العارض:"
+msgstr "علامة التحويل:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Natural"
-msgstr "طبيعية (بيكار)"
+msgstr "بيكار"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Sharp (#)"
@@ -4523,7 +4524,7 @@ msgstr "الأوكتاف:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Microtone:"
-msgstr "رُبع النغمة:"
+msgstr "ربع النغمة:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Drum:"
@@ -4539,7 +4540,7 @@ msgstr "الشدّة:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Very soft (30)"
-msgstr "خفيفة جدّاً (30)"
+msgstr "خفيفة جداً (30)"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Soft (55)"
@@ -4555,19 +4556,19 @@ msgstr "قويّة (100)"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Very loud (120)"
-msgstr "قويّة جدّاً (120)"
+msgstr "قويّة جداً (120)"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Tied:"
-msgstr "موصولة:"
+msgstr "الوصل:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Tie into the next note"
-msgstr "صِلها بالنغمة التالية"
+msgstr "وصلها بالنغمة التالية"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Maqamusic — layer editor"
-msgstr "مقاميوزيك — محرّر الطبقات"
+msgstr "مقاميوزيك: محرّر الطبقات"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Layers:"
@@ -4575,23 +4576,23 @@ msgstr "الطبقات:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Layer text (edit the notes here, then Apply):"
-msgstr "نصّ الطبقة (حرّر النغمات هنا، ثم طبّق):"
+msgstr "نصّ الطبقة (حرّر النغمات هنا، ثم اختر «تطبيق»):"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Open MIDI file...\tCtrl+O"
-msgstr "افتح ملفّ MIDI...\tCtrl+O"
+msgstr "فتح ملف MIDI...\tCtrl+O"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Open Maqamusic (.mqm) file..."
-msgstr "افتح ملفّ Maqamusic (.mqm)..."
+msgstr "فتح ملف مقاميوزيك (.mqm)..."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Save as Maqamusic (.mqm)...\tCtrl+S"
-msgstr "احفظ كملفّ Maqamusic (.mqm)...\tCtrl+S"
+msgstr "حفظ كملف مقاميوزيك (.mqm)...\tCtrl+S"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Export to MIDI..."
-msgstr "صدّر إلى MIDI..."
+msgstr "تصدير إلى MIDI..."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Close\tEscape"
@@ -4601,15 +4602,15 @@ msgstr "إغلاق\tEscape"
 #: globalPlugins/maqamKeyboard/editorwindow.py
 #: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "&File"
-msgstr "&ملفّ"
+msgstr "&ملف"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Apply the edited text to this layer\tCtrl+Enter"
-msgstr "طبّق النصّ المحرَّر على هذه الطبقة\tCtrl+Enter"
+msgstr "تطبيق النصّ المحرَّر على هذه الطبقة\tCtrl+Enter"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Revert this layer's text"
-msgstr "استرجع نصّ هذه الطبقة"
+msgstr "استرجاع نصّ هذه الطبقة"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Next layer\tCtrl+Down"
@@ -4621,43 +4622,43 @@ msgstr "الطبقة السابقة\tCtrl+Up"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Play this layer\tF5"
-msgstr "اعزف هذه الطبقة\tF5"
+msgstr "عزف هذه الطبقة\tF5"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Play the whole piece\tF6"
-msgstr "اعزف القطعة كاملةً\tF6"
+msgstr "عزف المقطوعة كاملة\tF6"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Stop playing\tF7"
-msgstr "أوقف العزف\tF7"
+msgstr "إيقاف العزف\tF7"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Mute or unmute this layer\tCtrl+M"
-msgstr "اكتم هذه الطبقة أو ألغِ كتمها\tCtrl+M"
+msgstr "كتم هذه الطبقة أو إلغاء كتمها\tCtrl+M"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Solo or unsolo this layer\tCtrl+L"
-msgstr "أفرِد هذه الطبقة أو ألغِ إفرادها\tCtrl+L"
+msgstr "إفراد هذه الطبقة أو إلغاء إفرادها\tCtrl+L"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Set this layer's volume..."
-msgstr "اضبط مستوى هذه الطبقة..."
+msgstr "ضبط مستوى هذه الطبقة..."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Set this layer's stereo position..."
-msgstr "اضبط الموضع الاستريو لهذه الطبقة..."
+msgstr "ضبط بانوراما هذه الطبقة..."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Rename this layer..."
-msgstr "أعد تسمية هذه الطبقة..."
+msgstr "إعادة تسمية هذه الطبقة..."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Delete this layer"
-msgstr "احذف هذه الطبقة"
+msgstr "حذف هذه الطبقة"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Add a new empty layer"
-msgstr "أضف طبقة فارغة جديدة"
+msgstr "إضافة طبقة فارغة جديدة"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "&Layer"
@@ -4665,15 +4666,15 @@ msgstr "&طبقة"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Add a note here (choose from lists)...\tCtrl+I"
-msgstr "أضف نغمةً هنا (اختر من قوائم)...\tCtrl+I"
+msgstr "إضافة نغمة هنا (بالاختيار من قوائم)...\tCtrl+I"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Play the note(s) at the cursor or selection\tF8"
-msgstr "اعزف النغمة/النغمات عند المؤشّر أو التحديد\tF8"
+msgstr "عزف ما عند المؤشر أو ما في التحديد من نغمات\tF8"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Read the note at the cursor\tCtrl+R"
-msgstr "اقرأ النغمة عند المؤشّر\tCtrl+R"
+msgstr "قراءة النغمة عند المؤشر\tCtrl+R"
 
 #. Translators: the list of notes.
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -4687,7 +4688,7 @@ msgstr "كيف يعمل محرّر الطبقات"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "The Maqamusic (.mqm) text format"
-msgstr "صيغة Maqamusic (.mqm) النصّية"
+msgstr "صيغة مقاميوزيك النصّية (.mqm)"
 
 #. Translators: menus of the studio window.
 #: globalPlugins/maqamKeyboard/editorwindow.py
@@ -4708,7 +4709,7 @@ msgstr "في هذه القطعة تغييرات لم تُحفظ. أتريد حف
 #. Translators: asked when closing the layer editor, or opening another file in it, with changes that are not saved.
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Please confirm"
-msgstr "رجاءً أكّد"
+msgstr "تأكيد"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Reverted this layer's text."
@@ -4728,11 +4729,11 @@ msgstr "المستوى من 0 إلى 100 بالمئة:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Stereo position"
-msgstr "الموضع الاستريو"
+msgstr "البانوراما"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Position -100 (left) to 100 (right), 0 is centre:"
-msgstr "الموضع من -100 (يسار) إلى 100 (يمين)، و0 هو الوسط:"
+msgstr "البانوراما من ناقص 100 (يساراً) إلى 100 (يميناً)، والصفر هو الوسط:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "New layer name:"
@@ -4740,7 +4741,7 @@ msgstr "اسم الطبقة الجديد:"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Rename layer"
-msgstr "أعد تسمية الطبقة"
+msgstr "إعادة تسمية الطبقة"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Delete this layer? This cannot be undone."
@@ -4748,87 +4749,87 @@ msgstr "أتحذف هذه الطبقة؟ لا يمكن التراجع عن ذل�
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Open a MIDI file"
-msgstr "افتح ملفّ MIDI"
+msgstr "فتح ملف MIDI"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "MIDI files"
-msgstr "ملفّات MIDI"
+msgstr "ملفات MIDI"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "All files"
-msgstr "كلّ الملفّات"
+msgstr "كل الملفات"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Open a Maqamusic file"
-msgstr "افتح ملفّ Maqamusic"
+msgstr "فتح ملف مقاميوزيك"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Maqamusic files"
-msgstr "ملفّات Maqamusic"
+msgstr "ملفات مقاميوزيك"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Save as Maqamusic file"
-msgstr "احفظ كملفّ Maqamusic"
+msgstr "حفظ كملف مقاميوزيك"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid "Export to MIDI"
-msgstr "صدّر إلى MIDI"
+msgstr "تصدير إلى MIDI"
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "This window shows a piece as layers. Pick a layer from the list on the "
 "left; its notes appear as text on the right."
 msgstr ""
-"تعرض هذه النافذة القطعة كطبقات. اختر طبقةً من القائمة على اليسار؛ تظهر "
-"نغماتها كنصّ على اليمين."
+"تعرض هذه النافذة المقطوعة كطبقات. اختر طبقة من القائمة فتظهر نغماتها في "
+"خانة النصّ بعدها."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "Edit the notes as text, then choose Apply on the Layer menu (or Control "
 "Enter) to put your changes back into the layer."
 msgstr ""
-"حرّر النغمات كنصّ، ثم اختر «طبّق» من قائمة الطبقة (أو Control Enter) لإعادة "
-"تغييراتك إلى الطبقة."
+"حرّر النغمات كنصّ، ثم اختر «تطبيق النصّ المحرَّر» من قائمة الطبقة (أو "
+"Control Enter) لتنتقل تغييراتك إلى الطبقة."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "The Layer menu also lets you mute, solo, delete, rename, or set the volume "
 "or stereo position of a layer, and play one layer or the whole piece."
 msgstr ""
-"تتيح قائمة الطبقة أيضاً كتم طبقة أو إفرادها أو حذفها أو إعادة تسميتها أو "
-"ضبط مستواها أو موضعها الاستريو، وعزف طبقةٍ واحدة أو القطعة كاملةً."
+"ومن قائمة الطبقة يمكنك أيضاً كتم طبقة أو إفرادها أو حذفها أو إعادة تسميتها "
+"أو ضبط مستواها أو بانوراماها، وعزف طبقة واحدة أو المقطوعة كاملة."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "The File menu opens a MIDI or .mqm file, saves the piece as .mqm, or "
 "exports it back to MIDI with no loss."
 msgstr ""
-"تفتح قائمة الملفّ ملفّ MIDI أو .mqm، وتحفظ القطعة كـ.mqm، أو تصدّرها إلى "
-"MIDI دون فقد."
+"قائمة ملف تفتح ملف MIDI أو mqm، وتحفظ المقطوعة بصيغة mqm، أو تصدّرها إلى "
+"MIDI دون أن يضيع منها شيء."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "Each note is one line: start, duration, pitch, then velocity. Start and "
 "duration are in ticks; pitch is a name like C4 or a number."
 msgstr ""
-"كلّ نغمة سطرٌ واحد: البداية، المدّة، النغمة، ثم الشدّة. البداية والمدّة "
-"بوحدات ticks؛ والنغمة اسمٌ مثل C4 أو رقم."
+"كل نغمة في سطر: البداية، فالمدّة، فالنغمة، فالشدّة. البداية والمدّة بوحدات "
+"تِك (ticks)؛ والنغمة اسم مثل C4 أو رقم."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "After the velocity you can add options: cents for a microtone, for example "
 "cents=-50 for a half-flat; tied to tie into the next note."
 msgstr ""
-"بعد الشدّة يمكنك إضافة خيارات: cents لميكروتون، مثلاً cents=-50 لنصف بيمول؛ "
-"وtied لربط النغمة بالتالية."
+"بعد الشدّة يمكنك إضافة خيارات: cents لدوزنة خاصّة، مثل cents=-50 لنصف "
+"البيمول؛ وtied لوصل النغمة بالتي تليها."
 
 #: globalPlugins/maqamKeyboard/editorwindow.py
 msgid ""
 "Lines starting with a hash are comments. A line in square brackets starts a "
 "layer and sets its instrument, channel and stereo position."
 msgstr ""
-"الأسطر التي تبدأ بمربّع (#) تعليقات. وسطرٌ بين قوسين معقوفين يبدأ طبقةً "
-"ويضبط آلتها وقناتها وموضعها الاستريو."
+"الأسطر التي تبدأ بعلامة الشباك (#) تعليقات. والسطر المكتوب بين قوسين "
+"معقوفين يبدأ طبقة ويحدّد آلتها وقناتها وبانوراماها."
 
 #. Translators: spoken when the separate audio program ended unexpectedly.
 #: globalPlugins/maqamKeyboard/enginelink.py
@@ -6090,7 +6091,7 @@ msgstr "عدد ما لا يمكن استعماله: {n}. {reason}"
 #. Translators: a file is being opened
 #: globalPlugins/maqamKeyboard/soundsdialog.py
 msgid "Loading..."
-msgstr "جارٍ التحميل..."
+msgstr "يجري التحميل..."
 
 #. Translators: file kinds in the window that opens a file
 #: globalPlugins/maqamKeyboard/soundsdialog.py
@@ -9754,7 +9755,7 @@ msgstr "عزف أو إيقاف"
 
 #: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Plays from the cursor. Pressed again it stops, and the cursor stays."
-msgstr "يعزف من المؤشر. وإن ضُغط ثانيةً توقّف، ويبقى المؤشر في مكانه."
+msgstr "يعزف من المؤشر. وإن ضُغط من جديد توقّف، ويبقى المؤشر في مكانه."
 
 #: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Pause"
@@ -9782,7 +9783,7 @@ msgid ""
 "again to stop."
 msgstr ""
 "يسجّل على كل مسار مهيّأ للتسجيل، أو على هذا المسار إن لم يكن أيّها مهيّأً. "
-"اضغطه ثانيةً للإيقاف."
+"اضغطه من جديد للإيقاف."
 
 #: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "How recordings are kept"
@@ -9848,7 +9849,7 @@ msgid ""
 "Turns the letters and digits into musical keys in the maqam of the project. "
 "Press it again to get the commands back."
 msgstr ""
-"يحوّل الحروف والأرقام إلى مفاتيح موسيقية في مقام المشروع. اضغطه ثانيةً "
+"يحوّل الحروف والأرقام إلى مفاتيح موسيقية في مقام المشروع. اضغطه من جديد "
 "لتعود الأوامر."
 
 #: globalPlugins/maqamKeyboard/studio/commands.py
@@ -11070,7 +11071,7 @@ msgstr "لا أمر لهذا المفتاح"
 #. Translators: every key now says what it does, or works again.
 #: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Keys are described. Press F12 again to use them."
-msgstr "وصف المفاتيح مفعّل. اضغط F12 ثانيةً لتستعملها."
+msgstr "وصف المفاتيح مفعّل. اضغط F12 من جديد لتستعملها."
 
 #. Translators: every key now says what it does, or works again.
 #: globalPlugins/maqamKeyboard/studio/window.py
