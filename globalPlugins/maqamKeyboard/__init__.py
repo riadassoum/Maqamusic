@@ -605,6 +605,12 @@ _EDIT_GRIDS = [
 ]
 
 
+# NVDA+Shift+ this letter turns the keyboard on and off. It is bound in NVDA for
+# switching on and in the add-on's own command table for switching off, so both
+# read it from here. The letter is spelt out in the help texts too.
+TOGGLE_KEY = "p"
+
+
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     scriptCategory = _("Maqamusic")
@@ -781,7 +787,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         cmd = {}
         # The play-mode toggle must also work WHILE playing (to turn off), so add
         # it explicitly — it isn't in _FEATURE_GESTURES (which are play-mode-only).
-        cmd[(True, False, False, True, KEYNAME_SCAN["m"], False)] = "togglePlayMode"
+        cmd[(True, False, False, True, KEYNAME_SCAN[TOGGLE_KEY], False)] = "togglePlayMode"
         for gest, scriptName in self._FEATURE_GESTURES.items():
             spec = gest[len("kb:"):] if gest.startswith("kb:") else gest
             parts = spec.split("+")
@@ -966,7 +972,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # add-on loads, independently of decorator timing. This is the one gesture
         # that must always work without the user opening Input Gestures.
         try:
-            self.bindGesture("kb:NVDA+shift+m", "togglePlayMode")
+            self.bindGesture("kb:NVDA+shift+" + TOGGLE_KEY, "togglePlayMode")
         except Exception:
             pass
         # add our panel to NVDA's multi-category Settings dialog
@@ -1763,7 +1769,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     # ---------- NVDA commands ----------
 
     @script(description=_("Toggle the maqam musical keyboard on or off"),
-            gesture="kb:NVDA+shift+m")
+            gesture="kb:NVDA+shift+" + TOGGLE_KEY)
     def script_togglePlayMode(self, gesture):
         self.play_mode = not self.play_mode
         if self.play_mode:
@@ -1910,7 +1916,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         try:
             self.clearGestureBindings()
             # re-add the global toggle binding (cleared by the line above)
-            self.bindGesture("kb:NVDA+shift+m", "togglePlayMode")
+            self.bindGesture("kb:NVDA+shift+" + TOGGLE_KEY, "togglePlayMode")
         except Exception:
             pass
 
@@ -2172,7 +2178,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         """The full command reference as a list of lines. The shortcuts and what
         they do come from the live gesture table, so none can be missing or stale."""
         L = [_("Maqamusic — command reference"), "",
-             _("Turn the keyboard on or off: NVDA+Shift+M"), "",
+             _("Turn the keyboard on or off: NVDA+Shift+P"), "",
              _("Playing notes:"),
              _("  The three bottom letter rows play the scale. Each row is one octave: the Z row is low, the A row is one octave up, the Q row one octave higher. The same column across rows is the same note in different octaves."),
              _("  Hold Shift with a key for a flat (bemol) note."),
@@ -2300,7 +2306,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             except Exception:
                 pass
         # fallback: speak a brief summary
-        self._msg(_("Maqam keyboard reference. Press NVDA+Shift+M to toggle. "
+        self._msg(_("Maqam keyboard reference. Press NVDA+Shift+P to toggle. "
                      "Letter rows play; Shift is flat, Alt is half-flat. "
                      "Minus and equals transpose, Backspace resets. "
                      "All commands are in NVDA Input Gestures, Maqamusic category."))
@@ -7798,7 +7804,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     @script(description=_("Speak the keyboard help summary"))
     def script_help(self, gesture):
         self._msg(_(
-            "Maqam keyboard. NVDA shift M toggles play. "
+            "Maqam keyboard. NVDA shift P toggles play. "
             "Letter rows play; shift is flat, alt is half-flat. "
             "Number keys pick maqam. "
             "NVDA shift arrows change maqam and instrument. "

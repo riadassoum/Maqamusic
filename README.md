@@ -4,7 +4,7 @@
 
 Maqamusic turns your computer keyboard into an Arabic *maqam* instrument — the modal, quarter-tone system of Middle-Eastern (oriental) music — played and spoken through the NVDA screen reader, for blind and low-vision musicians. It is written in pure Python and ships as a single NVDA add-on with no external dependencies.
 
-Press **NVDA+Shift+M** to start playing, and **F1** for the list of commands.
+Press **NVDA+Shift+P** to start playing, and **F1** for the list of commands.
 
 ## Features
 
@@ -25,7 +25,7 @@ Press **NVDA+Shift+M** to start playing, and **F1** for the list of commands.
 1. Download the latest `Maqamusic-<version>.nvda-addon` from the [Releases](../../releases) page.
 2. Open it (or, in NVDA, use **Tools → Add-on store → Install from external source**).
 3. Restart NVDA when prompted.
-4. Press **NVDA+Shift+M** to turn the keyboard on, then **F1** for help.
+4. Press **NVDA+Shift+P** to turn the keyboard on, then **F1** for help.
 
 Requires NVDA 2023.1 or newer.
 

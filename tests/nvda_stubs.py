@@ -5,7 +5,7 @@ whole plug-in can be imported and driven on any machine, with no sound.
     import nvda_stubs
     mod, env = nvda_stubs.load_plugin(tmpdir)   # the maqamKeyboard module
     plugin = env.new_plugin()
-    env.chord("NVDA+shift+m")                    # really goes through the key hook
+    env.chord("NVDA+shift+p")                    # really goes through the key hook
     env.press("q"); env.release("q")
     env.pump()                                   # run wx.CallAfter + NVDA queue
     env.spoken                                   # everything said so far
@@ -790,7 +790,7 @@ class Env(object):
         return r
 
     def chord(self, spec, pump=True):
-        """'NVDA+shift+m': press in order, release in reverse, run the result."""
+        """'NVDA+shift+p': press in order, release in reverse, run the result."""
         names = spec.split("+")
         for n in names:
             self.press(n)

@@ -22,7 +22,7 @@ def oud(plugin):
 @pytest.mark.parametrize("nvda", ["capslock", "insert", "numpadinsert"])
 def test_nvda_key_is_seen_and_released_by_nvda(env, plugin, nvda):
     env.nvda_key = nvda
-    env.chord("NVDA+shift+m")
+    env.chord("NVDA+shift+p")
     assert plugin.play_mode
     assert kh().currentModifiers == set()
     env.press("NVDA")
@@ -234,7 +234,7 @@ def test_escape_gives_the_next_key_back_at_once(env, playing):
     assert env.press("z")          # before NVDA's main thread has run anything
     env.pump()
     assert env.last() == "Maqam keyboard off."
-    assert list(playing._gestureMap) == ["kb:nvda+shift+m"]
+    assert list(playing._gestureMap) == ["kb:nvda+shift+p"]
 
 
 def test_a_modifier_whose_release_was_lost_is_forgotten(env, playing):

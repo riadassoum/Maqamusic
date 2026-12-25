@@ -69,7 +69,7 @@ def test_every_command_runs_and_says_something(env, playing, state, answer, monk
         shown = len(env.windows)
         env.modal_answers = [wx.ID_OK if answer == "ok" else wx.ID_CANCEL] * 6
         if not playing.play_mode:
-            env.chord("NVDA+shift+m")
+            env.chord("NVDA+shift+p")
             env.spoken.clear()
         env._on_hook_thread(playing._run_named_script, name)
         env.pump()
@@ -138,7 +138,7 @@ def test_choices_made_while_playing_survive_off_and_on(env, playing):
     env.chord("NVDA+control+uparrow")
     before = (playing.speak_notes, playing.master_volume, playing.octave_shift)
     env.tap("escape")
-    env.chord("NVDA+shift+m")
+    env.chord("NVDA+shift+p")
     assert (playing.speak_notes, playing.master_volume, playing.octave_shift) == before
 
 
@@ -146,7 +146,7 @@ def test_a_changed_setting_still_takes_effect(env, playing):
     env.tap("escape")
     env.conf["maqamKeyboard"]["masterVolume"] = 30
     env.conf["maqamKeyboard"]["transpose"] = 2
-    env.chord("NVDA+shift+m")
+    env.chord("NVDA+shift+p")
     assert playing.master_volume == 0.3 and playing.transpose == 2
 
 
@@ -289,7 +289,7 @@ def test_count_in_can_be_called_off(env, playing):
     env.tap("escape")
     env.pump(1.3)
     assert playing._session.state == "idle"
-    env.chord("NVDA+shift+m")
+    env.chord("NVDA+shift+p")
     playing.script_toggleLayer(None)
     env.pump(1.3)
     assert playing._session.state == "recording" and env.thread_violations == []

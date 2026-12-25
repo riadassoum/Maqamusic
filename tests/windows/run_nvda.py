@@ -270,7 +270,7 @@ def scenario(nvda, pad, results, args):
         def go():
             pad.focus()
             mark = nvda.mark()
-            keys.press("capslock+shift+k")
+            keys.press("capslock+shift+p")
             wait_for("play mode changing", lambda: run("addon.play_mode") == on)
             return nvda.wait_said(mark, "keyboard on" if on else "keyboard off")
         return go
@@ -290,7 +290,7 @@ def scenario(nvda, pad, results, args):
             problems = []
             for on in (True, False):
                 pad.focus()
-                keys.press(key + "+shift+k")
+                keys.press(key + "+shift+p")
                 wait_for("play mode changing", lambda: run("addon.play_mode") == on)
                 time.sleep(0.2)
                 if modifiers():
@@ -305,7 +305,7 @@ def scenario(nvda, pad, results, args):
             run("addon.script_togglePlayMode(None)")
         unstick()
 
-    if not results.check("NVDA+Shift+K turns play mode on", play_mode(True)):
+    if not results.check("NVDA+Shift+P turns play mode on", play_mode(True)):
         return
 
     def alt(chord):
@@ -497,7 +497,7 @@ def scenario(nvda, pad, results, args):
                   bass_host, nvda)
     results.check("the 32-bit BASS plug-in helper starts", bass_host32, nvda)
     engine_and_studio(nvda, pad, results, args)
-    results.check("NVDA+Shift+K turns play mode off", play_mode(False))
+    results.check("NVDA+Shift+P turns play mode off", play_mode(False))
 
     def typing():
         pad.focus()

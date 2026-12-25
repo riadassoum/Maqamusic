@@ -275,8 +275,8 @@ msgid "Maqamusic — command reference"
 msgstr "مقاميوزيك — مرجع الأوامر"
 
 #: globalPlugins/maqamKeyboard/__init__.py
-msgid "Turn the keyboard on or off: NVDA+Shift+M"
-msgstr "تشغيل أو إيقاف اللوحة: NVDA+Shift+M"
+msgid "Turn the keyboard on or off: NVDA+Shift+P"
+msgstr "تشغيل أو إيقاف اللوحة: NVDA+Shift+P"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Playing notes:"
@@ -401,11 +401,11 @@ msgstr ""
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
-"Maqam keyboard reference. Press NVDA+Shift+M to toggle. Letter rows play; "
+"Maqam keyboard reference. Press NVDA+Shift+P to toggle. Letter rows play; "
 "Shift is flat, Alt is half-flat. Minus and equals transpose, Backspace "
 "resets. All commands are in NVDA Input Gestures, Maqamusic category."
 msgstr ""
-"مرجع لوحة المقامات. اضغط NVDA+Shift+M للتشغيل أو الإيقاف. صفوف الحروف تعزف؛ "
+"مرجع لوحة المقامات. اضغط NVDA+Shift+P للتشغيل أو الإيقاف. صفوف الحروف تعزف؛ "
 "Shift للبيمول، وAlt لنصف البيمول. ناقص ويساوي للنقل، وBackspace للإعادة. كل "
 "الأوامر في إيماءات الإدخال في NVDA، فئة مقاميوزيك."
 
@@ -764,6 +764,7 @@ msgid "Shift the whole keyboard down an octave"
 msgstr "خفض اللوحة كلها أوكتافاً (قراراً)"
 
 #: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Louder"
 msgstr "أعلى صوتاً"
 
@@ -1122,9 +1123,12 @@ msgstr "يمين {pct}٪"
 #. Translators: undo name, then the two states of an item.
 #. Translators: a silenced track, item or automation value.
 #. Translators: undo name, then the two states.
+#. Translators: automation of mute has two values.
 #: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "muted"
 msgstr "مكتومة"
 
@@ -1181,9 +1185,12 @@ msgstr "الطبقة {num} {state}"
 
 #. Translators: undo name, then the two states of an item.
 #. Translators: undo name, then the two states.
+#. Translators: automation of mute has two values.
 #: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "unmuted"
 msgstr "غير مكتومة"
 
@@ -1400,8 +1407,10 @@ msgid "{n} notes, about {secs} seconds"
 msgstr "{n} نغمة، نحو {secs} ثانية"
 
 #. Translators: what an item holds.
+#. Translators: a number of notes.
 #: globalPlugins/maqamKeyboard/__init__.py
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
 msgid "{n} notes"
 msgstr "{n} نغمة"
@@ -1904,6 +1913,7 @@ msgid "Loaded instrument controls"
 msgstr "عناصر التحكم بالآلة المحمَّلة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Instrument presets"
 msgstr "إعدادات الآلة المسبقة"
 
@@ -2185,7 +2195,9 @@ msgstr "تجاوز: تشغيل/إيقاف"
 msgid "Remove from chain"
 msgstr "إزالة من السلسلة"
 
+#. Translators: names of keys.
 #: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Control"
 msgstr "مقبض"
 
@@ -2256,12 +2268,14 @@ msgstr "مقدار الترديد (reverb)"
 
 #. Translators: the name of an undo step.
 #: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
 msgid "Volume"
 msgstr "مستوى الصوت"
 
 #. Translators: the name of an undo step.
 #: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
 msgid "Pan"
 msgstr "البانوراما"
@@ -2325,7 +2339,9 @@ msgstr "الإعداد المسبق: {name}"
 msgid "Could not select that preset."
 msgstr "تعذَّر اختيار ذلك الإعداد المسبق."
 
+#. Translators: the list of presets.
 #: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Presets"
 msgstr "الإعدادات المسبقة"
 
@@ -3163,12 +3179,12 @@ msgstr "نطق ملخّص مساعدة اللوحة"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid ""
-"Maqam keyboard. NVDA shift M toggles play. Letter rows play; shift is flat, "
+"Maqam keyboard. NVDA shift P toggles play. Letter rows play; shift is flat, "
 "alt is half-flat. Number keys pick maqam. NVDA shift arrows change maqam "
 "and instrument. NVDA control arrows build jins. Space stops sound, escape "
 "exits. Find all commands in NVDA Input Gestures, Maqamusic category."
 msgstr ""
-"لوحة المقامات. NVDA مع شِفت وحرف M يشغّل العزف. صفوف الحروف تعزف؛ شِفت "
+"لوحة المقامات. NVDA مع شِفت وحرف P يشغّل العزف. صفوف الحروف تعزف؛ شِفت "
 "للبيمول، وزر alt لنصف البيمول. مفاتيح الأرقام تختار المقام. NVDA مع شِفت "
 "والأسهم يغيّر المقام والآلة. NVDA مع control والأسهم يبني الأجناس. المسافة "
 "توقف الصوت، والهروب يخرج. تجد كل الأوامر في إيماءات الإدخال في NVDA، فئة "
@@ -3861,7 +3877,9 @@ msgid "{n} beats"
 msgstr ""
 
 #. Translators: spoken when a command in one of the add-on's windows fails.
+#. Translators: spoken when a command failed unexpectedly.
 #: globalPlugins/maqamKeyboard/editorwindow.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "That did not work."
 msgstr ""
 
@@ -4344,7 +4362,9 @@ msgstr "صدّر إلى MIDI..."
 msgid "Close\tEscape"
 msgstr "إغلاق\tEscape"
 
+#. Translators: menus of the studio window.
 #: globalPlugins/maqamKeyboard/editorwindow.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "&File"
 msgstr "&ملفّ"
 
@@ -4420,7 +4440,9 @@ msgstr "اعزف النغمة/النغمات عند المؤشّر أو التح
 msgid "Read the note at the cursor\tCtrl+R"
 msgstr "اقرأ النغمة عند المؤشّر\tCtrl+R"
 
+#. Translators: the list of notes.
 #: globalPlugins/maqamKeyboard/editorwindow.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "&Notes"
 msgstr "&نغمات"
 
@@ -4432,8 +4454,10 @@ msgstr "كيف يعمل محرّر الطبقات"
 msgid "The Maqamusic (.mqm) text format"
 msgstr "صيغة Maqamusic (.mqm) النصّية"
 
+#. Translators: menus of the studio window.
 #: globalPlugins/maqamKeyboard/editorwindow.py
 #: globalPlugins/maqamKeyboard/menubar.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "&Help"
 msgstr "&مساعدة"
 
@@ -4580,6 +4604,7 @@ msgstr ""
 #. Translators: refusal.
 #: globalPlugins/maqamKeyboard/enginelink.py
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "The audio engine is not running."
 msgstr ""
 
@@ -5388,6 +5413,696 @@ msgstr ""
 msgid "Open the &enhanced WebAudio engine"
 msgstr ""
 
+#. Translators: spoken after undo; {name} is what was undone.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "Undone: {name}"
+msgstr ""
+
+#. Translators: spoken after undo; {name} is what was undone.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "Nothing to undo"
+msgstr ""
+
+#. Translators: spoken after redo; {name} is what was done again.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "Redone: {name}"
+msgstr ""
+
+#. Translators: spoken after redo; {name} is what was done again.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "Nothing to redo"
+msgstr ""
+
+#. Translators: the audio program is back after a crash.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "The audio engine is back and the project is restored."
+msgstr ""
+
+#. Translators: the audio program crashed.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "The audio engine stopped. Your project is safe."
+msgstr ""
+
+#. Translators: the audio program keeps crashing.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid ""
+"The audio engine does not stay running. You can go on editing and saving. "
+"Remove the last plug-in you added, then start the engine again from the "
+"Options menu."
+msgstr ""
+
+#. Translators: why a plug-in is not running.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "It crashed."
+msgstr ""
+
+#. Translators: a plug-in crashed and can be loaded again.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "{name} crashed. The rest goes on. Reload it from the plug-in list."
+msgstr ""
+
+#. Translators: the sound card was unplugged or taken away.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "The sound device is gone. Choose another one in the audio settings."
+msgstr ""
+
+#. Translators: the sound card works again.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "The sound device is back: {device}"
+msgstr ""
+
+#. Translators: the system switched to another sound device.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "The sound now goes to {name}"
+msgstr ""
+
+#. Translators: a plug-in does not answer while a sound file is made.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "Rendering is held up. {reason} You can cancel it in the File menu."
+msgstr ""
+
+#. Translators: read before switching the sound device to exclusive mode.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid ""
+"Exclusive mode lowers the delay, but it silences every other program on "
+"this sound device, and that includes your screen reader. After you say yes "
+"you have {seconds} seconds to press Control Shift Enter to keep it. "
+"Otherwise the sound goes back to normal by itself. Do you want to try it?"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "Exclusive mode is not being tried."
+msgstr ""
+
+#. Translators: exclusive mode stays on until the studio closes.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "Exclusive mode stays on until you close the studio."
+msgstr ""
+
+#. Translators: other programs can be heard again.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "Back in shared mode. Your screen reader can be heard again."
+msgstr ""
+
+#. Translators: the open sound device, its sample rate and delay.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "{name}, {rate} hertz, {latency} milliseconds"
+msgstr ""
+
+#. Translators: no sound device is in use.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "No sound device is open."
+msgstr ""
+
+#. Translators: how busy the audio engine is.
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "processor {cpu} percent, {n} dropouts"
+msgstr ""
+
+#. Translators: a project that was never saved.
+#. Translators: asked when the last session ended badly.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "untitled project"
+msgstr ""
+
+#. Translators: an empty project was opened.
+#. Translators: title of the list of templates.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "New project"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "That template cannot be read."
+msgstr ""
+
+#. Translators: a project was made from a template named after it.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "New project. {name}"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+msgid "The name is empty."
+msgstr ""
+
+#. Translators: a preset, chain or template was stored.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Saved {name}"
+msgstr ""
+
+#. Translators: a preset, chain or template could not be written.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "It could not be saved: {reason}"
+msgstr ""
+
+#. Translators: a track was added.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+msgid "Add track"
+msgstr ""
+
+#. Translators: a track was added.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+msgid "Added track {name}"
+msgstr ""
+
+#. Translators: a project was opened.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "Opened {name}, {tracks}"
+msgstr ""
+
+#. Translators: the project file was damaged and its backup was used.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "The file was damaged, so this is the copy from the save before"
+msgstr ""
+
+#. Translators: media files of a project were not found.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "1 recording is missing"
+msgstr ""
+
+#. Translators: media files of a project were not found.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "{n} recordings are missing"
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "Collect files"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "Save the project first."
+msgstr ""
+
+#. Translators: media files were copied into the project's folder.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "1 file copied into the project folder"
+msgstr ""
+
+#. Translators: media files were copied into the project's folder.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "{n} files copied into the project folder"
+msgstr ""
+
+#. Translators: media files were copied into the project's folder.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "Everything is already in the project folder"
+msgstr ""
+
+#. Translators: files are being copied.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "Collecting files"
+msgstr ""
+
+#. Translators: work from a session that ended badly was opened again.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "Recovered {name}. Save it to keep it."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "That kind of file cannot be imported."
+msgstr ""
+
+#. Translators: the tempo, in beats per minute.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/actions_time.py
+msgid "tempo {bpm}"
+msgstr ""
+
+#. Translators: undo name, then what came out of a file.
+#. Translators: a kind of file.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Import"
+msgstr ""
+
+#. Translators: undo name, then what came out of a file.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "Imported {name}"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "There are no notes to export."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "There are no regions."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "The project is empty."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "1 file rendered"
+msgstr ""
+
+#. Translators: how many sound files were made.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "{n} files rendered"
+msgstr ""
+
+#. Translators: how loud a recording is, in loudness units.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "{n} LUFS"
+msgstr ""
+
+#. Translators: the highest peak of a recording.
+#. Translators: loudness of the last three seconds, in LUFS.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+#: globalPlugins/maqamKeyboard/studio/meters.py
+msgid "true peak {level}"
+msgstr ""
+
+#. Translators: a warning after rendering.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "it clips"
+msgstr ""
+
+#. Translators: a loudness target could not be reached without clipping.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "softer than asked for, because the peaks left no room"
+msgstr ""
+
+#. Translators: how long rendering took.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "took {time}"
+msgstr ""
+
+#. Translators: sound files are being made; takes a while.
+#: globalPlugins/maqamKeyboard/studio/actions_files.py
+msgid "Rendering"
+msgstr ""
+
+#. Translators: a plug-in that is switched off.
+#. Translators: undo name, then the two states of a plug-in.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "bypassed"
+msgstr ""
+
+#. Translators: a plug-in did not load or crashed.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "not running"
+msgstr ""
+
+#. Translators: which preset a plug-in is on.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "preset {name}"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "That plug-in is gone."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "{name} is not running."
+msgstr ""
+
+#. Translators: how many settings a plug-in has.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{n} parameters"
+msgstr ""
+
+#. Translators: the delay a plug-in causes; the studio makes up for it.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "latency {n} samples, compensated"
+msgstr ""
+
+#. Translators: a warning about an instrument.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "cannot play quarter tones: it will sound on the nearest piano key"
+msgstr ""
+
+#. Translators: an instrument's tuning could not be measured.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "quarter tones not confirmed, listen to be sure"
+msgstr ""
+
+#. Translators: an instrument plays microtones correctly.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "plays quarter tones"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Instruments go on tracks, not on buses."
+msgstr ""
+
+#. Translators: a plug-in is being started; the result is spoken later.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Loading {name}"
+msgstr ""
+
+#. Translators: a plug-in is being started; the result is spoken later.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{name} added. It will load when the audio engine runs."
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Add plug-in"
+msgstr ""
+
+#. Translators: a plug-in finished loading.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{name} loaded"
+msgstr ""
+
+#. Translators: undo name, then what was removed.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Remove plug-in"
+msgstr ""
+
+#. Translators: undo name, then what was removed.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Removed {name}"
+msgstr ""
+
+#. Translators: refusal: the track is already first or last.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+msgid "It cannot move further."
+msgstr ""
+
+#. Translators: undo name, then the place in the chain.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Move plug-in"
+msgstr ""
+
+#. Translators: undo name, then the place in the chain.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{name} is number {n} of {total}"
+msgstr ""
+
+#. Translators: undo name, then the two states of a plug-in.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Bypass"
+msgstr ""
+
+#. Translators: undo name, then the two states of a plug-in.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "active"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "There are no plug-ins on {name}."
+msgstr ""
+
+#. Translators: plug-ins went to the clipboard.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Copied {plugins}"
+msgstr ""
+
+#. Translators: plug-ins were added to a track.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Added {plugins}"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "There are no plug-ins on the clipboard."
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Paste plug-ins"
+msgstr ""
+
+#. Translators: undo name, then the two states.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Separate process"
+msgstr ""
+
+#. Translators: undo name, then the two states.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "runs in its own process"
+msgstr ""
+
+#. Translators: undo name, then the two states.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "runs inside the audio engine"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{name} has no window of its own."
+msgstr ""
+
+#. Translators: a plug-in's own window.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Opening the window of {name}"
+msgstr ""
+
+#. Translators: a plug-in's own window.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Closed the window of {name}"
+msgstr ""
+
+#. Translators: how quarter tones are sent to an instrument.
+#. Translators: let the system decide.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "automatic"
+msgstr ""
+
+#. Translators: how quarter tones are sent to an instrument.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "note expression"
+msgstr ""
+
+#. Translators: how quarter tones are sent to an instrument.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "tuning in the note itself"
+msgstr ""
+
+#. Translators: how quarter tones are sent to an instrument.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "pitch bend, one channel per note"
+msgstr ""
+
+#. Translators: quarter tones are not sent to an instrument.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "no quarter tones"
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Tuning method"
+msgstr ""
+
+#. Translators: a parameter's value when the plug-in gives no better text.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "{percent} percent"
+msgstr ""
+
+#. Translators: undo step: a parameter of a plug-in was changed.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{parameter} of {plugin}"
+msgstr ""
+
+#. Translators: a plug-in refused a new value and kept the old one.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "It stays at {value}"
+msgstr ""
+
+#. Translators: a plug-in refused a new value and kept the old one.
+#. Translators: added when a fader is moved that automation controls.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+msgid "but automation is in control"
+msgstr ""
+
+#. Translators: undo name, then whether a parameter is kept at the top.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Favourite parameter"
+msgstr ""
+
+#. Translators: undo name, then whether a parameter is kept at the top.
+#. Translators: an older plug-in made for 32-bit programs.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "favourite"
+msgstr ""
+
+#. Translators: undo name, then whether a parameter is kept at the top.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "not a favourite"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "That preset cannot be read."
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Load preset"
+msgstr ""
+
+#. Translators: undo name for switching between two versions A and B.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Compare settings"
+msgstr ""
+
+#. Translators: {other} and {now} are the letters A and B.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{other}, so far the same as {now}. Change it, then compare."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "That chain cannot be read."
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Load chain"
+msgstr ""
+
+#. Translators: the result of searching for plug-ins.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "1 plug-in found"
+msgstr ""
+
+#. Translators: the result of searching for plug-ins.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{n} plug-ins found"
+msgstr ""
+
+#. Translators: plug-ins that did not survive testing.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "1 does not work"
+msgstr ""
+
+#. Translators: plug-ins that did not survive testing.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{n} do not work"
+msgstr ""
+
+#. Translators: looking for plug-ins on the computer; takes a while.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Searching for plug-ins"
+msgstr ""
+
+#. Translators: undo name, then the two states.
+#. Translators: automation of mute has two values.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Mute"
+msgstr ""
+
+#. Translators: the level of a send, as something to automate.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Send to {name}"
+msgstr ""
+
+#. Translators: how automation goes from one point to the next.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "straight line"
+msgstr ""
+
+#. Translators: automation keeps its value until the next point.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "holds"
+msgstr ""
+
+#. Translators: how automation goes from one point to the next.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "smooth curve"
+msgstr ""
+
+#. Translators: undo name for one automation point.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Automation point"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "No automation yet."
+msgstr ""
+
+#. Translators: refusal: no automation point in that direction.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "No more points."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "There is no point here."
+msgstr ""
+
+#. Translators: undo name, then how many automation points were deleted.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Delete points"
+msgstr ""
+
+#. Translators: undo name, then how many automation points were deleted.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Deleted 1 point"
+msgstr ""
+
+#. Translators: undo name, then how many automation points were deleted.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Deleted {n} points"
+msgstr ""
+
+#. Translators: undo name, then what the automation does.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Automation ramp"
+msgstr ""
+
+#. Translators: undo name, then what the automation does.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "{name} from {first} to {last}"
+msgstr ""
+
+#. Translators: faders only follow automation.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Automation: read"
+msgstr ""
+
+#. Translators: fader moves are written, then the old course returns.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Automation: touch, fader moves are written"
+msgstr ""
+
+#. Translators: fader moves are written and hold until the music stops.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Automation: latch, fader moves are written and held until you stop"
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_fx.py
+msgid "Write automation"
+msgstr ""
+
 #. Translators: a number of items.
 #. Translators: how many items a track holds.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
@@ -5403,7 +6118,9 @@ msgid "{n} items"
 msgstr ""
 
 #. Translators: what an item holds.
+#. Translators: a number of notes.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
 msgid "1 note"
 msgstr ""
@@ -5421,6 +6138,7 @@ msgstr ""
 #. Translators: an item or note that is part of the selection.
 #. Translators: an item left the selection.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "selected"
 msgstr ""
 
@@ -5496,6 +6214,7 @@ msgstr ""
 
 #. Translators: the name of an undo step.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Ripple mode"
 msgstr ""
 
@@ -5506,6 +6225,7 @@ msgstr ""
 
 #. Translators: items were cut in two.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Split"
 msgstr ""
 
@@ -5541,6 +6261,7 @@ msgstr ""
 
 #. Translators: refusal.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
 msgid "The cursor is before the start of the item."
 msgstr ""
 
@@ -5591,6 +6312,7 @@ msgstr ""
 
 #. Translators: items were moved to the clipboard.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Cut"
 msgstr ""
 
@@ -5616,6 +6338,7 @@ msgstr ""
 
 #. Translators: items were pasted; says where the cursor is now.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Paste"
 msgstr ""
 
@@ -5632,6 +6355,7 @@ msgstr ""
 
 #. Translators: items were repeated; says where the last copy begins.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Duplicate"
 msgstr ""
 
@@ -5664,6 +6388,7 @@ msgstr ""
 
 #. Translators: items were joined into one.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Join"
 msgstr ""
 
@@ -5694,6 +6419,7 @@ msgstr ""
 
 #. Translators: the name of an undo step.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Rename item"
 msgstr ""
 
@@ -5767,6 +6493,7 @@ msgstr ""
 
 #. Translators: items now play backwards.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Reverse"
 msgstr ""
 
@@ -5787,6 +6514,7 @@ msgstr ""
 
 #. Translators: a take was deleted; {now} is like "take 1 of 2".
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Delete take"
 msgstr ""
 
@@ -5823,6 +6551,7 @@ msgstr ""
 #. Translators: refusal.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Select some time first."
 msgstr ""
 
@@ -5846,6 +6575,348 @@ msgstr ""
 msgid "Inserted {length} at {where}"
 msgstr ""
 
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Go to a MIDI item first."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "There are no notes in this item."
+msgstr ""
+
+#. Translators: a note that does not belong to the maqam.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "outside {maqam}"
+msgstr ""
+
+#. Translators: a note's degree, like "3rd of Rast".
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "{degree} of {maqam}"
+msgstr ""
+
+#. Translators: how hard a note is played, 1 to 127.
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "velocity {n}"
+msgstr ""
+
+#. Translators: a note's exact tuning.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "{cents} cents from the key"
+msgstr ""
+
+#. Translators: the note editor opened on an item.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Notes of {item}"
+msgstr ""
+
+#. Translators: the note editor opened on an item.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "No notes yet. Press Insert to add one."
+msgstr ""
+
+#. Translators: refusal: already at the first or last note.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "No more notes."
+msgstr ""
+
+#. Translators: several notes together: how many, their names, where.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "{n} notes: {names}, {where}"
+msgstr ""
+
+#. Translators: how many notes are selected now.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "{notes} selected"
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Add note"
+msgstr ""
+
+#. Translators: undo name, then how many notes were deleted.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Delete notes"
+msgstr ""
+
+#. Translators: undo name, then how many notes were deleted.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Deleted {notes}"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "That is out of range."
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Change pitch"
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Change degree"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Cents go from minus 100 to 100."
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Tune note"
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Move notes"
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Note length"
+msgstr ""
+
+#. Translators: the name of an undo step.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Velocity"
+msgstr ""
+
+#. Translators: notes went to the clipboard.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Cut {notes}"
+msgstr ""
+
+#. Translators: notes went to the clipboard.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Copied {notes}"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "There are no notes on the clipboard."
+msgstr ""
+
+#. Translators: undo name, then what was pasted and where the cursor is.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Paste notes"
+msgstr ""
+
+#. Translators: undo name, then what was pasted and where the cursor is.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Pasted {notes}, now at {where}"
+msgstr ""
+
+#. Translators: refusal: a tool found nothing to do.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Nothing needed changing."
+msgstr ""
+
+#. Translators: what a tool did and to how many notes.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "{what}, {notes} changed"
+msgstr ""
+
+#. Translators: notes were pulled to a grid.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Quantised to {length}"
+msgstr ""
+
+#. Translators: how strongly notes were pulled to the grid.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "strength {percent} percent"
+msgstr ""
+
+#. Translators: how late every second step is.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "swing {percent} percent"
+msgstr ""
+
+#. Translators: the name of an undo step.
+#. Translators: title and fields of the window that evens out timing.
+#. Translators: tools of the note editor.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Quantise"
+msgstr ""
+
+#. Translators: small irregularities were added to notes.
+#. Translators: tools of the note editor.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Humanise"
+msgstr ""
+
+#. Translators: small irregularities were added to notes.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Humanised"
+msgstr ""
+
+#. Translators: notes were lengthened to touch the next ones.
+#. Translators: tools of the note editor.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Legato"
+msgstr ""
+
+#. Translators: notes were shortened.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Staccato"
+msgstr ""
+
+#. Translators: notes grow louder or softer.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Crescendo"
+msgstr ""
+
+#. Translators: notes grow louder or softer.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Velocity from {start} to {end}"
+msgstr ""
+
+#. Translators: loud and soft notes were brought closer together.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Even velocity"
+msgstr ""
+
+#. Translators: loud and soft notes were brought closer together.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Velocity evened"
+msgstr ""
+
+#. Translators: a melody was turned upside down.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Invert"
+msgstr ""
+
+#. Translators: a melody was turned upside down.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Inverted"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Only MIDI items can be transposed."
+msgstr ""
+
+#. Translators: undo name, then how far an item is transposed.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Transpose"
+msgstr ""
+
+#. Translators: undo name, then how far an item is transposed.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Transposed by {n} semitones"
+msgstr ""
+
+#. Translators: notes were moved to the nearest degrees of a maqam.
+#. Translators: tools of the note editor.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Snap to maqam"
+msgstr ""
+
+#. Translators: notes were moved to the nearest degrees of a maqam.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Snapped to {maqam}"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/actions_time.py
+msgid "There is no maqam called {name}."
+msgstr ""
+
+#. Translators: a melody was rewritten in another maqam.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Change maqam"
+msgstr ""
+
+#. Translators: a melody was rewritten in another maqam.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Now in {maqam}"
+msgstr ""
+
+#. Translators: the most and second most likely maqam of some notes.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Most likely {maqam} on {tonic}, then {other} on {otherTonic}"
+msgstr ""
+
+#. Translators: the name of a track holding a drone.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/templates.py
+msgid "Drone"
+msgstr ""
+
+#. Translators: undo name, then what was made.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Add drone"
+msgstr ""
+
+#. Translators: undo name, then what was made.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Drone on {note}, {length}"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "There is no rhythm called {name}."
+msgstr ""
+
+#. Translators: undo name, then the rhythm and the tracks made for it.
+#. Translators: title and fields of the window that makes a rhythm.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Add rhythm"
+msgstr ""
+
+#. Translators: undo name, then the rhythm and the tracks made for it.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "{name}, {length} per cycle, on {tracks}"
+msgstr ""
+
+#. Translators: a track playing the same melody as another.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "{name} double"
+msgstr ""
+
+#. Translators: undo name, then the new track.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Double melody"
+msgstr ""
+
+#. Translators: undo name, then the new track.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "{name} plays the same melody"
+msgstr ""
+
+#. Translators: step input was switched off.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Step input off"
+msgstr ""
+
+#. Translators: step input was switched on; {length} is each step.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Step input on, steps of {length}"
+msgstr ""
+
+#. Translators: a rest was entered; says where the next note goes.
+#: globalPlugins/maqamKeyboard/studio/actions_notes.py
+msgid "Rest, now {where}"
+msgstr ""
+
 #. Translators: the cursor moved inside a bar.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
 msgid "beat {beat}"
@@ -5858,11 +6929,14 @@ msgstr ""
 
 #. Translators: refusal: the cursor is already there.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Beginning"
 msgstr ""
 
 #. Translators: the step for moving and quantising.
+#. Translators: title and fields of the window that evens out timing.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Grid"
 msgstr ""
 
@@ -5874,11 +6948,6 @@ msgstr ""
 #. Translators: the cursor is inside the item named.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
 msgid "inside {item}"
-msgstr ""
-
-#. Translators: the tempo, in beats per minute.
-#: globalPlugins/maqamKeyboard/studio/actions_time.py
-msgid "tempo {bpm}"
 msgstr ""
 
 #. Translators: the time signature, like "metre 10 8".
@@ -5985,6 +7054,7 @@ msgstr ""
 #. Translators: undo name, then the two states.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Arm for recording"
 msgstr ""
 
@@ -6020,6 +7090,7 @@ msgstr ""
 
 #. Translators: undo name, then the two states.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Loop"
 msgstr ""
 
@@ -6051,6 +7122,7 @@ msgstr ""
 #. Translators: undo name, then the two states.
 #. Translators: how loud the metronome is.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Metronome"
 msgstr ""
 
@@ -6061,6 +7133,7 @@ msgstr ""
 
 #. Translators: undo name, then how long is counted before recording.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Count-in"
 msgstr ""
 
@@ -6091,6 +7164,7 @@ msgstr ""
 
 #. Translators: undo name, then the marker and its place.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Add marker"
 msgstr ""
 
@@ -6173,11 +7247,14 @@ msgstr ""
 
 #. Translators: something begins at a place, like "Tempo 90 from bar 5, beat 1".
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Tempo"
 msgstr ""
 
 #. Translators: refusal.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "That is not a time signature."
 msgstr ""
 
@@ -6188,17 +7265,24 @@ msgstr ""
 
 #. Translators: undo name, then the time signature.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Metre"
 msgstr ""
 
-#. Translators: refusal.
+#. Translators: the name of an undo step.
+#. Translators: title of the list of maqams.
+#. Translators: the tonic a maqam usually has.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
-msgid "There is no maqam called {name}."
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Maqam"
 msgstr ""
 
-#. Translators: the name of an undo step.
+#. Translators: undo name for choosing the school of tuning.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
-msgid "Maqam"
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Intonation"
 msgstr ""
 
 #. Translators: refusal.
@@ -6223,6 +7307,7 @@ msgstr ""
 
 #. Translators: undo name, then the frequency of A 4.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Concert pitch"
 msgstr ""
 
@@ -6315,6 +7400,7 @@ msgstr ""
 #. Translators: the state of the tracks named after it.
 #. Translators: undo name, then the two states.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Solo"
 msgstr ""
 
@@ -6324,7 +7410,9 @@ msgid "Armed"
 msgstr ""
 
 #. Translators: no track is in the state asked about.
+#. Translators: a large frame drum.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "none"
 msgstr ""
 
@@ -6343,18 +7431,10 @@ msgstr ""
 msgid "Unmarked {name}"
 msgstr ""
 
-#. Translators: a track was added.
-#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
-msgid "Add track"
-msgstr ""
-
-#. Translators: a track was added.
-#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
-msgid "Added track {name}"
-msgstr ""
-
 #. Translators: the name of a new bus.
+#. Translators: asks for a name.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Bus"
 msgstr ""
 
@@ -6374,7 +7454,9 @@ msgid "Mark the tracks to put in the folder first."
 msgstr ""
 
 #. Translators: the name of a new folder of tracks.
+#. Translators: asks for a name.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Folder"
 msgstr ""
 
@@ -6395,6 +7477,7 @@ msgstr ""
 
 #. Translators: a track was deleted; {now} describes the track selected now.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Delete track"
 msgstr ""
 
@@ -6418,19 +7501,9 @@ msgstr ""
 msgid "Duplicated as {name}"
 msgstr ""
 
-#. Translators: refusal.
-#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
-msgid "The name is empty."
-msgstr ""
-
 #. Translators: something was renamed.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
 msgid "Rename track"
-msgstr ""
-
-#. Translators: refusal: the track is already first or last.
-#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
-msgid "It cannot move further."
 msgstr ""
 
 #. Translators: a track was moved down the list.
@@ -6448,11 +7521,6 @@ msgstr ""
 msgid "Move track"
 msgstr ""
 
-#. Translators: added when a fader is moved that automation controls.
-#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
-msgid "but automation is in control"
-msgstr ""
-
 #. Translators: the stereo width of a track, in percent.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
 msgid "Stereo width"
@@ -6465,16 +7533,12 @@ msgstr ""
 
 #. Translators: undo name, then the two states.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
-msgid "Mute"
-msgstr ""
-
-#. Translators: undo name, then the two states.
-#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
 msgid "disarmed"
 msgstr ""
 
 #. Translators: hearing the input while recording, or not.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Monitoring"
 msgstr ""
 
@@ -6490,6 +7554,7 @@ msgstr ""
 
 #. Translators: every solo and mute was switched off.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Clear solo and mute"
 msgstr ""
 
@@ -6519,7 +7584,9 @@ msgid "A send needs a bus to go to."
 msgstr ""
 
 #. Translators: the name of an undo step.
+#. Translators: title and fields of the window for a send.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
+#: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Send"
 msgstr ""
 
@@ -6608,6 +7675,1378 @@ msgstr ""
 msgid "{name} is frozen. Unfreeze it first."
 msgstr ""
 
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Shift"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Alt"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Left arrow"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Right arrow"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Up arrow"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Down arrow"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Page Up"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Page Down"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Home"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "End"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Space"
+msgstr ""
+
+#. Translators: names of keys.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Enter"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Delete"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Insert"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Escape"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Tab"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "left bracket"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "right bracket"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "semicolon"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "apostrophe"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "comma"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "full stop"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "minus"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "equals"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "&Edit"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "&Track"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "&Item"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Ti&me"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "&Play and record"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Pl&ug-ins"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "&Automation"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Ma&qam and rhythm"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "&Levels"
+msgstr ""
+
+#. Translators: menus of the studio window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "&Options"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Starts an empty project or one from a template, such as a takht."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Open project"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Opens a Maqamusic project file."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Save"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Saves the project. The version before is kept as a backup."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Save as"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Saves the project under another name."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Collect files into the project folder"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Copies every recording the project uses beside it, so that the folder can "
+"be moved or given to somebody."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Brings in MIDI, Maqamusic text, MusicXML, ABC, sound files, or a recording "
+"made with the keyboard."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Import a keyboard recording"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Lists the recordings saved by the keyboard and brings one in as a track."
+msgstr ""
+
+#. Translators: kinds of files for notes.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Export notes"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Writes the notes as MIDI, Maqamusic text, MusicXML or ABC."
+msgstr ""
+
+#. Translators: title and fields of the window for making sound files.
+#. Translators: a kind of file.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Render to sound"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Makes sound files of the project, the time selection, the regions or each "
+"track."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Cancel rendering"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Stops the rendering that is under way."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Save as project template"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Keeps the tracks, plug-ins and routing for new projects, without the music."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Save track as template"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Keeps this track's plug-ins and levels for later tracks."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Close the studio"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Closes the studio. You are asked about unsaved work."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Undo"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Takes back the last change and says which it was."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Redo"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes the change again that was just undone."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the selected items to the clipboard."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Copy"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Copies the selected items, or the one here."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Pastes items or plug-ins at the cursor, from this track on."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Deletes the selected items, or the one here."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Select all items of the track"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Selects the track's items, or those inside the time selection."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Select all items of the project"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Selects the items of every track, or those inside the time selection."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Add item to selection or remove it"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Puts the item here into the selection, or takes it out."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Clear selection"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Drops the time selection and the selected items."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Switches between off, this track and all tracks. With ripple on, later "
+"items follow when something is moved, pasted or deleted."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "New track"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Adds a track with an instrument you choose."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "New empty track"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Adds a track without an instrument, for recordings or effects."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "New bus"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Adds a bus: other tracks can play through it or send to it."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "New track from template"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Adds a track you saved as a template."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Put marked tracks into a folder"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Makes a bus that the marked tracks play through, so that one fader moves "
+"them all."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Mark or unmark"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Marks this track. Mute, solo and arm then act on all marked tracks together."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Rename"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Gives the track a new name."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Copies the track with its items, plug-ins and settings."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Deletes the track with everything on it. Undo brings it back."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Move up"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the track before the one above it."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Move down"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the track after the one below it."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Silences the track."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lets only this track be heard, and other tracks on solo."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Prepares the track for recording."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lets you hear the track's input."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Switches off every solo and mute."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Volume up"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes the track one decibel louder."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Volume down"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes the track one decibel softer."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Volume up a little"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes the track a tenth of a decibel louder."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Volume down a little"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes the track a tenth of a decibel softer."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Pan left"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the track five percent to the left."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Pan right"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the track five percent to the right."
+msgstr ""
+
+#. Translators: title of the mixer window.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Mixer"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Volume, pan, width, output, sends and input of every track in one window."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Freeze"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Replaces the track by a recording of itself to spare the processor."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Unfreeze"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes a frozen track live again, with all its plug-ins."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Describe track"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Says everything about the track: levels, plug-ins, sends and input."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Which tracks are muted"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Names the muted tracks."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Which tracks are on solo"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Names the tracks on solo."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Which tracks are armed"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Names the tracks ready to record."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Next item"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Goes to the next item on this track."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Previous item"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Goes to the previous item on this track."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Edit notes"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Opens the note list of the MIDI item here."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "New MIDI item"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes an empty item over the time selection, or one bar long."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Cuts items at the cursor, or at both ends of the time selection."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes one item of the selected ones."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Puts a copy right after the item."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Repeat several times"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Puts as many copies after the item as you say."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Move later by the grid"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the items one grid step later."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Move earlier by the grid"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the items one grid step earlier."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Move to the track above"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the items to the track above."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Move to the track below"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the items to the track below."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Trim start to the cursor"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lets the item begin at the cursor."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Trim end to the cursor"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lets the item end at the cursor."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Length"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Sets the item's length in beats."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Loop the item"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lets the item repeat its contents when it is made longer."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Mute the item"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Silences the items without deleting them."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes the items one decibel louder."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Softer"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes the items one decibel softer."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Fade in up to the cursor"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lets the item fade in from its start to the cursor."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Fade out from the cursor"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lets the item fade out from the cursor to its end."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Crossfade neighbours"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lets neighbouring audio items fade into each other."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Plays the items backwards."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves MIDI items by semitones; a half is a quarter tone."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Speed of audio"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Plays a recording faster or slower, which also moves its pitch."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Gives the items a name."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Next take"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lets another recording of the same item be heard."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Other take in the time selection"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Uses another take for the selected time only. This is how the best parts of "
+"several takes are put together."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Keep only the chosen takes"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Removes the takes that are not heard."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Deletes the take being heard."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Later by the grid"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the cursor one grid step later."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Earlier by the grid"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the cursor one grid step earlier."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Next beat"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the cursor one beat later."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Previous beat"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the cursor one beat earlier."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Next bar"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the cursor to the next bar."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Previous bar"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the cursor to the start of this bar, then to the one before."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the cursor to the beginning of the project."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the cursor to the end of the last item."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Go to bar"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Asks for a bar number."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Coarser grid"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes the steps longer."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Finer grid"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Makes the steps shorter."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Selection starts here"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Sets the start of the time selection. It also works while playing."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Selection ends here"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Sets the end of the time selection. It also works while playing."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Select the time of the items"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Selects the time from the first to the last selected item."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Puts a marker at the cursor, or where the music is now."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Name marker"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Names the marker here, or puts a new one with a name."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Next marker"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Goes to the next marker or edge of a region."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Previous marker"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Goes to the previous marker or edge of a region."
+msgstr ""
+
+#. Translators: title of the window with markers and regions.
+#. Translators: help for the window with markers and regions.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Markers and regions"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lists all markers and regions to go to, rename or delete."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Region from the time selection"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Names the selected time, for instance Verse. Regions can be rendered one by "
+"one."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Sets the tempo, or a change of tempo at the cursor."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Tap tempo"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Press it on the beat, at least three times."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Sets the time signature from this bar on, for example 10 8 for samai."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Insert empty time"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves everything after the cursor later, on every track."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Remove the selected time"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Cuts the selected time out of every track and closes the gap."
+msgstr ""
+
+#. Translators: title of the window that tells everything.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Where am I"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Says the position, the track and the item. Pressed twice, it opens "
+"everything in a text you can read."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Play or stop"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Plays from the cursor. Pressed again it stops, and the cursor stays."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Pause"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Stops and leaves the cursor where the music was."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Play the time selection"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Plays only the selected time, once."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Record"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Records on every armed track, or on this one if none is armed. Press it "
+"again to stop."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "How recordings are kept"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Switches between joining what is there, keeping takes, and replacing."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Repeats the time selection. When recording, every round becomes a take."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Punch recording"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Records only inside the time selection, while the rest plays."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Switches the metronome on or off."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Metronome loudness"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Sets how loud the metronome is."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Counts from none to four bars before recording."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Step input"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Writes notes one after another as you play them, each one grid step long."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Rest in step input"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Leaves one grid step empty."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Play the keyboard"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Turns the letters and digits into musical keys in the maqam of the project. "
+"Press it again to get the commands back."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Plug-ins of this track"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lists the track's plug-ins: add, remove, order, settings, presets."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Plug-ins of the master"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lists the plug-ins that treat the whole mix."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Instrument settings"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Opens the parameters of the track's first plug-in."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Opens the presets of the track's first plug-in."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Search the computer for plug-ins"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Looks for VST3, CLAP and VST2 plug-ins. Each is tested in a separate "
+"program, so a bad one does no harm."
+msgstr ""
+
+#. Translators: entries of the list of plug-in folders.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Folders to search"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Adds folders where your plug-ins are."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Automation of this track"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Lists the automation points of the track: add, change, remove, ramps."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Write by moving faders"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Switches between read, touch and latch. It goes back to read when the music "
+"stops."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Sets the maqam and its tonic, for the project or from the cursor on. Notes "
+"already written keep their tuning."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Chooses whose quarter tones the maqam tools use, for example Egyptian or "
+"Syrian."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Makes tracks that play an iqa: darbuka, riqq and daff, with fills if you "
+"like."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Makes a track that holds the tonic and the fifth and follows the maqam."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Double the melody"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid ""
+"Lets another instrument play the same item a little freely, as in a takht."
+msgstr ""
+
+#. Translators: tools of the note editor.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Which maqam is this"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Says which maqam the notes of the item seem to be in."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Sets the frequency of A."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Level of this track"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Says the level now and the highest since play began."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Level of the master"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Says the level of the whole mix."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Loudness"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Says the loudness of the mix in LUFS and its true peak."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Compare the tracks"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Names the tracks from the loudest to the softest."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Go to the loudest moment"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Moves the cursor to where this track was loudest."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Announce clipping"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Speaks up once when a track or the mix gets too loud."
+msgstr ""
+
+#. Translators: title and fields of the window for the sound device.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Sound device"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Chooses the sound card, its rate and its delay."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "State of the audio engine"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Says the sound device, the processor load and the dropouts."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Start the audio engine again"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Starts the engine after it gave up, and restores the project."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Hear notes while editing"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Plays each note as you reach or change it."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Speak markers while playing"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Says the name of every marker the music passes."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Keep exclusive mode"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Confirms exclusive mode while it is being tried."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Help for this place"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Explains where you are and the most useful keys here."
+msgstr ""
+
+#. Translators: title of the command search.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Find a command"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Search all commands by a word and run one."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Describe keys"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "While it is on, every key says what it does instead of doing it."
+msgstr ""
+
+#. Translators: title of the list of all commands.
+#: globalPlugins/maqamKeyboard/studio/commands.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "All commands and keys"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "Opens the list of all commands with their keys as text."
+msgstr ""
+
+#. Translators: an export file name with an unknown ending.
+#: globalPlugins/maqamKeyboard/studio/exports.py
+msgid "Unknown kind of file: {ending}"
+msgstr ""
+
+#. Translators: spoken when a music file cannot be opened.
+#: globalPlugins/maqamKeyboard/studio/imports.py
+msgid "The file could not be opened: {reason}"
+msgstr ""
+
+#. Translators: spoken when a music file is damaged or of another kind.
+#: globalPlugins/maqamKeyboard/studio/imports.py
+msgid "That file could not be understood."
+msgstr ""
+
+#. Translators: spoken when an imported file holds no notes.
+#: globalPlugins/maqamKeyboard/studio/imports.py
+msgid "There are no notes in that file."
+msgstr ""
+
+#. Translators: a built-in instrument.
+#: globalPlugins/maqamKeyboard/studio/imports.py
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Percussion"
+msgstr ""
+
+#. Translators: a warning that a track is too loud.
+#: globalPlugins/maqamKeyboard/studio/meters.py
+msgid "{name} clips: {level}, {where}"
+msgstr ""
+
+#. Translators: whether clipping is announced.
+#: globalPlugins/maqamKeyboard/studio/meters.py
+msgid "Clipping is announced"
+msgstr ""
+
+#. Translators: whether clipping is announced.
+#: globalPlugins/maqamKeyboard/studio/meters.py
+msgid "Clipping is not announced"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/meters.py
+msgid "Nothing has been measured yet. Play first."
+msgstr ""
+
+#. Translators: the highest level and where it was.
+#: globalPlugins/maqamKeyboard/studio/meters.py
+msgid "highest {level}, {where}"
+msgstr ""
+
+#. Translators: loudness of the whole playthrough, in LUFS.
+#: globalPlugins/maqamKeyboard/studio/meters.py
+msgid "{n} LUFS overall"
+msgstr ""
+
+#. Translators: loudness of the last three seconds, in LUFS.
+#: globalPlugins/maqamKeyboard/studio/meters.py
+msgid "{n} in the last 3 seconds"
+msgstr ""
+
+#. Translators: where a track was loudest.
+#: globalPlugins/maqamKeyboard/studio/meters.py
+msgid "{name} was loudest here: {level}, {where}"
+msgstr ""
+
 #. Translators: a pitch a little above a named note.
 #: globalPlugins/maqamKeyboard/studio/model.py
 msgid "{note} plus {cents} cents"
@@ -6658,6 +9097,91 @@ msgstr ""
 msgid "bar {bar}, beat {beat}"
 msgstr ""
 
+#. Translators: a built-in instrument.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Plucked strings"
+msgstr ""
+
+#. Translators: a built-in instrument.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Synthesizer"
+msgstr ""
+
+#. Translators: a built-in instrument.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "SoundFont player"
+msgstr ""
+
+#. Translators: a built-in instrument.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Sampler"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Equaliser"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Compressor"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Gate"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Limiter"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Reverb"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Delay"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Chorus"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Flanger"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Phaser"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Saturator"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Stereo tool"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Pitch shifter"
+msgstr ""
+
+#. Translators: a built-in effect.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Tuner"
+msgstr ""
+
 #. Translators: spoken when a project file cannot be written.
 #: globalPlugins/maqamKeyboard/studio/projectfile.py
 msgid "The project could not be saved: {reason}"
@@ -6681,6 +9205,1027 @@ msgstr ""
 #. Translators: a plug-in did not load; reason is a sentence.
 #: globalPlugins/maqamKeyboard/studio/sync.py
 msgid "{name} could not be loaded. {reason}"
+msgstr ""
+
+#. Translators: the name of a bus that adds a small room to every instrument.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+msgid "Room"
+msgstr ""
+
+#. Translators: an instrument of the takht.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Oud"
+msgstr ""
+
+#. Translators: an instrument of the takht.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Qanun"
+msgstr ""
+
+#. Translators: an instrument of the takht.
+#. Translators: an instrument.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Ney"
+msgstr ""
+
+#. Translators: an instrument of the takht.
+#. Translators: an instrument.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Violin"
+msgstr ""
+
+#. Translators: an instrument of the takht.
+#. Translators: an instrument.
+#. Translators: title and fields of the window that makes a rhythm.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Riqq"
+msgstr ""
+
+#. Translators: an instrument of the takht.
+#. Translators: an instrument.
+#. Translators: title and fields of the window that makes a rhythm.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Darbuka"
+msgstr ""
+
+#. Translators: a track for singing.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+msgid "Voice"
+msgstr ""
+
+#. Translators: a project template.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+msgid "Takht: oud, qanun, ney, violin, riqq and darbuka"
+msgstr ""
+
+#. Translators: a project template.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+msgid "Taqsim: oud over a drone"
+msgstr ""
+
+#. Translators: a project template.
+#: globalPlugins/maqamKeyboard/studio/templates.py
+msgid "Song: voice, oud, qanun and darbuka"
+msgstr ""
+
+#. Translators: a button that closes a window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Close"
+msgstr ""
+
+#. Translators: title of the window for choosing a plug-in.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Choose a plug-in"
+msgstr ""
+
+#. Translators: help for the plug-in browser.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"Type part of a name or maker, then press Tab to reach the list. Control F "
+"makes the plug-in a favourite, and favourites come first."
+msgstr ""
+
+#. Translators: the field for searching plug-ins.
+#. Translators: the field for searching parameters.
+#. Translators: help for the preset window.
+#. Translators: help for the command search.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Search"
+msgstr ""
+
+#. Translators: which plug-ins are listed.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Kind"
+msgstr ""
+
+#. Translators: kinds of plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "all"
+msgstr ""
+
+#. Translators: kinds of plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "instruments"
+msgstr ""
+
+#. Translators: kinds of plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "effects"
+msgstr ""
+
+#. Translators: the list of plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Plug-ins"
+msgstr ""
+
+#. Translators: the list of plug-ins.
+#. Translators: the list of plug-ins on a track.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Plug-ins"
+msgstr ""
+
+#. Translators: an older plug-in made for 32-bit programs.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "32 bit"
+msgstr ""
+
+#. Translators: spoken when a search has no result.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Nothing found"
+msgstr ""
+
+#. Translators: title of the window with a plug-in's settings.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Parameters of {name}"
+msgstr ""
+
+#. Translators: help for the parameter window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"In the list, Left and Right arrow change the value, with Shift in small "
+"steps and with Control in large ones. Enter goes to the field where you can "
+"type a value, such as 400 Hz. Control F keeps the parameter at the top, "
+"Control D returns to its default, Control R says the value again, Control M "
+"automates it, and Control Space plays or stops."
+msgstr ""
+
+#. Translators: the list of parameters.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Parameters"
+msgstr ""
+
+#. Translators: the list of parameters.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Parameters"
+msgstr ""
+
+#. Translators: a slider for a parameter's value.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Value"
+msgstr ""
+
+#. Translators: a field for typing a parameter's value; Enter sets it.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Type a value and press Enter"
+msgstr ""
+
+#. Translators: a value that is only shown and cannot be changed.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "read only"
+msgstr ""
+
+#. Translators: a parameter that automation controls.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "automated"
+msgstr ""
+
+#. Translators: title of the window with a plug-in's presets.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Presets of {name}"
+msgstr ""
+
+#. Translators: help for the preset window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"Enter loads the preset and leaves the list open. Control Space plays or "
+"stops. Your own presets come first."
+msgstr ""
+
+#. Translators: the list of presets.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Presets"
+msgstr ""
+
+#. Translators: button that loads a preset.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Load"
+msgstr ""
+
+#. Translators: button that stores the present settings as a preset.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Save as &my preset"
+msgstr ""
+
+#. Translators: marks a preset saved by the user.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "mine"
+msgstr ""
+
+#. Translators: spoken when a plug-in offers no presets.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "This plug-in offers no presets. You can save your own."
+msgstr ""
+
+#. Translators: asks for a name.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Name of the preset"
+msgstr ""
+
+#. Translators: title of the window with a track's plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Plug-ins of {name}"
+msgstr ""
+
+#. Translators: help for the window with a track's plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"Enter opens the parameters. B switches the plug-in off and on, Delete "
+"removes it, Control Up and Control Down change the order, P opens the "
+"presets, W its own window, and C compares two versions of the settings."
+msgstr ""
+
+#. Translators: the list of plug-ins on a track.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Plug-ins, in order"
+msgstr ""
+
+#. Translators: buttons in the window with a track's plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Add"
+msgstr ""
+
+#. Translators: buttons in the window with a track's plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Para&meters"
+msgstr ""
+
+#. Translators: buttons in the window with a track's plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "P&resets"
+msgstr ""
+
+#. Translators: buttons in the window with a track's plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Bypass"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "R&emove"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Its own &window"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Compare A and B"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&More"
+msgstr ""
+
+#. Translators: a track without plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "No plug-ins. Press Insert to add one."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "There is no plug-in here."
+msgstr ""
+
+#. Translators: further commands for a plug-in.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Details"
+msgstr ""
+
+#. Translators: further commands for a plug-in.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "How quarter tones reach it"
+msgstr ""
+
+#. Translators: further commands for a plug-in.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Run in a process of its own, or not"
+msgstr ""
+
+#. Translators: further commands for a plug-in.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Load again after a crash"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Copy this plug-in"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Copy the whole chain"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Save the chain"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Load a saved chain"
+msgstr ""
+
+#. Translators: title of a list of further commands.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "More for this plug-in"
+msgstr ""
+
+#. Translators: asks for a name.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Name of the chain"
+msgstr ""
+
+#. Translators: title of the list of saved plug-in chains.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Saved chains"
+msgstr ""
+
+#. Translators: title of the note editor.
+#. Translators: the list of notes.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Notes"
+msgstr ""
+
+#. Translators: help for the note editor.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"Up and Down go from note to note and you hear each one. Alt Up and Alt Down "
+"move the note along the maqam; with Shift by quarter tones; Control Up and "
+"Control Down by semitones, with Shift by one cent. Alt Left and Alt Right "
+"move it in time, with Shift they change its length. Minus and equals change "
+"how hard it is played. Control Space selects several notes. Insert adds a "
+"note, Delete removes it, F2 types a pitch, C the exact cents. Q quantises, "
+"S snaps to the maqam, T opens all tools, I tells everything about the note, "
+"Space plays or stops."
+msgstr ""
+
+#. Translators: buttons in the note editor.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Add note"
+msgstr ""
+
+#. Translators: buttons in the note editor.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Tools"
+msgstr ""
+
+#. Translators: where a new note goes, as bar and beat like "2 1.5".
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Bar and beat"
+msgstr ""
+
+#. Translators: the length of a new note.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Length in beats"
+msgstr ""
+
+#. Translators: title of the list of pitches of a maqam.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Pitch, in {maqam}"
+msgstr ""
+
+#. Translators: asks for a note's exact tuning.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Cents from the key, minus 100 to 100"
+msgstr ""
+
+#. Translators: title and fields of the window that evens out timing.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Strength in percent"
+msgstr ""
+
+#. Translators: title and fields of the window that evens out timing.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Swing in percent, up to 50"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Also round the lengths"
+msgstr ""
+
+#. Translators: tools of the note editor.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Change to another maqam"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Diminuendo"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Select all notes of this pitch"
+msgstr ""
+
+#. Translators: title of the list of note tools.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Tools"
+msgstr ""
+
+#. Translators: title of the automation window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Automation of {name}"
+msgstr ""
+
+#. Translators: help for the automation window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"Choose what to automate, then go through its points with Up and Down. "
+"Insert adds a point at the cursor, Enter types a value, minus and equals "
+"change it, S changes how it goes on to the next point, Delete removes it, "
+"and R makes a ramp over the time selection. Page Up and Page Down move the "
+"cursor by bars."
+msgstr ""
+
+#. Translators: what is automated.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&What"
+msgstr ""
+
+#. Translators: the list of automation points.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Points"
+msgstr ""
+
+#. Translators: the list of automation points.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Points"
+msgstr ""
+
+#. Translators: buttons in the automation window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Add point at the cursor"
+msgstr ""
+
+#. Translators: buttons in the automation window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Ramp over the time selection"
+msgstr ""
+
+#. Translators: buttons in the automation window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Delete point"
+msgstr ""
+
+#. Translators: a lane without automation points.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "No points. Press Insert to add one."
+msgstr ""
+
+#. Translators: asks for a level.
+#. Translators: title and fields of the window for a send.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Level in decibels"
+msgstr ""
+
+#. Translators: asks for a pan position.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Pan, from minus 100 left to 100 right"
+msgstr ""
+
+#. Translators: asks for a pan position.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Value in percent"
+msgstr ""
+
+#. Translators: the two ends of an automation ramp.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Value at the start"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Value at the end"
+msgstr ""
+
+#. Translators: help for the mixer.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"Choose a track in the list, then press Tab for its settings. In the list, "
+"Left and Right change the volume by one decibel, with Shift by a tenth; "
+"Control Left and Control Right pan. F5 mutes, F6 is solo, V says the level, "
+"Space plays or stops."
+msgstr ""
+
+#. Translators: the list of tracks.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Tracks"
+msgstr ""
+
+#. Translators: the list of tracks.
+#. Translators: the list of tracks in the studio window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Tracks"
+msgstr ""
+
+#. Translators: settings of a track in the mixer.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Volume in decibels, Enter sets it"
+msgstr ""
+
+#. Translators: settings of a track in the mixer.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Pan, minus 100 to 100, Enter sets it"
+msgstr ""
+
+#. Translators: settings of a track in the mixer.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Stereo &width in percent, Enter sets it"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Plays &through"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Records"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "the keyboard"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "stereo input"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "input 1"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "input 2"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "input 3"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "input 4"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Sends"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Sends"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Add or change a send"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Re&move the send"
+msgstr ""
+
+#. Translators: a track without sends.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "no sends"
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Make a bus first, then tracks can send to it."
+msgstr ""
+
+#. Translators: title and fields of the window for a send.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "To"
+msgstr ""
+
+#. Translators: title and fields of the window for a send.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Before the track's own volume"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Only as a side chain for the bus's compressor or gate"
+msgstr ""
+
+#. Translators: help for the window with markers and regions.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"Enter goes there and closes the window. F2 renames a marker, Delete removes "
+"it."
+msgstr ""
+
+#. Translators: help for the window with markers and regions.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Markers and regions"
+msgstr ""
+
+#. Translators: a region in the list of markers, with its length.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "{text}, region of {length}"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "New name"
+msgstr ""
+
+#. Translators: help for the command search.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Type a word, go down the list, and press Enter to run the command."
+msgstr ""
+
+#. Translators: the list of commands.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "&Commands"
+msgstr ""
+
+#. Translators: the list of commands.
+#. Translators: letters are commands again.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Commands"
+msgstr ""
+
+#. Translators: title of the studio window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Maqamusic studio"
+msgstr ""
+
+#. Translators: the list of the items of a track in the studio window.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Items of the track"
+msgstr ""
+
+#. Translators: a track without items.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "no items"
+msgstr ""
+
+#. Translators: the window title with the project's name.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "{name} - Maqamusic studio"
+msgstr ""
+
+#. Translators: a key without a function, while keys are described.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "No command"
+msgstr ""
+
+#. Translators: every key now says what it does, or works again.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Keys are described. Press F12 again to use them."
+msgstr ""
+
+#. Translators: every key now says what it does, or works again.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Keys work again."
+msgstr ""
+
+#. Translators: letters are musical keys now.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Keyboard plays {maqam}. Press F9 for commands."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Choose a track with an instrument first."
+msgstr ""
+
+#. Translators: refusal.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "That is not a number."
+msgstr ""
+
+#. Translators: spoken when a list would be empty.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "There is nothing to choose from."
+msgstr ""
+
+#. Translators: a kind of file.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Maqamusic project"
+msgstr ""
+
+#. Translators: asked before a changed project is closed.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Do you want to save the changes to {name}?"
+msgstr ""
+
+#. Translators: a project with nothing in it.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Empty project"
+msgstr ""
+
+#. Translators: a kind of file.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Music and sound"
+msgstr ""
+
+#. Translators: title of the list of recordings made with the keyboard.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Keyboard recordings"
+msgstr ""
+
+#. Translators: kinds of files for notes.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "MIDI file"
+msgstr ""
+
+#. Translators: kinds of files for notes.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Maqamusic text"
+msgstr ""
+
+#. Translators: kinds of files for notes.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "MusicXML"
+msgstr ""
+
+#. Translators: kinds of files for notes.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "ABC notation"
+msgstr ""
+
+#. Translators: title and fields of the window for making sound files.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "What"
+msgstr ""
+
+#. Translators: title and fields of the window for making sound files.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "the whole project"
+msgstr ""
+
+#. Translators: title and fields of the window for making sound files.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "the time selection"
+msgstr ""
+
+#. Translators: title and fields of the window for making sound files.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "every region by itself"
+msgstr ""
+
+#. Translators: title and fields of the window for making sound files.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Format"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "WAV, 24 bit"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "WAV, 16 bit"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "WAV, 32 bit float"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "FLAC"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "as it is"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "highest peak at full level"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "minus 14 LUFS, for streaming"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "minus 16 LUFS, for podcasts and phones"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "minus 23 LUFS, for broadcasting"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Also one file for each track"
+msgstr ""
+
+#. Translators: a kind of file.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Sound file"
+msgstr ""
+
+#. Translators: asks for a name.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Name of the template"
+msgstr ""
+
+#. Translators: an instrument.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Buzuq"
+msgstr ""
+
+#. Translators: an instrument.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Drum kit"
+msgstr ""
+
+#. Translators: entries of the list of instruments.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Instrument"
+msgstr ""
+
+#. Translators: entries of the list of instruments.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "One of the General MIDI instruments"
+msgstr ""
+
+#. Translators: entries of the list of instruments.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Another plug-in"
+msgstr ""
+
+#. Translators: asks for a name.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Name of the bus"
+msgstr ""
+
+#. Translators: asks for a name.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Name of the folder"
+msgstr ""
+
+#. Translators: asks for a number.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "How many copies"
+msgstr ""
+
+#. Translators: asks for an interval.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Semitones, for example minus 2, or 0.5 for a quarter tone"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Speed in percent"
+msgstr ""
+
+#. Translators: asks for a place, like "5" or "5 3".
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Bar, or bar and beat"
+msgstr ""
+
+#. Translators: asks for a name.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Name of the marker"
+msgstr ""
+
+#. Translators: asks for a name.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Name of the region"
+msgstr ""
+
+#. Translators: a tempo or maqam begins at the cursor.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Only from the cursor on"
+msgstr ""
+
+#. Translators: asks for the tempo.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Beats per minute"
+msgstr ""
+
+#. Translators: asks for a time signature.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Metre from this bar on, like 10 8"
+msgstr ""
+
+#. Translators: asks for a length.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "How many beats"
+msgstr ""
+
+#. Translators: progress of the search for plug-ins.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "{done} of {total}, {name}"
+msgstr ""
+
+#. Translators: entries of the list of plug-in folders.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Add a folder"
+msgstr ""
+
+#. Translators: entries of the list of plug-in folders.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Remove {folder}"
+msgstr ""
+
+#. Translators: the first degree of the maqam.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Tonic"
+msgstr ""
+
+#. Translators: the first degree of the maqam.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "the usual one"
+msgstr ""
+
+#. Translators: title and fields of the window that makes a rhythm.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Rhythm"
+msgstr ""
+
+#. Translators: a large frame drum.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Daff"
+msgstr ""
+
+#. Translators: a large frame drum.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Fills"
+msgstr ""
+
+#. Translators: a large frame drum.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "every 4 cycles"
+msgstr ""
+
+#. Translators: a large frame drum.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "every 8 cycles"
+msgstr ""
+
+#. Translators: asks for the frequency of the note A.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Frequency of A in hertz"
+msgstr ""
+
+#. Translators: title and fields of the window for the sound device.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Output"
+msgstr ""
+
+#. Translators: title and fields of the window for the sound device.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Input"
+msgstr ""
+
+#. Translators: title and fields of the window for the sound device.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Samples per second"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Samples per block; fewer mean less delay but more risk of dropouts"
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Try exclusive mode, which silences your screen reader"
+msgstr ""
+
+#. Translators: the audio program needs no restart.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "The audio engine is running."
+msgstr ""
+
+#. Translators: the audio program is being started.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Starting the audio engine"
+msgstr ""
+
+#. Translators: notes are heard while editing, or not.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Notes are heard while editing"
+msgstr ""
+
+#. Translators: notes are heard while editing, or not.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Notes are silent while editing"
+msgstr ""
+
+#. Translators: marker names are spoken while playing, or not.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Markers are spoken while playing"
+msgstr ""
+
+#. Translators: marker names are spoken while playing, or not.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "Markers are not spoken while playing"
+msgstr ""
+
+#. Translators: help in the studio window; the braces hold key names.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"{where}. Up and Down go through the list, Tab goes to the other list. {new} "
+"adds a track, {rec} records, {play} plays or stops. Left and Right move the "
+"cursor by the grid. {notes} opens the notes of an item, {fx} the plug-ins. "
+"{find} searches all commands, {keys} lets every key explain itself."
+msgstr ""
+
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid "no key"
+msgstr ""
+
+#. Translators: asked when the last session ended badly.
+#: globalPlugins/maqamKeyboard/studio/window.py
+msgid ""
+"The studio did not close properly last time. Do you want to recover {name}?"
 msgstr ""
 
 #~ msgid "  Number keys 1 to 0 choose the maqam."

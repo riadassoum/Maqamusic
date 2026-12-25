@@ -16,7 +16,7 @@ addon_info = {
     "addon_description": (
         "Turn your keyboard into an Arabic maqam instrument — the modal, "
         "quarter-tone system of Middle Eastern (oriental) music — played and "
-        "spoken through NVDA, for blind musicians. Press NVDA+shift+m to start, "
+        "spoken through NVDA, for blind musicians. Press NVDA+shift+p to start, "
         "F1 for commands. Western players new to maqam: see the readme's guide "
         "to Arabic music."
     ),

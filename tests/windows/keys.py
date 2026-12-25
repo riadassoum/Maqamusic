@@ -49,7 +49,7 @@ _nvda_released = [0.0]
 
 
 def press(chord, hold=0.05):
-    """press("insert+shift+k") - modifiers down, key down, key up, modifiers up."""
+    """press("insert+shift+p") - modifiers down, key down, key up, modifiers up."""
     parts = chord.split("+")
     nvda = parts[0].lower() in ("insert", "numpadinsert", "capslock")
     if nvda:

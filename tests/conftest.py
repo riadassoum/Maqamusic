@@ -33,7 +33,7 @@ def plugin(env):
 @pytest.fixture
 def playing(env, plugin):
     """A GlobalPlugin in play mode, switched on through its real key command."""
-    env.chord("NVDA+shift+m")
+    env.chord("NVDA+shift+p")
     assert plugin.play_mode
     env.spoken.clear()
     return plugin

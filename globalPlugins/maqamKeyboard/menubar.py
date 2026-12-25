@@ -108,7 +108,7 @@ def build_menu_model(plugin, v3_enabled=False):
     # ---------- PERFORMANCE: everything about playing live ----------
     performance_menu = MenuItem(label=_("&Performance"), children=[
         MenuItem(label=_("Turn the maqam &keyboard on or off"), callback=call("script_togglePlayMode"),
-                 shortcut_hint="NVDA+Shift+M"),
+                 shortcut_hint="NVDA+Shift+P"),
         MenuItem(separator=True),
         MenuItem(label=_("&Demonstrate"), children=[
             MenuItem(label=_("Play the &scale up and down"), callback=call("script_playScale")),
