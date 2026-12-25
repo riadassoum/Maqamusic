@@ -125,6 +125,11 @@ def build_menu_model(plugin, v3_enabled=False):
             MenuItem(label=_("&Tap tempo (tap in rhythm)"), callback=call("script_tapTempo"),
                      shortcut_hint="NVDA+Shift+T"),
             MenuItem(separator=True),
+            MenuItem(label=_("&Next part of the style"), callback=call("script_nextStylePart"),
+                     shortcut_hint="NVDA+Alt+Shift+N"),
+            MenuItem(label=_("Style &ending"), callback=call("script_endStyle"),
+                     shortcut_hint="NVDA+Alt+Shift+E"),
+            MenuItem(separator=True),
             MenuItem(label=_("&Jam along — loop rhythm and drone to improvise over"), callback=v3call("script_toggleJamAlong"),
                      shortcut_hint="NVDA+Shift+U"),
         ]),
@@ -202,6 +207,9 @@ def build_menu_model(plugin, v3_enabled=False):
             MenuItem(label=_("Previous instrument ban&k (jump 10 back)"), callback=call("script_prevInstrumentBank")),
             MenuItem(label=_("&Announce the current instrument"), callback=call("script_announceInstrument")),
         ]),
+        # Translators: opens the window for sounds from Korg, Yamaha and other keyboards
+        MenuItem(label=_("&Load sounds from other keyboards..."),
+                 callback=call("script_loadSounds"), shortcut_hint="NVDA+Alt+Shift+K"),
         MenuItem(label=_("Sound &engine"), children=[
             MenuItem(label=_("&Switch sound engine (built-in, SoundFont, WebAudio)"), callback=call("script_switchEngine"),
                      shortcut_hint="NVDA+Shift+E"),

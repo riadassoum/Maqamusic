@@ -29,6 +29,10 @@ import maqamat  # noqa: E402
 import maqamtheory  # noqa: E402
 import menubar  # noqa: E402
 import score  # noqa: E402
+import sfzengine  # noqa: E402
+import soundlibrary  # noqa: E402
+import soundsdialog  # noqa: E402
+import sounds_help  # noqa: E402
 import trainer  # noqa: E402
 
 app = wx.App()
@@ -357,6 +361,144 @@ class Layers(Base):
             self.assertEqual(dlg.GetAffirmativeId(), wx.ID_OK)
             self.assertTrue(dlg.FindWindow(wx.ID_CANCEL))
             dlg.Destroy()
+
+
+class SoundsPlugin(object):
+    _style_parts, _session, bpm = "drums", None, 100
+
+    def __init__(self):
+        self._samplers = soundlibrary.SamplerGroup()
+        self.done, self.next_path = [], ""
+
+    def _msg(self, text, interrupt=None): spoken.append(text)
+    def _run_file_dialog(self, dlg):
+        dlg.Destroy()
+        return self.next_path
+    def _use_sampler(self, engine, path, name, kit): self.done.append((name, kit))
+    def _add_sampler(self, path, engine): self._samplers.add(path, engine)
+    def _phrase_for_preview(self): return [440.0]
+    def _use_style(self, style, parts): self.done.append((style.name, parts))
+    def _style_harmony(self): return 0, 0.0, "maj", False
+    def _with_studio(self, fn): fn(self)
+    def add_sampled(self, name, path): self.done.append(("studio", name))
+    def add_score(self, score, name): self.done.append(("score", len(score.tracks)))
+
+
+class LoadSounds(Base):
+    def setUp(self):
+        Base.setUp(self)
+        self.plugin = SoundsPlugin()
+        self.sets = sounds_help.FakeSets()
+        self.sounds = soundlibrary.Sounds(self.plugin, self.sets, sfzengine, tempfile.mkdtemp(),
+                                          wx.CallAfter, spoken.append)
+        self.open()
+
+    def open(self):
+        self.win = soundsdialog.LoadSoundsDialog(root, self.plugin, self.sounds)
+        self.ended = []
+        self.win.EndModal = lambda r: self.ended.append(r)
+        self.win.Show()
+        pump()
+
+    def load(self, name="Set.fke"):
+        self.plugin.next_path = "/sets/" + name
+        self.win.onFile(None)
+        self.settle()
+
+    def settle(self):
+        for _i in range(200):
+            pump(0.02)
+            if not self.sounds.worker.busy:
+                return pump(0.02)
+        self.fail("still busy")
+
+    def pick(self, name):
+        n = [i["name"] for _e, i in self.win._found].index(name)
+        self.win.list.SetSelection(n)
+
+    def test_named_and_empty(self):
+        self.assertNamed(self.win)
+        self.win.onUse(None)
+        self.assertIn("Load a file", spoken[-1])
+        self.win.onForget(None)
+        self.win.onFavourite(None)
+        accel = [c.GetLabel() for c in every(self.win) if "&" in c.GetLabel()]
+        letters = [t[t.index("&") + 1].lower() for t in accel]
+        self.assertEqual(len(letters), len(set(letters)), accel)
+
+    def test_load_search_and_use(self):
+        self.load()
+        self.assertIn("Loaded Set", spoken[-1])
+        self.assertIn("Cannot be used: 1", spoken[-1])
+        self.assertEqual(self.win.list.GetCount(), 5)
+        self.win.search.SetValue("ney")
+        pump()
+        self.assertEqual(self.win.list.GetCount(), 1)
+        self.win.onFavourite(None)
+        self.assertIn("favourite", self.win.list.GetString(0))
+        self.win.onUse(None)
+        self.settle()
+        self.assertEqual((self.plugin.done, self.ended), ([("Ney", False)], [wx.ID_OK]))
+        self.assertIn("now plays Ney", spoken[-1])
+
+    def test_refusals(self):
+        self.load("bad.fke")
+        self.assertIn("protected", spoken[-1])
+        self.load()
+        self.pick("Locked")
+        self.win.onUse(None)
+        self.assertIn("own memory", spoken[-1])
+        self.pick("Oud")
+        self.win.onLayer(None)
+        self.assertIn("no layers", spoken[-1])
+
+    def test_stop_and_close_while_loading(self):
+        self.load()
+        self.sets.gate = threading.Event()
+        self.plugin.next_path = "/sets/Set.fke"
+        self.win.onFile(None)
+        pump(0.1)
+        self.assertTrue(self.win.stopButton.IsEnabled())
+        self.win.onPreview(None)
+        self.assertIn("Still loading", spoken[-1])
+        self.sounds.worker.cancel()
+        self.settle()
+        self.assertEqual(spoken[-1], "Stopped.")
+        self.win.onFile(None)
+        pump(0.05)
+        self.win.finish(wx.ID_CANCEL)
+        self.win.Destroy()
+        self.settle()
+        self.assertFalse(self.sounds.worker.busy)
+
+    def test_style_and_studio(self):
+        self.load()
+        self.win.partsChoice.SetSelection(1)
+        self.win.onParts(None)
+        self.pick("Baladi")
+        self.win.onUse(None)
+        self.settle()
+        self.open()
+        self.pick("Baladi")
+        self.win.onStudio(None)
+        self.settle()
+        self.open()
+        self.pick("Oud")
+        self.win.onStudio(None)
+        self.settle()
+        self.assertEqual(self.plugin.done, [("Baladi", "bass"), ("score", 3), ("studio", "Oud")])
+
+    def test_preview_plays_nothing_else(self):
+        self.load()
+        self.pick("Oud")
+        self.win.onPreview(None)
+        self.settle()
+        self.assertEqual(self.plugin.done, [])
+        for _i in range(100):
+            if not self.sounds.previewing:
+                break
+            pump(0.02)
+        self.assertFalse(self.sounds.previewing)
 
 
 class Conversion(Base):

@@ -398,6 +398,19 @@ frame = window.open_studio(spoken.append, folder, link=link)
 s = frame.studio
 pump(until=lambda: s.project.tracks)
 expect(s.project.tracks and s.project.tracks[-1].name == "Precious", "recovered")
+import score as score_module  # noqa: E402
+import sounds_help  # noqa: E402
+import soundlibrary  # noqa: E402
+sampled = sounds_help.write_sfz(folder, "Oud")
+before = len(s.project.tracks)
+frame.when_begun(lambda: frame.add_sampled("Oud", sampled))
+pump(0.2)
+t = s.project.track(s.track_id)
+expect(t.name == "Oud" and t.instrument.desc["path"] == sampled, "a sampled track")
+s.undo()
+expect(len(s.project.tracks) == before, "undone")
+frame.add_score(soundlibrary.style_score(sounds_help.Style(), score_module)[0], "Baladi")
+expect(len(s.project.tracks) == before + 3, "a style as tracks: %d" % len(s.project.tracks))
 window.StudioFrame.ask_yes = lambda self, q, buttons=0: wx.ID_NO
 frame.Close()
 pump()

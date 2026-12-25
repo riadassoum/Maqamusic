@@ -1258,6 +1258,7 @@ class StudioFrame(wx.Frame):
         self._speak = speak
         self._timers = []
         self.config_dir = config_dir
+        self._begun, self._waiting = False, []
         self.studio = actions.Studio(
             link or lib("enginelink").get_link(), config_dir, say=self.speak, post=self.post,
             after=self.after, changed=self.refresh_soon)
@@ -2092,6 +2093,27 @@ class StudioFrame(wx.Frame):
                 self.studio.recover(path, original)
             else:
                 projectfile.Autosave.remove(path)
+        self._begun = True
+        waiting, self._waiting = self._waiting, []
+        for fn in waiting:
+            _guard(fn)()
+
+    def when_begun(self, fn):
+        """Run fn once the window has asked whatever it asks at the start."""
+        if self._begun:
+            fn()
+        else:
+            self._waiting.append(fn)
+
+    def add_sampled(self, name, path):
+        """A new track that plays an SFZ instrument."""
+        self.studio.add_track(name, dict(plugins.builtin("sampler"), path=path))
+        self.refresh()
+
+    def add_score(self, score, name):
+        """Tracks from a Score made elsewhere in the add-on."""
+        self.studio._import_score(score, name)
+        self.refresh()
 
     def _on_close(self, event):
         if event.CanVeto():

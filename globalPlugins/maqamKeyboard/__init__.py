@@ -152,6 +152,9 @@ try:
 except Exception:
     SFZ_ENGINE = None
 
+# keyboard sound sets (Korg, Yamaha and others): the library and what plays them
+import soundlibrary as SOUNDLIB
+
 try:
     import midiinput as MIDI_IN
 except Exception:
@@ -722,6 +725,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         'kb:NVDA+control+shift+t': 'script_generateTaqsim',
         'kb:NVDA+alt+shift+s': 'script_exportScala',
         'kb:NVDA+alt+shift+z': 'script_loadSFZ',
+        # sounds and styles from other keyboards
+        'kb:NVDA+alt+shift+k': 'script_loadSounds',
+        'kb:NVDA+alt+shift+n': 'script_nextStylePart',
+        'kb:NVDA+alt+shift+e': 'script_endStyle',
         # ---- studio: effects rack and native plug-ins ----
         'kb:NVDA+alt+shift+d': 'script_openStudio',
         'kb:NVDA+alt+shift+f': 'script_effectsRack',
@@ -816,6 +823,18 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # the optional SoundFont (sample-playback) engine is created lazily the
         # first time the user switches to it, so it costs nothing otherwise.
         self.sf_engine = None
+        self.sfz_engine = None        # the sampled instrument on the keys
+        self._sfz_active = False
+        self._sfz_name = self._sfz_path = ""
+        self._sfz_is_kit = False
+        self._samplers = SOUNDLIB.SamplerGroup()
+        self._samplers_wanted = False
+        self._layer_sound = ""        # the .sfz the layer being recorded is played on
+        self._sampler_lock = threading.Lock()
+        self._sounds = None           # behind the "Load sounds" window, once opened
+        self._style = None            # a keyboard style chosen as the rhythm
+        self._style_parts = "drums"
+        self._style_running = None    # the StylePlayer that is the rhythm now
         self._sf_engine_path = None   # which .sf2 the current engine loaded
         self._sf_active = False
         self.sf_program = _cfg("soundfontProgram", 0)
@@ -1040,6 +1059,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             except Exception:
                 pass
             self.sf_engine = None
+        if self._sounds is not None:
+            self._sounds.close()
+        sfz_output = getattr(self, "_sfz_output", None)
+        if sfz_output is not None:
+            try:
+                sfz_output.close()
+            except Exception:
+                pass
         if self.midi_in is not None:
             try:
                 self.midi_in.close()
@@ -1556,8 +1583,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # Percussion Kit: the keys play drums, not scale notes. Map the physical
         # (row, column) to a drum and hit it. Each drum is a one-shot, so there is
         # nothing to hold or release; we still record a marker to suppress repeat.
-        perc_idx = getattr(SYNTH, "PERCUSSION_INDEX", None)
-        if perc_idx is not None and self.instrument == perc_idx:
+        if self._playing_drum_kit():
             # row_oct is 0 (base) .. 2 (top); the layout uses the same rows/columns.
             # Holding Shift reaches a second bank of percussion and Alt a third, so
             # all ~68 drum sounds are playable across the three physical rows.
@@ -1577,8 +1603,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 # synthesised sound). We do NOT route these to the SoundFont engine
                 # even when one is loaded, so the kit sounds the same regardless of
                 # the current SoundFont and every key is its own drum.
+                # A kit from a loaded sound set answers on the same keys.
                 try:
-                    self.synth.play_drum(drum, velocity=vel)
+                    if self._sfz_active:
+                        self.sfz_engine.note_on(440.0 * 2 ** ((drum - 69) / 12.0),
+                                                velocity=vel, key=drum)
+                    else:
+                        self.synth.play_drum(drum, velocity=vel)
                 except Exception:
                     pass
                 if self.speak_notes:
@@ -2161,11 +2192,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
              "chooseIntonation nextIntonation compareIntonations"),
             (_("Instruments and sound:"),
              "nextInstrument prevInstrument nextInstrumentBank prevInstrumentBank "
-             "chooseInstrument announceInstrument switchEngine loadSFZ nativePlugins "
+             "chooseInstrument announceInstrument switchEngine loadSounds loadSFZ nativePlugins "
              "effectsRack toggleReverb toggleEcho volumeUp volumeDown octaveUp octaveDown "
              "toggleNoSustain toggleHoldPedal toggleSpeakNotes toggleMidiInput testSound"),
             (_("Rhythm, drone and tempo:"),
              "toggleRhythm nextRhythm chooseRhythm announceRhythm readRhythmBeats "
+             "nextStylePart endStyle "
              "toggleDrone toggleMetro tempoUp tempoDown tapTempo toggleJamAlong"),
             (_("Stopping, help and the menu:"),
              "stopSound panic stopAndExit resetAll help openMenu"),
@@ -3951,6 +3983,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._stop_session_playback()
             idx = sess.stop()
             if idx is not None:
+                sess.score.tracks[idx].sound = self._layer_sound
                 if self._layer_is_drums:
                     track = sess.score.tracks[idx]
                     track.is_percussion, track.channel = True, 9
@@ -4006,6 +4039,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         program = self._current_layer_program()
         inst_name = self._current_instrument_name()
         self._layer_is_drums = self._playing_drum_kit()
+        self._layer_sound = self._sfz_path if self._sfz_active else ""
         if sess.layer_count() == 0:
             sess.start_first_layer(name=_("Layer 1"), program=program)
             self._msg(_("Recording the first layer with {inst}. Play, then press again to keep it.").format(inst=inst_name))
@@ -4019,10 +4053,17 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 num=sess.layer_count() + 1, inst=inst_name))
 
     def _playing_drum_kit(self):
-        return self.instrument == getattr(SYNTH, "PERCUSSION_INDEX", None)
+        if self._sfz_active:
+            return self._sfz_is_kit
+        return (self.instrument == getattr(SYNTH, "PERCUSSION_INDEX", None)
+                and not getattr(self, "_vst_as_instrument", False))
 
     def _current_instrument_name(self):
         """The name of the instrument the keys play now."""
+        if getattr(self, "_vst_as_instrument", False) and getattr(self, "_vst_loaded_name", ""):
+            return self._vst_loaded_name
+        if self._sfz_active and self._sfz_name:
+            return self._sfz_name
         if (getattr(self, "_sf_active", False) and SF_ENGINE is not None
                 and not self._playing_drum_kit()):
             return SF_ENGINE.GM_NAMES[int(self.sf_program) % 128]
@@ -4265,6 +4306,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         kept = [t for i, t in enumerate(score.tracks) if i in audible]
         for new, old in zip(mixed.tracks, kept):
             new.channel, new.is_percussion = old.channel, old.is_percussion
+            new.sound = old.sound
         return mixed
 
     @script(description=_("Mixer: reset the selected layer to default volume and pan"))
@@ -4392,6 +4434,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         for new, old in zip(flat.tracks, source.tracks):
             new.name, new.program, new.pan = old.name, old.program, old.pan
             new.channel, new.is_percussion = old.channel, old.is_percussion
+            new.sound = old.sound
         return flat
 
     @script(description=_("Arrangement: more repeats"))
@@ -4565,6 +4608,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             _log_failure("the player did not stop")
         engine = getattr(player, "engine", None)
+        engine = SOUNDLIB.base_engine(engine)
         if engine is self.sf_engine and engine is not None:
             try:
                 engine.stop_all()
@@ -4576,6 +4620,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         """Give the engine back to the live keyboard: its short, quick queue
         instead of the deep one files use, and the instrument the player chose
         instead of the last one the file used."""
+        engine = SOUNDLIB.base_engine(engine)
         if engine is None:
             return
         try:
@@ -4638,6 +4683,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 engine = None
         if engine is None:
             engine = self._make_engine()
+        # parts that have a sound of their own from a loaded set
+        source = score
+        score, engine = SOUNDLIB.LayerEngine.dress(score, engine, self._samplers,
+                                                   self._copy_score)
+        if isinstance(engine, SOUNDLIB.LayerEngine):
+            self._ensure_sampler_output()
         # tell the SoundFont engine it is now streaming a file, so it uses its
         # deep, glitch-proof output queue (more latency, but file playback is
         # scheduled ahead so that latency is inaudible). Live keyboard play leaves
@@ -4669,7 +4720,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         player.on_finished = _finished
         if on_started is not None:
             player.on_started = on_started
-        self._playing_score = score
+        self._playing_score = source
         self._session_player = player
         try:
             player.play(score)
@@ -5180,11 +5231,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     # Translators: input help for the command that opens the studio
     @script(description=_("Opens the Maqamusic studio: a multitrack recorder and plug-in workstation"))
     def script_openStudio(self, gesture):
+        self._with_studio(None)
+
+    def _with_studio(self, fn):
+        """Open the studio, or bring it forward, and hand its window to fn."""
+        def _open(window):
+            frame = window.open_studio(
+                speak=self._msg, config_dir=os.path.join(_CONFIG_DIR, "maqamKeyboard"),
+                play_state=None)
+            if fn is not None:
+                frame.when_begun(lambda: fn(frame))
         try:
             from .studio import window as studio_window
-            wx.CallAfter(studio_window.open_studio, speak=self._msg,
-                         config_dir=os.path.join(_CONFIG_DIR, "maqamKeyboard"),
-                         play_state=None)
+            wx.CallAfter(_open, studio_window)
         except Exception:
             _log_failure("the studio could not be loaded")
             # Translators: the studio window could not be opened
@@ -5233,10 +5292,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 out.set_master_rack(rack)
             except Exception:
                 pass
-        sfz = getattr(self, "sfz_engine", None)
-        if sfz is not None and eng is not None and out is None:
+        if self._samplers_wanted and eng is not None and out is None:
             try:
-                eng.set_external_render(sfz.render)
+                eng.set_external_render(self._samplers.render)
             except Exception:
                 pass
 
@@ -5502,11 +5560,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 br.all_notes_off(self._vst_loaded)
             except Exception:
                 pass
-        if getattr(self, "sfz_engine", None) is not None:
-            try:
-                self.sfz_engine.stop_all()
-            except Exception:
-                pass
+        if self._sounds is not None:
+            self._sounds.stop_preview()
+        try:
+            self._samplers.stop_all()
+        except Exception:
+            pass
 
     def _in_background(self, work, failed=None):
         """Run work() on its own thread. If it raises, speak `failed`."""
@@ -6557,6 +6616,151 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         t.daemon = True
         t.start()
 
+    # ---------- sampled instruments: SFZ files and other keyboards' sounds ----------
+
+    def _ensure_sampler_output(self):
+        """Give the sampled instruments a way out. They share the SoundFont
+        engine's output, or get one of their own. Never on the main thread at
+        first use: opening an output takes a moment. Raises RuntimeError."""
+        with self._sampler_lock:
+            first, self._samplers_wanted = not self._samplers_wanted, True
+            if self.sf_engine is None and getattr(self, "_sfz_output", None) is None:
+                if not first or not self._ensure_sf_engine():
+                    out = SFZ_ENGINE.SFZOutput(self._samplers)
+                    if not out.start():
+                        self._samplers_wanted = False
+                        raise RuntimeError(out.last_error or _("unknown error"))
+                    out.set_master(getattr(self, "master_volume", 0.8))
+                    self._sfz_output = out
+            self._attach_sound_hooks()
+
+    def _add_sampler(self, path, engine):
+        """Let a sampled instrument sound, and drop those out of use."""
+        layers = self._session.score.tracks if self._session is not None else ()
+        self._samplers.keep_only([self._sfz_path, self._layer_sound, path] +
+                                 [t.sound for t in layers])
+        self._samplers.add(path, engine)
+        self._ensure_sampler_output()
+
+    def _use_sampler(self, engine, path, name, kit):
+        """Put a sampled instrument on the keyboard."""
+        self._add_sampler(path, engine)
+        self._release_all_held()
+        self.sfz_engine = engine
+        self._sfz_path, self._sfz_name, self._sfz_is_kit = path, name, kit
+        self._sfz_active = True
+        self._sf_active = False
+        self._vst_as_instrument = False
+
+    def _give_layer_sound(self, index, path, engine, name):
+        track = self._session.score.tracks[index]
+        track.sound = path          # first, or it would count as out of use
+        self._add_sampler(path, engine)
+
+    def _phrase_for_preview(self):
+        """The first five notes of the maqam, as the keys would play them."""
+        m = MAQ.MAQAMS[self.maqam]
+        return [MAQ.freq_for(m, col, 1, self.transpose, 0, self.cur_lower, self.cur_upper,
+                             self.cur_join, self.intonation) for col in range(5)]
+
+    def _style_player(self, style, parts, stop, tempo=None, on_end=None):
+        """A keyboard style, tuned to the tonic, on the General MIDI sounds."""
+        engine = None
+        if self._sf_active or getattr(self, "soundfont_for_midi", True):
+            if self._ensure_sf_engine():
+                engine = self.sf_engine
+        if engine is None:
+            engine = _BuiltinEngine(self.synth)
+        a4 = MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR
+        sink = SOUNDLIB.StyleSink(engine, lambda: getattr(self, "rhythm_volume", 0.7), a4)
+        return SOUNDLIB.StylePlayer(style, sink, tempo or (lambda: self.bpm),
+                                    self._style_harmony, parts=parts, on_end=on_end, stop=stop)
+
+    def _style_harmony(self):
+        """What a style should play now: (root 0..11, cents, chord, drop the third?)."""
+        key, cents = self._freq_to_key_cents(self._tonic_freq())
+        chord, drop = SOUNDLIB.chord_of(MAQ.tuned_degrees(
+            MAQ.MAQAMS[self.maqam], self.intonation, self.cur_lower, self.cur_upper,
+            self.cur_join))
+        return key % 12, cents, chord, drop
+
+    def _use_style(self, style, parts):
+        """Make a style the rhythm accompaniment and start it."""
+        self._style, self._style_parts = style, parts
+        if not self._tempo_fixed():
+            self.bpm = int(round(max(40, min(240, style.tempo))))
+        self.iqa_on = True
+        self._start_iqa()
+
+    def _tempo_fixed(self):
+        return self._session is not None and self._session.tempo_locked
+
+    def _rhythm_name(self):
+        return self._style.name if self._style is not None else IQ.IQAAT[self.iqa_index]["n"]
+
+    def _ensure_sounds(self):
+        """The library of loaded sound sets, or None if this copy cannot read them."""
+        if self._sounds is None:
+            try:
+                from . import soundsets
+                self._sounds = SOUNDLIB.Sounds(
+                    self, soundsets, SFZ_ENGINE, os.path.join(_CONFIG_DIR, "maqamKeyboard"),
+                    self._on_main, self._msg)
+            except Exception:
+                _log_failure("the sound sets could not be loaded")
+        return self._sounds
+
+    @script(description=_("Load sounds, drum kits and styles from other keyboards (Korg, Yamaha and more)"))
+    def script_loadSounds(self, gesture):
+        if not (_HAVE_GUI and wx is not None):
+            return
+
+        def _open():
+            sounds = self._ensure_sounds()
+            if sounds is None:
+                # Translators: the part that reads other keyboards' sounds is missing
+                self._msg(_("Loading sounds is not available in this copy of the add-on."))
+                return
+            try:
+                from . import soundsdialog
+                self._run_tracked_dialog(soundsdialog.LoadSoundsDialog(gui.mainFrame, self, sounds))
+            except Exception:
+                _log_failure("the Load sounds window did not open")
+                # Translators: spoken when the window cannot be opened
+                self._msg(_("Could not open the sounds window."))
+        wx.CallAfter(_open)
+
+    @script(description=_("Style accompaniment: the next variation, with its fill"))
+    def script_nextStylePart(self, gesture):
+        player = self._style_running
+        if player is None or not self.iqa_on:
+            # Translators: a command for styles was used while none is playing
+            self._msg(_("No style is playing."))
+            return
+        self._msg(player.next_part().name)
+
+    @script(description=_("Style accompaniment: play the ending and stop"))
+    def script_endStyle(self, gesture):
+        player = self._style_running
+        if player is None or not self.iqa_on:
+            self._msg(_("No style is playing."))
+        elif player.finish():
+            # Translators: the style goes to its ending
+            self._msg(_("Ending"))
+        else:
+            # Translators: the style has no ending, so it stops after this part
+            self._msg(_("The style stops after this part."))
+
+    def _style_over(self, player):
+        """A style came to its end by itself, or broke. On its own thread."""
+        if self._style_running is not player:
+            return
+        self._style_running = None
+        self.iqa_on = False
+        if player.error is not None:
+            # Translators: a style had to stop; reason is technical
+            self._msg(_("The style stopped: {reason}").format(reason=player.error))
+
     @script(description=_("Load an SFZ multisample instrument to play from the keyboard"))
     def script_loadSFZ(self, gesture):
         if SFZ_ENGINE is None:
@@ -6587,31 +6791,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 except Exception as e:
                     self._msg(_("Could not load that SFZ: {why}").format(why=e))
                     return
-                # the SFZ engine shares the SoundFont engine's audio device, so the
-                # SoundFont engine must be running to pump its audio.
-                if self.sf_engine is None:
-                    self._ensure_sf_engine()
-                self._release_all_held()
-                old_out = getattr(self, "_sfz_output", None)
-                self._sfz_output = None
-                self.sfz_engine = eng
-                if old_out is not None:
-                    old_out.close()
-                if self.sf_engine is None:
-                    # no SoundFont engine to share: open an output of its own
-                    out = SFZ_ENGINE.SFZOutput(eng)
-                    if not out.start():
-                        self.sfz_engine = None
-                        self._sfz_active = False
-                        self._msg(_("Could not load that SFZ: {why}").format(
-                            why=out.last_error or _("unknown error")))
-                        return
-                    out.set_master(getattr(self, "master_volume", 0.8))
-                    self._sfz_output = out
-                self._attach_sound_hooks()
-                self._sfz_active = True
-                self._sf_active = False   # SFZ takes over the keyboard
-                self._vst_as_instrument = False
+                try:
+                    self._use_sampler(eng, path, eng.inst.name, False)
+                except RuntimeError as e:
+                    self._msg(_("Could not load that SFZ: {why}").format(why=e))
+                    return
                 self._msg(_("Loaded SFZ instrument {name} with {n} regions. Play "
                             "it from the maqam keyboard.").format(
                             name=eng.inst.name, n=eng.inst.region_count()))
@@ -7851,12 +8035,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     @script(description=_("Announce the current instrument"))
     def script_announceInstrument(self, gesture):
-        self._msg(SYNTH.INSTRUMENTS[self.instrument]["n"])
+        self._msg(self._current_instrument_name())
 
     @script(description=_("Announce the current rhythm"))
     def script_announceRhythm(self, gesture):
         state = _("on") if self.iqa_on else _("off")
-        self._msg(_("Rhythm {n}, {state}").format(n=IQ.IQAAT[self.iqa_index]["n"], state=state))
+        self._msg(_("Rhythm {n}, {state}").format(n=self._rhythm_name(), state=state))
 
     @script(description=_("Jump to the first maqam (Rast)"))
     def script_firstMaqam(self, gesture):
@@ -7874,6 +8058,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.hold_pedal = False
         self.bpm = 100
         self.iqa_index = 0
+        self._style = None
+        self._sfz_active = False
         self._set_intonation("24tet", say=False)
         self._msg(_("Reset to Rast, Qanun, defaults"))
 
@@ -8145,13 +8331,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             # Translators: part of "where am I": whose quarter tones are played
             parts.append(_("intonation {name}").format(name=MAQ.intonation_name(self.intonation)))
         if self.iqa_on:
-            parts.append(_("rhythm {r}").format(r=IQ.IQAAT[self.iqa_index]["n"]))
+            parts.append(_("rhythm {r}").format(r=self._rhythm_name()))
         self._msg(", ".join(parts))
 
     # ---------- rhythm engine ----------
 
     def _select_iqa(self, i):
         self.iqa_index = i % len(IQ.IQAAT)
+        self._style = None          # choosing a rhythm puts the style away
         self._msg(_("Rhythm {n}").format(n=IQ.IQAAT[self.iqa_index]["n"]))
         if self.iqa_on:
             self._restart_iqa()
@@ -8160,7 +8347,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.iqa_on = not self.iqa_on
         if self.iqa_on:
             self._start_iqa()
-            self._msg(_("Rhythm {n} on").format(n=IQ.IQAAT[self.iqa_index]["n"]))
+            self._msg(_("Rhythm {n} on").format(n=self._rhythm_name()))
         else:
             self.iqa_stop.set()
             self._msg(_("Rhythm off"))
@@ -8187,6 +8374,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # brought back to life by the new one's start
         self.iqa_stop.set()
         self.iqa_stop = stop = threading.Event()
+        self._style_running = None
+        if self._style is not None:
+            style, parts = self._style, self._style_parts
+
+            def begin():
+                # On a thread: the SoundFont may have to be loaded first.
+                player = self._style_player(style, parts, stop, on_end=self._style_over)
+                if self.iqa_stop is stop and not stop.is_set():
+                    self._style_running = player
+                    if not player.start():
+                        self._style_over(player)
+            self._in_background(begin, _("Could not play that style."))
+            return
         self.iqa_thread = threading.Thread(target=self._iqa_loop, args=(stop,))
         self.iqa_thread.daemon = True
         self.iqa_thread.start()

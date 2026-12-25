@@ -82,6 +82,26 @@ def test_a_rendered_quarter_tone_is_a_quarter_tone(bench, tmp_path):
     assert any("2 files rendered" in x and "LUFS" in x for x in bench.said)
 
 
+def test_a_sound_of_another_keyboard_plays_quarter_tones(bench, tmp_path):
+    """The .sfz a Korg sound is turned into, on a studio track."""
+    from test_soundsets_core import kmp, ksf, soundsets
+    folder = tmp_path / "Oud"
+    folder.mkdir()
+    (folder / "A.KSF").write_bytes(ksf("low"))
+    (folder / "OUD.KMP").write_bytes(kmp("Oud", [(69, 127, 0, 0, "A.KSF")]))
+    opened = soundsets.open(str(folder))
+    path = opened.export_sfz(opened.items[0], folder=str(tmp_path))
+    s = bench.studio
+    s.add_track("Oud", dict(plugins.builtin("sampler"), path=path))
+    c = model.Clip(model.Take("midi"), 0.0, 4.0)
+    c.take.notes = [model.Note(0, 4, 64, -50, 0.8)]
+    s.project.track(s.track_id).clips.append(c)
+    s.history.commit("test")
+    out = str(tmp_path / "oud.wav")
+    render(bench, out)
+    quarter_tone(bench, out)
+
+
 def test_freeze_sounds_the_same(bench, tmp_path):
     s = bench.studio
     held(s)

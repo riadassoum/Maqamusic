@@ -117,7 +117,7 @@ class Track(object):
     """A sequence of notes plus its instrument and name. Roughly a MIDI track or
     a staff in notation."""
     __slots__ = ("name", "program", "channel", "notes", "is_percussion", "pan",
-                 "bank")
+                 "bank", "sound")
 
     def __init__(self, name="", program=0, channel=0, is_percussion=False):
         self.name = name
@@ -127,6 +127,7 @@ class Track(object):
         self.is_percussion = bool(is_percussion)
         self.pan = 0.0                   # stereo pan -1..+1 (CC10); 0 = centre
         self.bank = 0                    # bank select (CC0) chosen with program
+        self.sound = ""                  # a sampled instrument (.sfz) instead of program
 
     def add(self, note):
         self.notes.append(note)
