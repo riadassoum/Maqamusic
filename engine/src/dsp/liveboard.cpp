@@ -66,6 +66,12 @@ struct Fluid {
         bindTo(soundsOff, "fluid_synth_all_sounds_off"); bindTo(notesOff, "fluid_synth_all_notes_off");
         bindTo(bend, "fluid_synth_pitch_bend"); bindTo(sens, "fluid_synth_pitch_wheel_sens"); bindTo(reset, "fluid_synth_system_reset");
         bindTo(write, "fluid_synth_write_float");
+        // Its Windows build prints warnings to stdout, which is our line to the
+        // add-on. Nobody would read them, so it says nothing.
+        void* (*setLog)(int, void*, void*) = nullptr;
+        void* q = get("fluid_set_log_function");
+        memcpy(&setLog, &q, sizeof q);
+        if (setLog) for (int level = 0; level < 5; ++level) setLog(level, nullptr, nullptr);
         return ok;
     }
 };
