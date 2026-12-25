@@ -178,6 +178,7 @@ TEST(states_and_texts_round_trip) {
         Rng g;
         for (auto& q : a.p->params()) {
             CHECK(!q.name.empty() && !q.id.empty());
+            if (q.readOnly) continue;
             double v = g.unipolar();
             if (q.steps) v = std::round(v * q.steps) / q.steps;
             a.p->setParam(q.index, v);
@@ -306,4 +307,77 @@ TEST(delay_times) {
     auto o = b.run(in);
     CHECK(o.l[0] == 1 && o.l[12000] == 1);
     CHECK(o.l[24000] > 0.3 && o.l[24000] < 0.51 && std::fabs(o.l[11999]) < 1e-6);
+}
+
+TEST(saturator_is_aligned_and_clean) {
+    Box b("saturator");
+    b.set("mix", "50"); b.set("drive", "0"); b.set("bias", "0"); b.set("output", "0"); b.set("tone", "20000");
+    b.p->prepare(48000, 1024, *new std::string);
+    auto in = tone(1000, 0.05, 0.5);
+    auto o = b.run(in);
+    size_t L = (size_t)b.p->latency();
+    double w = 0;
+    for (size_t i = 5000; i + L < 24000; ++i) w = std::max(w, (double)std::fabs(o.l[i + L] - in.l[i]));
+    CHECK(w < 0.001);
+    // Driven hard at 9 kHz the third harmonic folds back; oversampling keeps it down.
+    b.set("mix", "100"); b.set("drive", "20");
+    o = b.run(tone(9000, 0.5, 1));
+    auto level = [&](double hz) { double re = 0, im = 0; for (size_t i = 24000; i < 48000; ++i) { re += o.l[i] * std::cos(2 * kPi * hz * (double)i / 48000); im += o.l[i] * std::sin(2 * kPi * hz * (double)i / 48000); } return std::sqrt(re * re + im * im) / 12000; };
+    CHECK(20 * std::log10(level(21000) / level(9000)) < -40);        // 27 kHz folded
+    CHECK(20 * std::log10(level(3000) / level(9000)) < -40);         // 45 kHz folded
+}
+
+TEST(pitch_shift_is_exact) {
+    for (double cents : {50.0, -50.0, 700.0, -1200.0, 133.0}) {
+        Box b("pitchshift");
+        b.set("semitones", spokenNumber(std::trunc(cents / 100)));
+        b.set("cents", spokenNumber(cents - 100 * std::trunc(cents / 100)));
+        for (double hz : {220.0, 441.7}) {
+            auto o = b.run(tone(hz, 0.5, 2));
+            double want = hz * centsToRatio(cents), c = centsBetween(measureHz(o.l, 20000, 90000, 48000, want), want);
+            if (std::fabs(c) > 1) failTest(__FILE__, __LINE__, "shift of " + std::to_string(cents) + " at " + std::to_string(hz) + " Hz is off by " + std::to_string(c));
+            NEAR(dbOf(o.l, 20000, 90000), dbOf(tone(hz, 0.5, 1).l, 0, 48000), 1.5);
+        }
+    }
+    Box b("pitchshift");
+    auto in = tone(500, 0.4, 0.5);
+    auto o = b.run(in);
+    double w = 0;
+    for (size_t i = 5000; i + 2048 < in.l.size(); ++i) w = std::max(w, (double)std::fabs(o.l[i + 2048] - in.l[i]));
+    CHECK(w < 1e-3);                                                  // no change means no change, latency() late
+}
+
+TEST(tuner_reads) {
+    Box b("tuner");
+    b.run(tone(keyToHz(64, -48), 0.3, 1));
+    uint32_t n = b.index("note"), d = b.index("deviation"), f = b.index("frequency");
+    CHECK(b.p->paramText(n, b.p->getParam(n)) == "E 4");
+    CHECK(b.p->paramText(d, b.p->getParam(d)) == "48 cents flat");
+    CHECK(b.p->paramText(f, b.p->getParam(f)).substr(0, 5) == "320.6");
+    b.run(0.5);
+    CHECK(b.p->paramText(n, b.p->getParam(n)) == "no clear note");
+}
+
+TEST(sampler_plays_wav_and_sfz) {
+    std::vector<float> x(48000);
+    for (size_t i = 0; i < x.size(); ++i) x[i] = (float)(0.4 * std::sin(2 * kPi * 440 * (double)i / 44100));
+    writeWav(tempFile("a 4.wav"), x, 44100);
+    std::string sfz = tempFile("i.sfz"), err;
+    FILE* f = openUtf8(sfz, "wb");
+    fputs("// test\n<control> default_path=\n<global> ampeg_release=0.1\n<group> lokey=c1 hikey=g9 pitch_keycenter=a4\n<region> sample=mqtest-a 4.wav loop_mode=loop_continuous loop_start=4410 loop_end=44099 hivel=63 volume=-6\n<region> sample=mqtest-a 4.wav lovel=64 loop_mode=loop_sustain loop_start=0 loop_end=44099\n<region> sample=missing.wav key=20\n", f);
+    fclose(f);
+    for (int k = 0; k < 2; ++k) {
+        Box b("sampler");
+        auto* p = dynamic_cast<Builtin*>(b.p.get());
+        CHECK(p->setFile(k ? sfz : tempFile("a 4.wav"), err));
+        if (!k) { b.set("root", "69"); b.set("loop", "Loop"); }
+        b.on(64, 50, 1);
+        auto o = b.run(2.0);
+        NEAR(centsBetween(measureHz(o.l, 4800, 90000, 48000, keyToHz(64, 50)), keyToHz(64, 50)), 0, 0.5);
+        b.off(64);
+        b.run(1.0);
+        CHECK(dbOf(b.run(0.1).l, 0, 4800) < -80);
+    }
+    Box b("sampler");
+    CHECK(!dynamic_cast<Builtin*>(b.p.get())->setFile("/no/such/file.wav", err) && !err.empty());
 }

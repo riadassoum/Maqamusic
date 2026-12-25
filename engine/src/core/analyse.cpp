@@ -24,6 +24,12 @@ static double yin(const float* x, int n, double rate) {
     return 0;
 }
 
+double pitchOf(const float* x, int n, double rate) {
+    float pk = 0;
+    for (int i = 0; i < n; ++i) pk = std::max(pk, std::fabs(x[i]));
+    return pk < 1e-4f ? 0 : yin(x, n, rate);
+}
+
 Analysis analyseAudio(const std::vector<float>& x, double rate, double silenceDb) {
     Analysis r;
     float peak = 0;

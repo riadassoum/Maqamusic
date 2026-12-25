@@ -11,5 +11,7 @@ struct Analysis {
     double hz = 0;       // median pitch, 0 when none was found
     double peakDb = -150;
 };
+// Fundamental of a short window, 0 when there is none; for 55 to 1600 Hz.
+double pitchOf(const float* x, int n, double rate);
 Analysis analyseAudio(const std::vector<float>& mono, double rate, double silenceDb);
 }

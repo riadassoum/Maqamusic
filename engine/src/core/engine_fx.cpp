@@ -203,7 +203,8 @@ json Engine::fxState(const json& p) {
     IPlugin& q = *e->rt->plug;
     if (jget(p, "data").is_string()) {
         // A built-in may exchange its samples here, so it must not be playing.
-        bool own = q.desc().format == "builtin" && !render_;
+        bool own = q.desc().format == "builtin";
+        if (own) requireIdle();
         if (own) proc_->suspend(true);
         bool ok = b64decode(jstr(p, "data"), b) && q.loadState(b.data(), b.size());
         if (own) proc_->suspend(false);

@@ -3,7 +3,10 @@ namespace mq {
 namespace {
 struct Entry { const char* uid; std::unique_ptr<Builtin> (*make)(); };
 const Entry kAll[] = {
-    {"soundfont", makeSoundFont}, {"eq", makeEq}, {"compressor", makeCompressor}, {"limiter", makeLimiter}, {"reverb", makeReverb}, {"delay", makeDelay},
+    {"soundfont", makeSoundFont}, {"sampler", makeSampler}, {"analog", makeAnalog}, {"pluck", makePluck}, {"percussion", makePercussion},
+    {"eq", makeEq}, {"compressor", makeCompressor}, {"gate", makeGate}, {"limiter", makeLimiter}, {"reverb", makeReverb}, {"delay", makeDelay},
+    {"chorus", makeChorus}, {"flanger", makeFlanger}, {"phaser", makePhaser}, {"saturator", makeSaturator}, {"stereo", makeStereo},
+    {"pitchshift", makePitchShift}, {"tuner", makeTuner},
 };
 }  // namespace
 std::unique_ptr<IPlugin> createBuiltin(const std::string& uid, std::string& err) {

@@ -437,3 +437,18 @@ TEST(big_project_syncs_quickly) {
     CHECK(all < 8 && one < 0.3 && tempo < 1.5);
 #endif
 }
+
+TEST(preset_change_during_render_keeps_the_note) {
+    Rig r;
+    r.call("track.put", midiTrack("t", json::array({note(0, 30, 60)})));
+    addFx(r, "t", "s", "soundfont", "builtin");
+    r.call("fx.preset", {{"fx", "s"}, {"index", 16}});
+    std::string f = tempFile("preset.wav");
+    r.call("render.start", {{"file", f}, {"from", 0}, {"to", 30}, {"format", "wav32f"}});
+    for (int i = 0; i < 40; ++i) { r.call("fx.preset", {{"fx", "s"}, {"index", 17 + i % 3}}); r.call("fx.presets", {{"fx", "s"}}); std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
+    CHECK(r.waitEvent("render.done")["job"].get<int>() > 0);
+    std::vector<float> x;
+    int ch; double sr; std::string err;
+    CHECK(loadAudio(f, x, ch, sr, err));
+    for (int s = 0; s < 14; ++s) CHECK(rms(x, (size_t)s * 96000, (size_t)(s + 1) * 96000) > 0.003);
+}
