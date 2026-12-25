@@ -54,12 +54,11 @@ struct Lane {
 
 struct FxRt {
     std::string id;
-    std::unique_ptr<IPlugin> plug;
+    std::shared_ptr<IPlugin> plug;           // destroyed on the main thread only
     std::atomic<bool> bypass{false}, dead{false}, bad{false};
     bool instrument = false;
     std::atomic<bool> bendAsCc{false};
     // audio thread only
-    DelayLine dry;
     Ramp wet;
     bool fresh = true;
 };
@@ -104,7 +103,7 @@ struct TrackRt {
     bool fresh = true;
 };
 
-struct SnapFx { std::shared_ptr<FxRt> rt; int latency; int latencyBefore; std::vector<int> lanes; };
+struct SnapFx { std::shared_ptr<FxRt> rt; std::shared_ptr<DelayLine> dry; int latency; int latencyBefore; std::vector<int> lanes; };
 struct SnapEdge { int src; std::shared_ptr<SendRt> rt; int delay; bool pre, sidechain; int lane; };  // lane: index into the source's lanes, or -1
 struct SnapNode {
     std::shared_ptr<TrackRt> rt;
@@ -136,7 +135,7 @@ struct Command {
     enum Type : uint8_t { Play, Stop, Pause, Locate, NoteOn, NoteOff, Bend, Cc, Panic, ResetLoudness } type = Stop;
     int64_t pos = 0, countInFrom = 0;       // Play: the clock starts at countInFrom, content enters at pos
     bool record = false;
-    int64_t punchIn = INT64_MIN, punchOut = INT64_MAX;
+    int64_t punchIn = INT64_MIN, punchOut = INT64_MAX, stopAt = INT64_MAX;
     uint32_t track = 0;
     int32_t voice = 0;
     int16_t key = 0, cc = 0;
@@ -247,7 +246,7 @@ private:
     double posBeat_ = 0;
     PlayState state_ = PlayState::Stopped;
     bool record_ = false, inPass_ = false;
-    int64_t punchIn_ = 0, punchOut_ = INT64_MAX;
+    int64_t punchIn_ = 0, punchOut_ = INT64_MAX, stopAt_ = INT64_MAX;
     std::vector<Hist> hist_;
     size_t histCount_ = 0;                   // entries ever written; the newest is at (count - 1) % kHist
     int segN_ = 0;
