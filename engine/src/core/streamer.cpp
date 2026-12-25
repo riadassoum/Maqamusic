@@ -75,7 +75,7 @@ void Streamer::run() {
         };
         int64_t half = (int64_t)(pl->rate / 2), pos = proc_.position();
         if (hintLeft_.load() > 0) { --hintLeft_; for (int k = 0; k < 6; ++k) slice(hint_ + k * half, hint_ + (k + 1) * half); }
-        for (int k = 0; k < 6; ++k) {
+        for (int k = 0; k < 6 && pos != INT64_MIN; ++k) {       // no position yet before the first play
             slice(k ? pos + k * half : pos - half / 4, pos + (k + 1) * half);
             if (pl->loop && k < 3) slice(pl->loopStart + k * half, pl->loopStart + (k + 1) * half);
         }
