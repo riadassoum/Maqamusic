@@ -43,6 +43,9 @@ void Streamer::prime(int64_t pos, double seconds) {
     for (auto& s : pl->seqs)
         for (auto& c : s->clips)
             pages(c, pos, pos + (int64_t)(seconds * pl->rate), [&](int64_t i) { c.src->loadPage(i); });
+    hint_ = pos;
+    hintLeft_ = 40;
+    cv_.notify_all();
 }
 
 void Streamer::run() {
@@ -50,7 +53,7 @@ void Streamer::run() {
         std::shared_ptr<const Plan> pl;
         {
             std::unique_lock<std::mutex> g(m_);
-            bool busy = proc_.state() != PlayState::Stopped && proc_.state() != PlayState::Paused;
+            bool busy = hintLeft_.load() > 0 || (proc_.state() != PlayState::Stopped && proc_.state() != PlayState::Paused);
             cv_.wait_for(g, std::chrono::milliseconds(busy ? 15 : 100));
             if (quit_) return;
             pl = plan_;
@@ -70,7 +73,8 @@ void Streamer::run() {
                         if (!c.src->page(i)) c.src->loadPage(i);
                     });
         };
-        int64_t pos = proc_.position(), half = (int64_t)(pl->rate / 2);
+        int64_t half = (int64_t)(pl->rate / 2), pos = proc_.position();
+        if (hintLeft_.load() > 0) { --hintLeft_; for (int k = 0; k < 6; ++k) slice(hint_ + k * half, hint_ + (k + 1) * half); }
         for (int k = 0; k < 6; ++k) {
             slice(k ? pos + k * half : pos - half / 4, pos + (k + 1) * half);
             if (pl->loop && k < 3) slice(pl->loopStart + k * half, pl->loopStart + (k + 1) * half);

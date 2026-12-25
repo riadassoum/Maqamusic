@@ -6,6 +6,8 @@
 
 namespace mq {
 
+std::unique_ptr<IPlugin> (*gTestPlugin)(const PluginDesc&) = nullptr;
+
 std::shared_ptr<FxEntry> Engine::fx(const json& p) {
     std::string id = jstr(p, "fx");
     auto it = fx_.find(id);
@@ -58,6 +60,8 @@ json Engine::fxAdd(const json& p) {
         auto u = createBuiltin(d.uid, err);
         if (u && !d.path.empty()) if (auto* b = dynamic_cast<Builtin*>(u.get())) if (b->takesFile() && !b->setFile(d.path, err)) throw ApiError{"load_failed", err};
         plug = std::move(u);
+    } else if (d.format == "test" && gTestPlugin) {
+        plug = gTestPlugin(d);
     } else {
         plug = createPlugin(d, jbool(p, "isolated", false), err);
     }

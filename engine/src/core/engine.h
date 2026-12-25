@@ -69,7 +69,11 @@ struct TrackDef {
     std::shared_ptr<const TrackSeq> seq;                 // compiled; null = to do
     std::shared_ptr<const std::vector<Lane>> clanes;
     std::vector<std::string> warnings;
+    uint64_t routed = 0;                                 // when its routing last changed: the later change loses a circle
 };
+
+// Makes plug-ins of format "test"; set by the tests only.
+extern std::unique_ptr<IPlugin> (*gTestPlugin)(const PluginDesc&);
 
 class Streamer;
 class Recorder;
@@ -159,7 +163,7 @@ private:
     std::vector<TempoPoint> tempoDef_;
     std::vector<MeterPoint> meterDef_;
     TempoMap tempo_;
-    uint64_t tempoGen_ = 1, seqGen_ = 1;
+    uint64_t tempoGen_ = 1, seqGen_ = 1, routeGen_ = 0;
     bool loopOn_ = false;
     double loopStart_ = 0, loopEnd_ = 0, a4_ = 440;
     Metronome metro_;

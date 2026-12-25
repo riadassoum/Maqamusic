@@ -36,8 +36,9 @@ class ZoneSynth {
 public:
     static constexpr int kVoices = 96;
     void prepare(double sr);
-    // Audio thread. The caller keeps the zones alive.
-    void setZones(const std::vector<Zone>* z) { zones_ = z; kill(); }
+    // Audio thread. The caller keeps the zones alive as long as voices may ring;
+    // sounding notes finish with the zones they began with.
+    void setZones(const std::vector<Zone>* z) { zones_ = z; }
     void note(const NoteEvent& e);
     void cc(int num, float v);
     void kill();

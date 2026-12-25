@@ -489,7 +489,10 @@ json Engine::trackPut(const json& q) {
         t = n.get();
         tracks_.insert(tracks_.end() - (tracks_.empty() ? 0 : 1), std::move(n));  // the master stays last
     }
+    auto routing = [&] { std::string k = t->output; for (auto& s : t->sends) k += "\n" + s.to; return k; };
+    std::string before = routing();
     parseTrack(*t, p);
+    if (!t->routed || routing() != before) t->routed = ++routeGen_;
     applyLevels(*t);
     // Compiled right away, so warnings come with the reply.
     t->warnings.clear();
@@ -694,7 +697,10 @@ std::vector<Engine::Edge> Engine::routes(std::vector<std::string>* warn, const s
         out.push_back({a, b, s});
         return true;
     };
-    for (int i = 0; i < n; ++i) {
+    std::vector<int> order((size_t)n);
+    for (int i = 0; i < n; ++i) order[(size_t)i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return tracks_[(size_t)a]->routed < tracks_[(size_t)b]->routed; });
+    for (int i : order) {
         const TrackDef& t = *tracks_[(size_t)i];
         if (i == master) continue;
         auto it = at.find(t.output);
@@ -702,7 +708,7 @@ std::vector<Engine::Edge> Engine::routes(std::vector<std::string>* warn, const s
         if (it == at.end()) say(t, t.name + " plays to a bus that does not exist; it goes to the master instead.");
         if (!add(i, to, nullptr)) { say(t, "The output of " + t.name + " would run in a circle; it goes to the master instead."); add(i, master, nullptr); }
     }
-    for (int i = 0; i < n; ++i) {
+    for (int i : order) {
         const TrackDef& t = *tracks_[(size_t)i];
         for (auto& s : t.sends) {
             auto it = at.find(s.to);

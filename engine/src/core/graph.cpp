@@ -924,7 +924,7 @@ void Processor::fillLane(const Lane& ln, const Span* sp, int ns, Curve c, float*
             std::fill(o, o + s.n, curveOf((int)c, ln.at(s.t)));
         }
         float d = last - o[0];
-        if (!fresh && std::fabs(d) > 0.02f) {
+        if (!fresh && std::fabs(d) > 0.05f) {  // more than one step of a ramp across a grid cell: a jump
             int m = std::min(s.n, 128);
             for (int i = 0; i < m; ++i) o[i] += d * (1.0f - (float)(i + 1) / (float)m);
         }

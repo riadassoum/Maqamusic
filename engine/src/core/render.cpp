@@ -51,9 +51,13 @@ void RenderJob::run() {
     int64_t len = s_.to - s_.from, maxSkip = sn.latency;
     int64_t tail = (int64_t)((s_.tail < 0 ? 30.0 : s_.tail) * sr), total = len + tail;
     int64_t quiet = 0, end = total;
-    for (int64_t pos = 0; pos < end + maxSkip; pos += kN) {
+    int n = 0;
+    for (int64_t pos = 0; pos < end + maxSkip; pos += n) {
         if (cancel_) return fail("The render was cancelled.", true);
-        int n = (int)std::min<int64_t>(kN, end + maxSkip - pos);
+        n = (int)std::min<int64_t>(kN, end + maxSkip - pos);
+        // The stems are read from the tracks' own buffers, which hold one
+        // segment; the transport starts a new one where it stops.
+        if (pos < len) n = (int)std::min<int64_t>(n, len - pos);
         proc_->process(nullptr, 0, ml.data(), mr.data(), n);
         float pk = 0;
         for (int i = 0; i < n; ++i) pk = std::max(pk, std::max(std::fabs(ml[(size_t)i]), std::fabs(mr[(size_t)i])));

@@ -25,6 +25,8 @@ private:
     std::condition_variable cv_;
     std::shared_ptr<const Plan> plan_;
     bool quit_ = false;
+    std::atomic<int64_t> hint_{INT64_MIN};   // where playback is about to start
+    std::atomic<int> hintLeft_{0};
     uint64_t tick_ = 1;
     std::vector<std::pair<float*, uint64_t>> grave_;
     std::thread th_;

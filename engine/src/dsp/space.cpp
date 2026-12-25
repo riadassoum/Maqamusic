@@ -23,6 +23,7 @@ public:
         {ParamSpec::Linear, "mix", "Mix", "", "%", 0, 100, 25, {}},
     }, {
         {"Hall", {{"decay", 2.4}, {"size", 80}, {"predelay", 25}}},
+        {"Room", {{"decay", 0.8}, {"size", 35}, {"predelay", 6}, {"damping", 55}, {"mix", 20}}},
         {"Small room", {{"decay", 0.5}, {"size", 25}, {"predelay", 3}, {"damping", 60}, {"mix", 20}}},
         {"Studio", {{"decay", 0.9}, {"size", 40}, {"predelay", 8}, {"mix", 18}}},
         {"Mosque", {{"decay", 5.5}, {"size", 100}, {"predelay", 45}, {"damping", 35}, {"bass", 120}, {"mix", 35}}},
@@ -59,6 +60,7 @@ protected:
         preT_.snap(val(Pre) * sr_ / 1000); size_.snap(val(Size) / 100);
         step_ = 0;
         coef();
+        for (int i = 0; i < kL; ++i) { cg_[i] = g_[i]; cgh_[i] = gh_[i]; cgl_[i] = gl_[i]; tap_[i] = 0; }
     }
     void changed() override {
         mix_.set(val(Mix) / 100); width_.set(val(Width) / 100);
@@ -85,6 +87,9 @@ protected:
             if (step_ == 0) {
                 step_ = 32;
                 if (size_.step()) coef();
+                for (int k = 0; k < kL; ++k) {
+                    cg_[k] += (g_[k] - cg_[k]) * 0.03f; cgh_[k] += (gh_[k] - cgh_[k]) * 0.03f; cgl_[k] += (gl_[k] - cgl_[k]) * 0.03f;
+                }
                 for (int k = 0; k < kL; ++k) {
                     ph_[k] += dph_[k] * 32;
                     if (ph_[k] > 2 * kPi) ph_[k] -= 2 * kPi;
@@ -121,7 +126,7 @@ protected:
                 // Split at 200 Hz and 4 kHz; each part decays at its own rate.
                 hi_[k] += kh_ * (d - hi_[k]);
                 lo_[k] += kl_ * (d - lo_[k]);
-                y[k] = lo_[k] * gl_[k] + (hi_[k] - lo_[k]) * g_[k] + (d - hi_[k]) * gh_[k];
+                y[k] = lo_[k] * cgl_[k] + (hi_[k] - lo_[k]) * cg_[k] + (d - hi_[k]) * cgh_[k];
             }
             float l = 0, r = 0;
             for (int k = 0; k < kL; k += 2) { float s = (k & 4) ? -1.0f : 1.0f; l += s * y[k]; r += s * y[k + 1]; }
@@ -140,7 +145,7 @@ protected:
 private:
     std::vector<float> line_[kL], pre_[2], ap_[2][4];
     size_t apPos_[2][4] = {{0}}, mask_ = 0, pmask_ = 0, w_ = 0;
-    float len_[kL] = {0}, g_[kL], gh_[kL], gl_[kL], hi_[kL] = {0}, lo_[kL] = {0}, tap_[kL] = {0}, dtap_[kL] = {0}, kh_ = 0, kl_ = 0;
+    float len_[kL] = {0}, g_[kL], gh_[kL], gl_[kL], cg_[kL] = {0}, cgh_[kL] = {0}, cgl_[kL] = {0}, hi_[kL] = {0}, lo_[kL] = {0}, tap_[kL] = {0}, dtap_[kL] = {0}, kh_ = 0, kl_ = 0;
     double ph_[kL] = {0}, dph_[kL] = {0};
     Svf cut_[2][2];
     Ramp mix_, width_;
@@ -176,10 +181,12 @@ protected:
         mask_ = n - 1;
         fb_.setTime(sr_, 20); mix_.setTime(sr_, 20);
         fade_ = (int)(sr_ * 0.04);
+        depth_.setTime(80, sr_);
     }
     void clear() override {
         for (auto& b : buf_) std::fill(b.begin(), b.end(), 0.0f);
         w_ = 0; cur_ = 0; x_ = 0; ph_ = 0;
+        depth_.snap(val(Mod) / 100 * sr_ * 0.0015);
         for (auto& f : cut_) { f[0].clear(); f[1].clear(); }
         fb_.snap(val(Fb) / 100); mix_.snap(val(Mix) / 100);
     }
@@ -195,9 +202,12 @@ protected:
         if (cur_ == 0) cur_ = want;
         if (x_ == 0 && std::fabs(want - cur_) > 0.5) { next_ = want; x_ = fade_; }
         int mode = choice(Mode);
-        double depth = val(Mod) / 100 * sr_ * 0.0015, inc = 2 * kPi * 0.7 / sr_;
+        depth_.target = val(Mod) / 100 * sr_ * 0.0015;
+        double inc = 2 * kPi * 0.7 / sr_;
         for (int i = 0; i < n; ++i) {
             double wob = 0;
+            depth_.step();
+            double depth = depth_.cur;
             if (depth > 0) { ph_ += inc; if (ph_ > 2 * kPi) ph_ -= 2 * kPi; wob = depth * (1 + std::sin(ph_)); }
             float y[2];
             for (int c = 0; c < 2; ++c) {
@@ -230,6 +240,7 @@ private:
     std::vector<float> buf_[2];
     size_t mask_ = 0, w_ = 0;
     double cur_ = 0, next_ = 0, ph_ = 0;
+    Glide depth_;
     int x_ = 0, fade_ = 1;
     Svf cut_[2][2];
     Ramp fb_, mix_;
