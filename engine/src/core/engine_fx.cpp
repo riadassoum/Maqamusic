@@ -260,6 +260,7 @@ void Engine::pollPlugins() {
             case PluginEvent::LatencyChanged: e.latency = q.latency(); touch(); break;
             case PluginEvent::EditorClosed: e.editorOpen = false; emit_({{"ev", "fx.editor"}, {"fx", e.id}, {"open", false}}); break;
             case PluginEvent::Crashed: break;  // alive() says it below
+            case PluginEvent::Notice: emit_({{"ev", "fx.notice"}, {"fx", e.id}, {"name", q.desc().name}, {"code", v.text}}); refreshFx(e, false); break;
             case PluginEvent::StateDirty: emit_({{"ev", "fx.dirty"}, {"fx", e.id}}); break;
             }
         }

@@ -2,6 +2,7 @@
 //   hosttests --file PLUGIN
 //   hosttests PLUGINROOT [PLUGINROOT32] [--only WORD] [--engine32 EXE]
 // PLUGINROOT is the build folder that holds plugins/ and plugins-odd/.
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -16,6 +17,8 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <mmsystem.h>
+#include <psapi.h>
+#include <tlhelp32.h>
 #endif
 
 using namespace mq;
@@ -379,6 +382,30 @@ static void testLatency(const std::string& path, bool isolated, bool buffered) {
     }
 }
 
+static void testLimits(const std::string& path) {
+    gWhere = path + " limits";
+    host::setCopyReserve(~uint64_t(0) >> 1);
+    PluginDesc d;
+    d.path = path;
+    d.tuning = "copies";
+    std::string err;
+#ifdef _WIN32
+    auto p = createPlugin(d, false, err);
+    CHECK(p != nullptr);
+    if (p) {
+        PluginEvent e;
+        bool told = false;
+        while (p->pollEvent(e)) told |= e.type == PluginEvent::Notice && e.text == "copies_memory";
+        CHECK(told && p->microtuning() == "mono");
+        p->prepare(kRate, 480, err);
+        Player pl(*p);
+        pl.run(10, {on(1, 60, 50)});
+        CHECK(peak(pl.l) > 0.01);
+    }
+#endif
+    host::setCopyReserve(uint64_t(1) << 30);
+}
+
 static void testTuning(const std::string& path, const char* route, double range, bool verified) {
     gWhere = path;
     PluginDesc d;
@@ -579,6 +606,72 @@ static void testRealtime(const std::string& path) {
 }
 #endif
 
+#ifdef _WIN32
+// What a process of its own costs: the time all plug-ins of a block take together
+// at real speed, and how many of their answers came too late. No latency is added.
+static void testCost(const std::string& path, int many, bool isolated, int block, int busy) {
+    gWhere = path + (isolated ? " isolated" : "");
+    std::vector<std::unique_ptr<IPlugin>> ps;
+    for (int i = 0; i < many; ++i) {
+        ps.push_back(load(path, isolated, block));
+        if (!ps.back()) return;
+        ps.back()->setOffline(false);
+        CHECK(ps.back()->latency() == 0);
+    }
+    // Private memory of the bridge processes, our children.
+    double mb = 0;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W pe{};
+    pe.dwSize = sizeof pe;
+    for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
+        if (pe.th32ParentProcessID != GetCurrentProcessId()) continue;
+        HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+        PROCESS_MEMORY_COUNTERS_EX c{};
+        if (h && K32GetProcessMemoryInfo(h, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&c), sizeof c)) mb += double(c.PrivateUsage) / 1048576 / many;
+        if (h) CloseHandle(h);
+    }
+    CloseHandle(snap);
+    std::atomic<bool> stop{false};
+    std::vector<std::thread> load;
+    for (int i = 0; i < busy; ++i) load.emplace_back([&] { volatile double x = 1; while (!stop) x = std::sqrt(x + 1); });
+    std::vector<double> ms;
+    int late = 0;
+    std::thread th([&] {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+        timeBeginPeriod(1);
+        std::vector<std::unique_ptr<Player>> pl;
+        for (auto& p : ps) pl.push_back(std::make_unique<Player>(*p, block));
+        for (auto& x : pl) x->run(1, {on(1, 60, 50)});
+        auto next = std::chrono::steady_clock::now();
+        for (int i = 0; i < 5000; ++i) {
+            double sum = 0;
+            for (auto& x : pl) {
+                x->l.clear();
+                x->r.clear();
+                x->longest = 0;
+                x->run(1);
+                sum += x->longest;
+                late += peak(x->l) == 0;
+            }
+            ms.push_back(sum);
+            next += std::chrono::microseconds(int64_t(block / kRate * 1e6));
+            std::this_thread::sleep_until(next);
+        }
+    });
+    th.join();
+    stop = true;
+    for (auto& t : load) t.join();
+    std::sort(ms.begin(), ms.end());
+    double limit = block / kRate * 1000;
+    size_t over = size_t(ms.end() - std::upper_bound(ms.begin(), ms.end(), limit));
+    printf("  cost %2d x %-12s block %3d of %.2f ms, %d busy threads: median %.3f, 99%% %.3f, 99.9%% %.3f, longest %.3f ms; over the block %zu of %zu; late answers %d of %zu; %.1f MB each\n",
+           many, !isolated ? "same process" : path.find("32") != std::string::npos ? "32 bit" : "64 bit", block, limit, busy,
+           ms[ms.size() / 2], ms[ms.size() * 99 / 100], ms[ms.size() * 999 / 1000], ms.back(), over, ms.size(), late, ms.size() * size_t(many),
+           mb);
+    fflush(stdout);
+}
+#endif
+
 // Any plug-in at all: says what the host makes of it. For trying real ones.
 static void lookAt(const std::string& path, bool isolated) {
     gWhere = path + (isolated ? " isolated" : "");
@@ -741,6 +834,17 @@ int main(int argc, char** argv) {
         if (want("realtime")) for (const char* f : {"vst2", "vst3", "clap"}) testRealtime(plug(f, "sine", false, x86));
 #endif
     }
+#ifdef _WIN32
+    if (only == "cost") {  // numbers for people, not a pass or fail; takes minutes
+        int cores = int(std::thread::hardware_concurrency());
+        for (int busy : {0, cores}) for (int block : {128, 480}) {
+            testCost(plug("vst2", "sine"), 10, false, block, busy);
+            for (int many : {1, 4, 10}) testCost(plug("vst2", "sine"), many, true, block, busy);
+            if (!gRoot32.empty()) testCost(plug("vst2", "sine", false, true), 4, true, block, busy);
+        }
+    }
+#endif
+    if (want("tuning")) testLimits(plug("vst2", "globalbend", true));
     if (want("scan")) testScan(joinPath(gRoot, "scan-cache.json"));
     printf("%d checks, %d failed\n", gChecks, gFailed);
     return gFailed != 0;

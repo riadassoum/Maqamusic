@@ -7,7 +7,10 @@
 #include "host/voices.h"
 
 namespace mq::host {
+std::atomic<uint64_t> gReserve{uint64_t(1) << 30};
 namespace {
+
+constexpr double kCpuShare = 0.5;  // of a block, for all copies of one plug-in
 
 class Copies final : public IPlugin {
     static constexpr int kMax = 6, kEvents = 1024, kVoices = 256;
@@ -17,6 +20,7 @@ class Copies final : public IPlugin {
         double cents = 0;
         int held = 0;
         uint64_t released = 0;
+        std::atomic<float> cost{0};  // share of a block, smoothed
         double quiet = 0;  // seconds without a sound or a note
         std::vector<NoteEvent> ev;
         int n = 0;
@@ -34,11 +38,17 @@ class Copies final : public IPlugin {
     int maxFrames = 0;  // 0: not prepared
     bool offline = false, failed = false;
     int64_t mirrorAt = 0;
-    std::string route;
+    std::string route, notice;
+    uint64_t perCopy = 0;  // memory the last copy took
 
     bool add() {
         int n = count;
         if (n >= kMax || failed) return false;
+        double cpu = 0;
+        for (int i = 0; i < n; ++i) cpu = std::max(cpu, double(c[i].cost.load()));
+        uint64_t have = freeMemory();
+        if (have < gReserve + perCopy) { failed = true; notice = "copies_memory"; return false; }
+        if (!offline && cpu * (n + 1) > kCpuShare) { failed = true; notice = "copies_cpu"; return false; }
         std::string err;
         PluginDesc x = d;
         x.tuning = "mono";
@@ -50,6 +60,8 @@ class Copies final : public IPlugin {
         if (!p || (maxFrames && !p->prepare(rate, maxFrames, err))) { failed = true; logLine("%s: no further copy: %s", d.name.c_str(), err.c_str()); return false; }
         p->setTuning("mono");
         p->setBendRange(x.bendRange);
+        uint64_t now = freeMemory();
+        perCopy = now < have ? have - now : 0;
         c[n].p = std::move(p);
         count.store(n + 1, std::memory_order_release);
         return true;
@@ -150,7 +162,10 @@ public:
             q.outCh = 2;
             q.notes = x.ev.data();
             q.noteCount = x.n;
+            auto t0 = std::chrono::steady_clock::now();
             x.p->process(q);
+            float took = float(std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() * rate / p.frames);
+            x.cost.store(x.cost.load(std::memory_order_relaxed) * 0.99f + took * 0.01f, std::memory_order_relaxed);
             float top = 0;
             for (int ch = 0; ch < std::min(2, p.outCh); ++ch) for (int k = 0; k < p.frames; ++k) { p.out[ch][k] += out[ch][k]; top = std::max(top, std::fabs(out[ch][k])); }
             x.quiet = top > 1e-5f || x.held ? 0 : x.quiet + p.frames / rate;
@@ -192,6 +207,7 @@ public:
 
     bool pollEvent(PluginEvent& e) override {
         if (more.exchange(false)) ensure(count + 1);
+        if (!notice.empty()) { e = PluginEvent(); e.type = PluginEvent::Notice; e.text = notice; notice.clear(); return true; }
         PluginEvent x;
         for (int i = 1; i < count; ++i) while (c[i].p->pollEvent(x)) {}  // echoes of the first one
         if (mirrorAt && nowMs() >= mirrorAt) { mirrorAt = 0; if (on && count > 1) mirror(); }
@@ -205,7 +221,7 @@ public:
         return true;
     }
 
-    std::string microtuning() const override { return on ? "copies" : c[0].p->microtuning(); }
+    std::string microtuning() const override { return on ? count > 1 ? "copies" : "mono" : c[0].p->microtuning(); }
     std::vector<std::string> tuningRoutes() override {
         auto v = c[0].p->tuningRoutes();
         auto at = std::find(v.begin(), v.end(), "mono");
@@ -220,6 +236,7 @@ public:
         for (int i = 1; i < count; ++i) c[i].p->setTuning("mono");
         reset();
         on = many;
+        failed = false;
         ensure(offline ? 4 : 2);
         route = d.tuning = t;
         d.tuningVerified = false;
@@ -230,6 +247,8 @@ public:
 };
 
 }  // namespace
+
+void setCopyReserve(uint64_t b) { gReserve = b; }
 
 std::unique_ptr<IPlugin> withCopies(const PluginDesc& d, Creator create, std::string& err) {
     auto p = std::make_unique<Copies>(d, std::move(create));

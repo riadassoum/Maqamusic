@@ -60,10 +60,11 @@ struct PluginDesc {
     double bendRange = 2;
 };
 struct PluginEvent {
-    enum Type : uint8_t { ParamEdited, ParamsChanged, LatencyChanged, StateDirty, EditorClosed, Crashed } type;
+    enum Type : uint8_t { ParamEdited, ParamsChanged, LatencyChanged, StateDirty, EditorClosed, Crashed,
+        Notice } type;
     uint32_t index = 0;
     double value = 0;
-    std::string text;
+    std::string text;  // Notice: "copies_memory" or "copies_cpu", no further copy is made
 };
 
 class IPlugin {

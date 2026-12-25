@@ -4,6 +4,7 @@
 #include <vector>
 
 namespace mq::host {
+uint64_t freeMemory();  // bytes of real memory nobody uses
 
 std::u16string toUtf16(const std::string& s);
 std::string toUtf8(const char16_t* s, size_t maxLen);

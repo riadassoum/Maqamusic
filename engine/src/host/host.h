@@ -28,6 +28,10 @@ void setBridgeBuffered(bool on);
 // Where the engines for bridging live. Default: next to our own executable.
 void setBridgeExecutable(int bits, const std::string& path);
 
+// Memory that must stay free when an instrument is loaded a second time for
+// exact chords (the "copies" route). Default 1 GB.
+void setCopyReserve(uint64_t bytes);
+
 std::vector<std::string> defaultFolders();
 
 class Scanner {

@@ -331,4 +331,14 @@ int64_t nowMs() {
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
+uint64_t freeMemory() {
+#ifdef _WIN32
+    MEMORYSTATUSEX m{};
+    m.dwLength = sizeof m;
+    return GlobalMemoryStatusEx(&m) ? m.ullAvailPhys : ~uint64_t(0);
+#else
+    return ~uint64_t(0);
+#endif
+}
+
 }  // namespace mq::host

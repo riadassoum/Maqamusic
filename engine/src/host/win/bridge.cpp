@@ -116,6 +116,20 @@ std::mutex gSpawn;  // handles are inheritable for a moment
 
 // ---- engine side ----
 
+int64_t nowUs() {
+    static const int64_t f = [] { LARGE_INTEGER x; QueryPerformanceFrequency(&x); return x.QuadPart; }();
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart / f * 1000000 + t.QuadPart % f * 1000000 / f;
+}
+// All bridges a thread serves in one block share one allowance for waiting, so
+// that late plug-ins cost their own sound and never the whole mix. A block
+// begins when a plug-in is called that was already called since the last start.
+struct Allowance { uint32_t block = 1; int64_t start = 0; };
+thread_local Allowance tlsAllowance;
+constexpr double kShare = 0.6;    // of the block, for all waiting together
+constexpr double kAtLeast = 0.05; // for each, or one late plug-in would silence all after it
+
 class Bridged final : public HostedPlugin {
     Handle map, work, doneEv, child, toChild, fromChild;
     Shared* sh = nullptr;
@@ -132,7 +146,8 @@ class Bridged final : public HostedPlugin {
     bool offline = false, buffered = false, lost = false;
     std::atomic<int64_t> stuckSince{0};
     uint32_t lastDone = 0;
-    int waitMs = 5;
+    uint32_t seenBlock = 0;  // audio thread
+    std::atomic<uint32_t> misses{0};
 
     // What was played while the plug-in was too far behind to be given a block.
     LateEvents late;
@@ -260,7 +275,6 @@ public:
         rate = sr;
         maxFrames = frames;
         buffered = gBuffered;
-        waitMs = std::max(3, std::min(10, int(750.0 * frames / sr)));
         for (auto& x : delay) x.assign(size_t(frames) * 4, 0.f);
         streamPos = 0;
         pulled = sh->posted.load();
@@ -303,6 +317,21 @@ public:
         }
         return true;
     }
+    // The same to the microsecond: Windows waits in whole milliseconds, so the
+    // rest is spent looking.
+    bool waitUntil(uint32_t target, int64_t endUs) {
+        HANDLE hs[2] = {doneEv, child};
+        for (int i = 0;; ++i) {
+            if (sh->done.load(std::memory_order_acquire) == target) return true;
+            if (i < 400) { YieldProcessor(); continue; }
+            int64_t left = endUs - nowUs();
+            if (left <= 0) return false;
+            // On one's own processor sleeping may be the only way for the other
+            // side to run, so give up the rest of the turn at least.
+            if (left < 1000) SwitchToThread();
+            else if (WaitForMultipleObjects(2, hs, FALSE, DWORD(left / 1000)) == WAIT_OBJECT_0 + 1) return sh->done.load() == target;
+        }
+    }
     // Bounded: a bridge that is late costs one wait, then silence without any
     // waiting until it has caught up.
     void process(const ProcessData& p) noexcept override {
@@ -321,7 +350,17 @@ public:
         sh->posted.store(post + 1, std::memory_order_release);
         SetEvent(work);
         if (!buffered) {
-            bool ok = behind == 0 && waitFor(post + 1, offline ? 20000 : waitMs);
+            bool ok = behind == 0;
+            if (ok && offline) ok = waitFor(post + 1, 20000);
+            else if (ok) {
+                auto& a = tlsAllowance;
+                int64_t now = nowUs();
+                double us = 1e6 * p.frames / rate;
+                if (seenBlock == a.block || now - a.start > int64_t(us)) { ++a.block; a.start = now; }
+                seenBlock = a.block;
+                ok = waitUntil(post + 1, std::max(a.start + int64_t(us * kShare), now + int64_t(us * kAtLeast)));
+            }
+            if (!ok) misses.fetch_add(1, std::memory_order_relaxed);
             if (!ok) { silence(p); return; }
             auto& s = sh->slot[post % kSlots];
             for (int c = 0; c < p.outCh; ++c) if (c < 2) memcpy(p.out[c], s.out[c], size_t(p.frames) * sizeof(float)); else memset(p.out[c], 0, size_t(p.frames) * sizeof(float));
@@ -439,7 +478,8 @@ class Server {
     void audio() {
         DWORD task = 0;
         HANDLE mm = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
-        if (!mm) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+        if (mm) AvSetMmThreadPriority(mm, AVRT_PRIORITY_CRITICAL);  // like the engine's own thread, which waits for us
+        else SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
         for (;;) {
             WaitForSingleObject(work, INFINITE);
             for (uint32_t k = sh->done.load(); k != sh->posted.load(std::memory_order_acquire); ++k) {
