@@ -136,6 +136,13 @@ class FxActions(Actions):
             return "none"
         return "unsure" if info.get("verified") is False else "plays"
 
+    def _presets_under_way(self):
+        """Is any new plug-in not yet on the preset it was asked for?"""
+        return self.link.ready and any(
+            f.preset and not f.state and f.id not in self._sounding
+            and f.id not in self.sync.failed and not self.sync.live.get(f.id, ("",))[0]
+            for t in self.project.all_tracks() for f in t.fx)
+
     def _start_on_preset(self, fid, name):
         """A new plug-in that was asked for with a preset, like Oud."""
         def listed(ok, result):
@@ -143,11 +150,15 @@ class FxActions(Actions):
             found = [i for i, n in enumerate(lower) if n == name.lower()]
             program = lib("mqm").program_for_name(name)
             if not found and program is not None:
-                # SoundFonts number their General MIDI sounds: "040 violin".
-                found = [i for i, n in enumerate(lower) if n.startswith("%03d" % program)]
-            if found:
+                # SoundFonts have names of their own: "040 violin, bank 0, program 40".
+                ending = ", bank 0, program %d" % program
+                found = [i for i, n in enumerate(lower) if n.endswith(ending)]
+            if not found:
+                self._sounding.add(fid)
+            else:
                 self.sync.ask("fx.preset", {"fx": fid, "index": found[0]},
-                              lambda ok, r: self.sync.refresh(only=[fid]))
+                              lambda ok, r: (self._sounding.add(fid),
+                                             self.sync.refresh(only=[fid])))
         self.sync.ask("fx.presets", {"fx": fid}, listed)
 
     @speaks

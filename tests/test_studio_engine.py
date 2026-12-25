@@ -453,7 +453,8 @@ def test_transport_follows_the_engine(bench):
     assert s.transport == "stopped"
     s.select_time(0, 0.2)
     s.play_selection()
-    assert bench.until(lambda: s.tick() or s.transport == "stopped", 3)
+    assert s.transport == "playing"
+    assert bench.until(lambda: s.transport == "stopped", 3)
 
 
 def test_exclusive_mode_needs_two_agreements(bench, monkeypatch):

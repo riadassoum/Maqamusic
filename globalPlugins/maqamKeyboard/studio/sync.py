@@ -298,11 +298,27 @@ class Sync(object):
                 params.update({k: v for k, v in new.items() if old.get(k) != v})
 
     # ---- plug-ins ----
+    def _ask_fx(self, method, fid, **params):
+        """A request about one plug-in. If it never loaded, that was said
+        already, and there is no use in complaining about every further step."""
+        known = fid in self.failed
+
+        def done(ok, result):
+            if not ok and not known and fid not in self.failed and result.code not in (
+                    "engine_died", "not_running"):
+                self.notice(str(result))
+        self.ask(method, dict(params, fx=fid), done)
+
+    def _place(self, t, index):
+        """Where a plug-in stands in the engine, which holds only those that
+        loaded."""
+        return len([f for f in t.fx[:index] if f.id not in self.failed])
+
     def _drop_fx(self, t):
         have = self._loaded.setdefault(t.id, [])
         want = [f.id for f in t.fx]
         for fid in [x for x in have if x not in want]:
-            self.ask("fx.remove", {"fx": fid})
+            self._ask_fx("fx.remove", fid)
             have.remove(fid)
             self._forget(fid)
 
@@ -315,17 +331,17 @@ class Sync(object):
                 have.insert(index, f.id)
                 continue
             if have.index(f.id) != index:
-                self.ask("fx.move", {"fx": f.id, "index": index})
+                self._ask_fx("fx.move", f.id, index=self._place(t, index))
                 have.remove(f.id)
                 have.insert(index, f.id)
             if ("f", t.id, f.id, "bypass") in changes:
-                self.ask("fx.bypass", {"fx": f.id, "on": f.bypass})
+                self._ask_fx("fx.bypass", f.id, on=f.bypass)
             if ("f", t.id, f.id, "tuning") in changes:
                 self.tune(f)
             state_changed = ("f", t.id, f.id, "state") in changes \
                 and (f.id, "state") not in echo
             if state_changed and f.state:
-                self.ask("fx.state", {"fx": f.id, "data": f.state})
+                self._ask_fx("fx.state", f.id, data=f.state)
             params = changes.get(("f", t.id, f.id, "params"))
             if (f.id, "params") in echo:
                 params = None
@@ -339,12 +355,12 @@ class Sync(object):
                 before = {} if state_changed or not params else params[0]
                 for pid, value in f.params.items():
                     if before.get(pid) != value:
-                        self.ask("fx.param", {"fx": f.id, "param": pid, "value": value})
+                        self._ask_fx("fx.param", f.id, param=pid, value=value)
                 self._stale.add(f.id)
 
     def _add(self, t, index, f):
         state, params = self.live.get(f.id, (f.state, f.params))
-        request = {"track": t.id, "index": index, "fx": f.id, "desc": resolved(f.desc),
+        request = {"track": t.id, "index": self._place(t, index), "fx": f.id, "desc": resolved(f.desc),
                    "isolated": f.isolated}
         if state:
             request["state"] = state
@@ -380,6 +396,8 @@ class Sync(object):
         def done(ok, result):
             if ok and f.id in self.info:
                 self.info[f.id].update(result)
+            elif not ok and f.id not in self.failed:
+                self.notice(str(result))
         self.ask("fx.tuning", {"fx": f.id, "route": f.tuning}, done)
 
     def reload_fx(self, fid):
@@ -401,6 +419,11 @@ class Sync(object):
             return
         self.live[fid][1][str(pid)] = float(value)
         self._stale.add(fid)
+
+    def stale(self, fid):
+        """The plug-in says its settings changed in a way it cannot name."""
+        if fid in self.live:
+            self._stale.add(fid)
 
     def refresh(self, done=None, only=None):
         """Fetch the settings of plug-ins that may have changed, then done().

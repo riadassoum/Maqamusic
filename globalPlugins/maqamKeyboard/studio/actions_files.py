@@ -362,10 +362,18 @@ class FileActions(Actions):
         """finished(ok, result) and progress(0..1) on the studio's thread."""
         def moved(data):
             if progress:
-                self.post(lambda: progress(data.get("done", 0.0)))
-        self._render = self.link.job(
-            "render.start", request, moved,
-            lambda ok, result: self.post(lambda: finished(ok, result)))
+                self.post(lambda: progress(data.get("progress", 0.0)))
+
+        def begin(tries=100):
+            if tries and self._presets_under_way():
+                # A new instrument is still changing to its sound; rendering
+                # now would catch it half way.
+                self.after(0.1, lambda: begin(tries - 1))
+                return
+            self._render = self.link.job(
+                "render.start", request, moved,
+                lambda ok, result: self.post(lambda: finished(ok, result)))
+        begin()
 
     def cancel_render(self):
         reply = self._render
@@ -409,7 +417,7 @@ class FileActions(Actions):
             name, start, end = queue.pop(0)
             file = stem + (" - " + "".join(c if c not in '<>:"/\\|?*' else "_" for c in name)
                            if name else "") + extension
-            request = {"file": file, "from": start, "to": end, "format": fmt, "tail": True,
+            request = {"file": file, "from": start, "to": end, "format": fmt,
                        "normalise": normalise, "dither": fmt == "wav16"}
             if rate:
                 request["rate"] = int(rate)
@@ -444,6 +452,9 @@ class FileActions(Actions):
                     if result["truePeak"] > 0:
                         # Translators: a warning after rendering.
                         parts.append(_("it clips"))
+            if result.get("limited"):
+                # Translators: a loudness target could not be reached without clipping.
+                parts.append(_("softer than asked for, because the peaks left no room"))
             # Translators: how long rendering took.
             parts.append(_("took {time}").format(time=seconds_text(time.monotonic() - began)))
             self.say(", ".join(parts))

@@ -32,7 +32,11 @@ def test_the_window():
         if not shutil.which("xvfb-run"):
             pytest.skip("no display")
         command = ["xvfb-run", "-a"] + command
-    done = subprocess.run(command, capture_output=True, text=True, timeout=240)
+    for _try in range(4):
+        done = subprocess.run(command, capture_output=True, text=True, timeout=240)
+        # xvfb-run -a can lose a race for a display number against another one.
+        if "unable to initialize wxWidgets" not in done.stdout + done.stderr:
+            break
     assert done.returncode == 0, done.stdout[-6000:] + done.stderr[-3000:]
 
 

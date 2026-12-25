@@ -278,7 +278,13 @@ class Engine(object):
         return {"beat": self.beat}
 
     def do_transport_play(self, p):
-        return self.state("playing", p.get("from"))
+        answer = self.state("playing", p.get("from"))
+        if "to" in p:
+            def end():
+                if self.playing == "playing":
+                    self.state("stopped", p["to"])
+            threading.Timer((p["to"] - self.beat) * 60.0 / self.bpm(), end).start()
+        return answer
 
     def do_transport_locate(self, p):
         return self.state(self.playing, p["beat"])
@@ -344,7 +350,7 @@ class Engine(object):
                 stem, self.track(tid)["name"], extension)})
         for f in files:
             silence(f["file"], seconds)
-        return self.start_job([("render.progress", {"done": 0.5}),
+        return self.start_job([("render.progress", {"progress": 0.5}),
                                ("render.done", {"files": files, "lufs": -14.0, "truePeak": -1.0,
                                                 "seconds": seconds})])
 

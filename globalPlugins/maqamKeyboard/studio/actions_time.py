@@ -35,7 +35,7 @@ class TimeActions(Actions):
             self.transport, self.play_from = state, (beat, time.monotonic())
         elif state == "stopped" and self.transport != "stopped":
             self._end_ride()
-            self.transport, self.play_from, self.stop_at = "stopped", None, None
+            self.transport, self.play_from = "stopped", None
         elif state in ("paused", "countin"):
             self.transport = state
 
@@ -248,13 +248,16 @@ class TimeActions(Actions):
             raise Cannot(_("The audio engine is not running."))
 
     @speaks
-    def play(self, start=None):
+    def play(self, start=None, end=None):
         """Play from the cursor. Says nothing: the music is the answer."""
         self._need_engine()
         start = self.cursor if start is None else start
         self.reset_meters()
         self.transport, self.play_from = "playing", (start, time.monotonic())
-        self._drive("transport.play", {"from": start})
+        request = {"from": start}
+        if end is not None:
+            request["to"] = end
+        self._drive("transport.play", request)
         return ""
 
     def play_stop(self):
@@ -264,8 +267,7 @@ class TimeActions(Actions):
     def play_selection(self):
         """Play only the selected time, once."""
         start, end = self._need_time()
-        self.stop_at = end
-        return self.play(start)
+        return self.play(start, end)
 
     @speaks
     def stop(self, here=False):
@@ -274,7 +276,6 @@ class TimeActions(Actions):
         recording = self.transport in ("recording", "countin")
         if here:
             self.cursor = self.play_position()
-        self.stop_at = None
         if self.transport != "stopped":
             self._drive("transport.stop", {})
         self._end_ride()
@@ -305,9 +306,6 @@ class TimeActions(Actions):
                         self.say(m["name"])
         else:
             self._passed = None
-        if self.stop_at is not None and self.transport == "playing" \
-                and self.play_position() >= self.stop_at:
-            self.stop()
 
     # ---- recording ----
     RECORD_MODES = ("overdub", "takes", "replace")

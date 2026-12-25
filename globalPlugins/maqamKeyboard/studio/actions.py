@@ -82,6 +82,7 @@ class Studio(TrackActions, ItemActions, TimeActions, NoteActions, FxActions, Fil
         self.path = None
         self.project = model.Project()
         self._announce = set()
+        self._sounding = set()              # plug-ins whose first preset is settled
         self._render = None
         self._render_queue = []
         self._exclusive = None
@@ -113,7 +114,6 @@ class Studio(TrackActions, ItemActions, TimeActions, NoteActions, FxActions, Fil
         self.note_selection = set()
         self.transport = "stopped"
         self.play_from = None               # (beat, clock) when the music moved last
-        self.stop_at = None
         self._driving = 0
         self._recording_group = None
         self.automation_mode = "read"
@@ -270,6 +270,29 @@ class Studio(TrackActions, ItemActions, TimeActions, NoteActions, FxActions, Fil
         # Translators: the sound card was unplugged or taken away.
         self.say(_("The sound device is gone. Choose another one in the audio settings."))
         self.transport, self.play_from = "stopped", None
+
+    def _on_device_recovered(self, data):
+        # Translators: the sound card works again.
+        self.say(_("The sound device is back: {device}").format(device=self.device_text(data)))
+
+    def _on_device_changed(self, data):
+        # Translators: the system switched to another sound device.
+        self.say(_("The sound now goes to {name}").format(name=data.get("name", "")))
+
+    def _on_fx_dirty(self, data):
+        self.sync.stale(data.get("fx"))
+
+    def _on_fx_editor(self, data):
+        if not data.get("open"):
+            fid = data.get("fx")
+            self.sync.stale(fid)
+            self.sync.refresh(only=[fid])
+            self.sync.editors.discard(fid)
+
+    def _on_render_stalled(self, data):
+        # Translators: a plug-in does not answer while a sound file is made.
+        self.say(_("Rendering is held up. {reason} You can cancel it in the File menu.").format(
+            reason=data.get("e", "")))
 
     def _on_live_played(self, data):
         if self.step_input and data.get("track") == self.track_id:

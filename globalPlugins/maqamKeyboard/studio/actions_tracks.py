@@ -456,7 +456,7 @@ class TrackActions(Actions):
                 self.sync.refresh(lambda: self._freeze(tid, start, made[0], result["seconds"]),
                                   only=[f.id for f in t.fx])
         self.render_job({"file": path, "from": start, "to": end, "format": "wav32f",
-                         "stems": [tid], "mix": False, "prefader": True, "tail": True}, finished)
+                         "stems": [tid], "mix": False, "prefader": True}, finished)
         # Translators: a track is being turned into audio; this takes a while.
         return _("Freezing {name}").format(name=t.name)
 
