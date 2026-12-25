@@ -58,14 +58,15 @@ public:
         {ParamSpec::Linear, "spread", "Stereo spread", "", "%", 0, 100, 30, {}},
         {ParamSpec::Linear, "volume", "Volume", "", "dB", -60, 12, 0, {}},
     }, {
+        {"Clear tone", {{"detune", 0}, {"mix2", 0}, {"cutoff", 5000}, {"spread", 0}}},
         {"Warm lead", {{"wave1", 0}, {"wave2", 0}, {"detune", 9}, {"cutoff", 2500}, {"filterEnv", 18}, {"glide", 30}, {"vibrato", 12}}},
         {"Ney", {{"wave1", 3}, {"wave2", 2}, {"semitones2", 0}, {"detune", 0}, {"mix2", 35}, {"noise", 30}, {"cutoff", 2600}, {"resonance", 5}, {"filterTrack", 70}, {"filterEnv", 6}, {"attack", 70}, {"filterAttack", 90}, {"sustain", 90}, {"release", 180}, {"vibrato", 14}, {"vibratoRate", 5}, {"vibratoDelay", 500}, {"tremolo", 8}, {"glide", 25}, {"spread", 0}}},
-        {"Violin", {{"wave1", 0}, {"wave2", 0}, {"detune", 2}, {"mix2", 20}, {"noise", 3}, {"cutoff", 5200}, {"resonance", 0}, {"filterEnv", 8}, {"filterAttack", 90}, {"attack", 80}, {"sustain", 95}, {"release", 160}, {"vibrato", 18}, {"vibratoRate", 5.8}, {"vibratoDelay", 350}, {"body", 90}, {"glide", 20}, {"spread", 0}, {"volume", -4}}},
-        {"Violin section", {{"wave1", 0}, {"wave2", 0}, {"detune", 14}, {"mix2", 90}, {"cutoff", 4500}, {"attack", 200}, {"sustain", 95}, {"release", 450}, {"vibrato", 12}, {"body", 70}, {"drift", 4}, {"spread", 90}, {"volume", -5}}},
+        {"Violin", {{"wave1", 0}, {"wave2", 0}, {"detune", 2}, {"mix2", 20}, {"noise", 3}, {"cutoff", 5200}, {"resonance", 0}, {"filterEnv", 8}, {"filterAttack", 90}, {"attack", 80}, {"sustain", 95}, {"release", 160}, {"vibrato", 18}, {"vibratoRate", 5.8}, {"vibratoDelay", 350}, {"body", 90}, {"glide", 20}, {"spread", 0}, {"volume", 4}}},
+        {"Violin section", {{"wave1", 0}, {"wave2", 0}, {"detune", 14}, {"mix2", 90}, {"cutoff", 4500}, {"attack", 200}, {"sustain", 95}, {"release", 450}, {"vibrato", 12}, {"body", 70}, {"drift", 4}, {"spread", 90}, {"volume", 2}}},
         {"Drone", {{"wave1", 0}, {"wave2", 0}, {"semitones2", -12}, {"detune", 4}, {"mix2", 80}, {"cutoff", 900}, {"resonance", 15}, {"filterTrack", 30}, {"attack", 900}, {"sustain", 100}, {"release", 1500}, {"tremolo", 6}, {"vibratoRate", 0.5}, {"drift", 3}, {"spread", 60}}},
         {"Pad", {{"wave1", 0}, {"wave2", 1}, {"detune", 12}, {"cutoff", 1400}, {"filterEnv", 12}, {"filterAttack", 1500}, {"attack", 700}, {"sustain", 90}, {"release", 1800}, {"drift", 4}, {"spread", 80}, {"volume", -4}}},
         {"Bass", {{"wave1", 0}, {"wave2", 1}, {"semitones2", -12}, {"detune", 4}, {"cutoff", 420}, {"resonance", 25}, {"filterEnv", 30}, {"filterDecay", 260}, {"filterSustain", 15}, {"sustain", 70}, {"release", 90}, {"spread", 0}}},
-        {"Reed", {{"wave1", 1}, {"wave2", 1}, {"pulse", 25}, {"detune", 3}, {"mix2", 40}, {"noise", 4}, {"cutoff", 3200}, {"attack", 40}, {"sustain", 95}, {"release", 90}, {"vibrato", 10}, {"body", 35}, {"glide", 15}, {"volume", -5}}},
+        {"Reed", {{"wave1", 1}, {"wave2", 1}, {"pulse", 25}, {"detune", 3}, {"mix2", 40}, {"noise", 4}, {"cutoff", 3200}, {"attack", 40}, {"sustain", 95}, {"release", 90}, {"vibrato", 10}, {"body", 35}, {"glide", 15}, {"volume", 1}}},
         {"Organ", {{"wave1", 3}, {"wave2", 3}, {"semitones2", 12}, {"detune", 0}, {"mix2", 70}, {"cutoff", 9000}, {"attack", 6}, {"sustain", 100}, {"release", 60}, {"tremolo", 10}, {"vibratoRate", 6.4}}},
         {"Plucked synth", {{"wave1", 0}, {"wave2", 1}, {"detune", 6}, {"cutoff", 700}, {"resonance", 20}, {"filterEnv", 42}, {"filterDecay", 220}, {"filterSustain", 0}, {"decay", 700}, {"sustain", 0}, {"release", 300}}},
     }) {}
@@ -132,6 +133,8 @@ protected:
         lfo_ += 2 * kPi * val(VibHz) * dt;
         if (lfo_ > 2 * kPi) lfo_ -= 2 * kPi;
         double s = std::sin(lfo_), glide = val(Glide_) > 0.5f ? 1 - std::exp(-3 * dt * 1000 / val(Glide_)) : 1;
+        // The louder oscillator is detuned less, so the pair is centred on the note.
+        double m2 = val(Mix2) / 100, share = m2 / (1 + 0.5 * m2);
         cut_ += (std::log2(val(Cutoff)) - cut_) * 0.05;
         for (auto& v : v_) {
             if (!v.used) continue;
@@ -142,7 +145,7 @@ protected:
             double vib = std::min(1.0, std::max(0.0, (v.t * 1000 - val(VibDelay)) / 300)) * val(Vib) + wheel_ * 50;
             v.driftNow += (v.rng.bipolar() * 40 - v.driftNow) * dt * 0.6;
             double c = v.cur - 6900 + bend_ + vib * s, dr = clamp(v.driftNow, -1.0, 1.0) * val(Drift);
-            double f1 = 440 * std::exp2((c + dr - val(Detune) / 2) / 1200) / sr_, f2 = 440 * std::exp2((c - dr + val(Detune) / 2 + std::round(val(Semi2)) * 100) / 1200) / sr_;
+            double f1 = 440 * std::exp2((c + dr - val(Detune) * share) / 1200) / sr_, f2 = 440 * std::exp2((c - dr + val(Detune) * (1 - share) + std::round(val(Semi2)) * 100) / 1200) / sr_;
             f1 = std::min(f1, 0.45); f2 = std::min(f2, 0.45);
             if (v.fresh) { v.inc1 = f1; v.inc2 = f2; }
             v.dinc1 = (f1 - v.inc1) / kStep; v.dinc2 = (f2 - v.inc2) / kStep;

@@ -26,10 +26,10 @@ public:
         {ParamSpec::Linear, "spread", "Stereo spread", "", "%", 0, 100, 25, {}},
         {ParamSpec::Linear, "volume", "Volume", "", "dB", -60, 12, 0, {}},
     }, {
-        {"Oud", {{"strings", 1}, {"detune", 2.5}, {"brightness", 34}, {"decay", 2.2}, {"position", 13}, {"hardness", 45}, {"release", 260}, {"body", 80}, {"bodySize", 125}}},
-        {"Qanun", {{"strings", 2}, {"detune", 2}, {"brightness", 74}, {"decay", 4.5}, {"position", 9}, {"hardness", 75}, {"release", 900}, {"body", 40}, {"bodySize", 90}, {"spread", 45}}},
+        {"Oud", {{"strings", 1}, {"detune", 2.5}, {"brightness", 36}, {"decay", 3.2}, {"position", 13}, {"hardness", 45}, {"release", 260}, {"body", 80}, {"bodySize", 125}, {"volume", -1}}},
+        {"Qanun", {{"strings", 2}, {"detune", 2}, {"brightness", 74}, {"decay", 4.5}, {"position", 9}, {"hardness", 75}, {"release", 900}, {"body", 40}, {"bodySize", 90}, {"spread", 45}, {"volume", -4}}},
         {"Buzuq", {{"strings", 1}, {"detune", 3}, {"brightness", 80}, {"decay", 3}, {"position", 11}, {"hardness", 85}, {"release", 200}, {"body", 45}, {"bodySize", 85}}},
-        {"Saz", {{"strings", 2}, {"detune", 4}, {"brightness", 68}, {"decay", 2.8}, {"position", 10}, {"hardness", 65}, {"release", 200}, {"body", 50}, {"bodySize", 95}}},
+        {"Saz", {{"strings", 2}, {"detune", 4}, {"brightness", 68}, {"decay", 2.8}, {"position", 10}, {"hardness", 65}, {"release", 200}, {"body", 50}, {"bodySize", 95}, {"volume", -4}}},
         {"Nylon guitar", {{"strings", 0}, {"brightness", 38}, {"decay", 3}, {"position", 20}, {"hardness", 30}, {"release", 180}, {"body", 65}, {"bodySize", 105}}},
         {"Acoustic guitar", {{"strings", 0}, {"brightness", 72}, {"decay", 5}, {"position", 15}, {"hardness", 65}, {"release", 180}, {"body", 55}}},
         {"Harp", {{"strings", 0}, {"brightness", 55}, {"decay", 6}, {"position", 40}, {"hardness", 25}, {"release", 2500}, {"body", 30}, {"bodySize", 140}, {"spread", 60}}},
