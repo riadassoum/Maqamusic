@@ -82,8 +82,8 @@ def run(tmp_path_factory):
             [GXX, "-O2", "-shared", "-static",
              "-I" + os.path.join(ROOT, "engine", "third_party", "vst2", "include"),
              os.path.join(HERE, "fixtures_src", "vst2probe.cpp"),
-             "-o", str(d / "tmp.dll")] + extra)
-        os.replace(str(d / "tmp.dll"), str(d / name))
+             "-o", str(d.parent / "tmp.dll")] + extra)
+        os.replace(str(d.parent / "tmp.dll"), str(d / name))
     script = d / "run.py"
     script.write_text(SCRIPT % {
         "plugin": win(PLUGIN), "log": win(d.parent / "log.txt"),
