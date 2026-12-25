@@ -152,6 +152,14 @@ try:
 except Exception:
     SFZ_ENGINE = None
 
+# the audio engine as the short way from key to sound, and its settings
+try:
+    import enginelink as ENGINELINK
+    import livesound as LIVESOUND
+    import latency as LATENCY
+except Exception:
+    ENGINELINK = LIVESOUND = LATENCY = None
+
 # keyboard sound sets (Korg, Yamaha and others): the library and what plays them
 import soundlibrary as SOUNDLIB
 
@@ -396,6 +404,8 @@ CONFIG_SPEC = {
     "rhythmVolume": "integer(default=70,min=10,max=100)",      # percussion loudness
     "rhythmOrnaments": "boolean(default=False)",  # play ornamented (filled) iqa' patterns
     "stereoWidth": "boolean(default=True)",       # widen the built-in engine's output to true stereo
+    "latencyMode": "string(default='auto')",  # a key of latency.MODES
+    "latencyDevices": "string(default='')",   # what was learnt about each sound device
     "soundfontWasapi": "boolean(default=False)",  # SoundFont engine outputs via NVDA's WASAPI (nvwave)
     # When FluidSynth is installed, use it as the engine BEHIND ordinary SoundFont
     # playback (stable looping, instant master volume). On by default so the user
@@ -727,6 +737,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         'kb:NVDA+alt+shift+z': 'script_loadSFZ',
         # sounds and styles from other keyboards
         'kb:NVDA+alt+shift+k': 'script_loadSounds',
+        'kb:NVDA+alt+shift+r': 'script_reportLatency',
+        'kb:NVDA+alt+shift+t': 'script_testSoundDevice',
         'kb:NVDA+alt+shift+n': 'script_nextStylePart',
         'kb:NVDA+alt+shift+e': 'script_endStyle',
         # ---- studio: effects rack and native plug-ins ----
@@ -827,6 +839,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self._sfz_active = False
         self._sfz_name = self._sfz_path = ""
         self._sfz_is_kit = False
+        self._latency = None          # latency.Settings, once the audio engine is there
+        self._device_test = None      # a sound device test that is running
         self._samplers = SOUNDLIB.SamplerGroup()
         self._samplers_wanted = False
         self._layer_sound = ""        # the .sfz the layer being recorded is played on
@@ -1001,6 +1015,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self.bindGesture("kb:NVDA+shift+" + TOGGLE_KEY, "togglePlayMode")
         except Exception:
             pass
+        self._connect_live_sound()
         # add our panel to NVDA's multi-category Settings dialog
         self._panel_registered = False
         if _HAVE_GUI:
@@ -1009,6 +1024,67 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 self._panel_registered = True
             except Exception:
                 self._panel_registered = False
+
+    # ---------- the audio engine plays the keys: latency ----------
+
+    def _connect_live_sound(self):
+        """Let the audio engine sound the notes. Returns at once and opens nothing
+        yet; without an engine everything plays as it always did."""
+        try:
+            if LATENCY is None or ENGINELINK.engine_path() is None:
+                return
+
+            def save(name, text):
+                def write():
+                    config.conf[CONFIG_SECTION][name] = text
+                self._run_on_main(write)
+            self._latency = LATENCY.connect(
+                LIVESOUND.board(), ENGINELINK.get_link(),
+                lambda name: _cfg(name, "auto" if name == "latencyMode" else ""), save, self._msg)
+        except Exception:
+            self._latency = None
+            _log_failure("the audio engine could not be asked to play the keys")
+
+    def _hold_live_sound(self, on):
+        """The keyboard went on or off: keep the sound device open, or not."""
+        if self._latency is not None:
+            try:
+                LIVESOUND.board().hold(on)
+            except Exception:
+                _log_failure("the audio engine did not follow the keyboard")
+
+    @script(description=_("Report the latency: how long a key takes to sound"))
+    def script_reportLatency(self, gesture):
+        if self._latency is None:
+            # Translators: the audio engine is missing, so its latency cannot be told
+            self._msg(_("The audio engine is not available, so the latency cannot be measured."))
+            return
+        LATENCY.report(ENGINELINK.get_link(), LIVESOUND.board(),
+                       lambda sentences: self._msg(" ".join(sentences)))
+
+    @script(description=_("Test my sound device: find the shortest latency it plays cleanly"))
+    def script_testSoundDevice(self, gesture):
+        if self._device_test is not None:
+            self._device_test.cancel()
+            return
+        if self._latency is None:
+            self._msg(_("The audio engine is not available, so the latency cannot be measured."))
+            return
+        board = LIVESOUND.board()
+        if not board.live:
+            board.hold(True)
+            # Translators: the test needs the audio engine, which has just been started
+            self._msg(_("The audio engine is starting. Try again in a moment."))
+            return
+
+        def done(sentence):
+            self._device_test = None
+            self._hold_live_sound(self.play_mode)
+            if sentence:
+                self._msg(sentence)
+        self._device_test = LATENCY.DeviceTest(
+            ENGINELINK.get_link(), board, self._latency, self._msg, done)
+        self._device_test.start()
 
     def terminate(self):
         # Stop background loops first so nothing keeps touching audio.
@@ -1020,6 +1096,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             _log_failure("could not stop the sound on the way out")
         self._glide_stop = True
+        if self._device_test is not None:
+            self._device_test.cancel()
+        if LIVESOUND is not None:
+            try:
+                LIVESOUND.board().shutdown()    # before the engine it speaks to
+            except Exception:
+                _log_failure("the audio engine was not let go")
         self._close_studio()
         # Leave play mode cleanly: this unregisters the raw-key hook AND clears
         # every gesture this plugin bound. Doing it here (not only on the toggle)
@@ -1570,6 +1653,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         """The one way out of play mode: silence, give the keys back, say so."""
         self.play_mode = False
         self._stop_everything()
+        self._hold_live_sound(False)
         self._unbind_feature_gestures()
         self._msg(message)
 
@@ -1847,6 +1931,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 return
             # re-read live settings so changes in NVDA Settings take effect. Only once
             # the keyboard is really on, because this may start the drone.
+            self._hold_live_sound(True)
             self._apply_settings()
             self._bind_feature_gestures()
             if _cfg("announceOnPlayModeStart", True):
@@ -2137,6 +2222,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         count_in, self._count_in = self._count_in, None
         if count_in is not None:
             count_in.set()
+        if self._device_test is not None:
+            self._device_test.cancel()
         phrase_stop = getattr(self, "_phrase_stop", None)
         if phrase_stop is not None:
             phrase_stop.set()
@@ -2194,7 +2281,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
              "nextInstrument prevInstrument nextInstrumentBank prevInstrumentBank "
              "chooseInstrument announceInstrument switchEngine loadSounds loadSFZ nativePlugins "
              "effectsRack toggleReverb toggleEcho volumeUp volumeDown octaveUp octaveDown "
-             "toggleNoSustain toggleHoldPedal toggleSpeakNotes toggleMidiInput testSound"),
+             "toggleNoSustain toggleHoldPedal toggleSpeakNotes toggleMidiInput testSound "
+             "reportLatency testSoundDevice"),
             (_("Rhythm, drone and tempo:"),
              "toggleRhythm nextRhythm chooseRhythm announceRhythm readRhythmBeats "
              "nextStylePart endStyle "
@@ -10065,6 +10153,19 @@ if _HAVE_GUI:
                 wx.CheckBox(self, label=_("Play MIDI files through the &SoundFont engine, like a normal media player (keeps your selected engine for the keyboard)")))
             self.soundfontForMidiCheck.SetValue(conf["soundfontForMidi"])
 
+            self.latencyChoice = None
+            if LATENCY is not None:
+                self._latency_ids = [m[0] for m in LATENCY.MODES]
+                self.latencyChoice = helper.addLabeledControl(
+                    # Translators: a setting: the delay from pressing a key to its sound
+                    _("&Latency (delay from key to sound):"), wx.Choice,
+                    choices=["%s. %s" % (m[1], m[2]) for m in LATENCY.MODES])
+                mode = conf["latencyMode"]
+                self.latencyChoice.SetSelection(
+                    self._latency_ids.index(mode) if mode in self._latency_ids else 0)
+                # Translators: explains the two settings about latency
+                helper.addItem(wx.StaticText(self, label=_(
+                    "The WASAPI box below only matters when the audio engine is not playing.")))
             self.soundfontWasapiCheck = helper.addItem(
                 wx.CheckBox(self, label=_(
                     "Use &WASAPI for the SoundFont engine (newer NVDA; can lower latency — takes effect when the SoundFont engine next starts)")))
@@ -10414,6 +10515,14 @@ if _HAVE_GUI:
                 pass
             try:
                 conf["soundfontWasapi"] = self.soundfontWasapiCheck.GetValue()
+                if self.latencyChoice is not None:
+                    mode = self._latency_ids[max(0, self.latencyChoice.GetSelection())]
+                    if mode != conf["latencyMode"]:
+                        conf["latencyMode"] = mode
+                        plugin = _ACTIVE_PLUGIN[0]
+                        if plugin is not None and plugin._latency is not None:
+                            plugin._latency.mode = mode
+                            LIVESOUND.board().reopen()
             except Exception:
                 pass
             try:

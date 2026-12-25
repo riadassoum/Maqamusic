@@ -216,6 +216,10 @@ def build_menu_model(plugin, v3_enabled=False):
             MenuItem(label=_("Play &MIDI files through the SoundFont engine on or off"),
                      callback=v3call("script_toggleSoundfontForMidi")),
             MenuItem(label=_("&Test the sound (which engine is active)"), callback=call("script_testSound")),
+            MenuItem(label=_("&Report the latency"), callback=call("script_reportLatency"),
+                     shortcut_hint="NVDA+Alt+Shift+R"),
+            MenuItem(label=_("Test my sound &device for the shortest latency"),
+                     callback=call("script_testSoundDevice"), shortcut_hint="NVDA+Alt+Shift+T"),
         ]),
         MenuItem(label=_("Effects and &feel"), children=[
             MenuItem(label=_("&Reverb on or off"), callback=call("script_toggleReverb"),
