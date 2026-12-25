@@ -13,7 +13,7 @@ BEGIN
       VALUE "FileDescription", "Maqamusic audio engine"
       VALUE "FileVersion", "4.0"
       VALUE "InternalName", "maqamengine"
-      VALUE "LegalCopyright", "Copyright (C) Riad Assoum. GPL-2.0."
+      VALUE "LegalCopyright", "Copyright (C) 2026 Riad Assoum. See LICENSE."
       VALUE "ProductName", "Maqamusic"
       VALUE "ProductVersion", "4.0"
     END

@@ -70,7 +70,7 @@ Musical positions are quarter notes ("beats") as floats. Levels are dB; -inf is 
 
 | Method | Parameters | Result |
 |---|---|---|
-| engine.hello | client, protocol | version, protocol, bits, os, formats[] |
+| engine.hello | client, protocol | version, source (mark of the sources it was built from, see tools/engine_source.py), protocol, bits, os, formats[] |
 | engine.quit | | |
 | device.list | | types:[{type,outputs:[{id,name,default}],inputs:[..]}] |
 | device.open | type?, output?, input?, rate?, block?, exclusive? | rate, block, latencyMs, name |

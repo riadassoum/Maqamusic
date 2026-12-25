@@ -65,6 +65,15 @@ if(MQ_HAVE_HOST)
   target_compile_definitions(mqcore PUBLIC MQ_HAVE_HOST=1)
 endif()
 target_link_libraries(mqcore PUBLIC Threads::Threads)
+# Every build marks the program with the sources it was made from.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND AND EXISTS ${CMAKE_SOURCE_DIR}/../tools/engine_source.py)
+  add_custom_target(sourcemark BYPRODUCTS ${CMAKE_BINARY_DIR}/mark/mq_source_mark.h
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/mark
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/../tools/engine_source.py --header ${CMAKE_BINARY_DIR}/mark/mq_source_mark.h)
+  add_dependencies(mqcore sourcemark)
+  target_include_directories(mqcore PRIVATE ${CMAKE_BINARY_DIR}/mark)
+endif()
 if(WIN32)
   target_link_libraries(mqcore PUBLIC ole32 oleaut32 uuid user32 gdi32 shell32 advapi32 winmm avrt)
 elseif(UNIX)

@@ -1,8 +1,21 @@
 #!/bin/sh
 # Builds the Windows engines and puts them into the add-on.
-# Usage: engine/build.sh [--no-host]    (--no-host leaves out VST3, CLAP and VST2)
+# Usage: engine/build.sh [--no-host | --committed]
+#   --no-host     leaves out VST3, CLAP and VST2
+#   --committed   builds what git has committed, whatever is being edited
 set -e
 cd "$(dirname "$0")"
+if [ "$1" = "--committed" ]; then
+    here="$PWD"
+    copy="$here/build-committed"
+    mkdir -p "$copy"
+    # keep the old build folders, so that only what changed is compiled again
+    rm -rf "$copy/engine/src" "$copy/engine/third_party" "$copy/engine/cmake" "$copy/tools"
+    (cd .. && git archive HEAD engine tools) | tar -x -C "$copy"
+    sh "$copy/engine/build.sh"
+    cp "$copy"/globalPlugins/maqamKeyboard/engine/*.exe ../globalPlugins/maqamKeyboard/engine/
+    exit
+fi
 opt="-DMQ_NO_HOST=OFF"
 [ "$1" = "--no-host" ] && opt="-DMQ_NO_HOST=ON"
 dest=../globalPlugins/maqamKeyboard/engine

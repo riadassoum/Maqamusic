@@ -1,4 +1,5 @@
 #include "engine.h"
+#include "sourcemark.h"
 #include <cstring>
 #include "dsp/builtin.h"
 #include "dsp/liveboard.h"
@@ -140,7 +141,7 @@ json Engine::hello(const json&) {
 #else
     const char* os = "linux";
 #endif
-    return {{"version", "4.0"}, {"protocol", 1}, {"bits", (int)sizeof(void*) * 8}, {"os", os}, {"formats", formats}};
+    return {{"version", "4.0"}, {"source", sourceMark()}, {"protocol", 1}, {"bits", (int)sizeof(void*) * 8}, {"os", os}, {"formats", formats}};
 }
 json Engine::quit(const json&) { quit_ = true; return json::object(); }
 

@@ -174,6 +174,21 @@ def gather_files(version=None):
     return TOP_FILES + plugin
 
 
+def check_engine():
+    """The engine programs must come from the sources they are released with."""
+    if not os.path.isfile(_path("engine/CMakeLists.txt")):
+        return
+    sys.path.insert(0, _path("tools"))
+    try:
+        import engine_source
+    finally:
+        sys.path.pop(0)
+    wrong = engine_source.stale(ROOT)
+    if wrong:
+        raise SystemExit("The engine programs are older than their sources; run "
+                         "engine/build.sh:\n  " + "\n  ".join(wrong))
+
+
 def validate(files):
     """Compile every Python file."""
     for f in files:
@@ -229,6 +244,7 @@ def build_source_zip(version):
 def main():
     version = check_metadata()
     files = gather_files(version)
+    check_engine()
     validate(files)
     addon = build_addon(version, files)
     src = build_source_zip(version)
