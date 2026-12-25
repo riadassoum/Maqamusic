@@ -32,13 +32,16 @@ import os
 import random
 import re
 import threading
+import time
 
 try:
     from . import sfengine as _sf
     from . import audiodsp as _dsp
+    from . import livesound as _live
 except Exception:
     import sfengine as _sf
     import audiodsp as _dsp
+    import livesound as _live
 
 
 SAMPLE_RATE = _sf.SAMPLE_RATE
@@ -484,6 +487,12 @@ def load_sfz(path, max_bytes=64 * 1024 * 1024):
 # The engine: holds one instrument, plays notes through _SFVoice
 # ---------------------------------------------------------------------------
 
+# An instrument's samples are held a second time by the audio engine, which plays
+# them. Past this many bytes that would be a burden on a small computer, and it
+# is played from here, a little later.
+LIVE_BYTES = 600000000
+
+
 class _Note(tuple):
     """A note's voices, plus what its release samples need to know."""
 
@@ -503,7 +512,7 @@ class SFZEngine(object):
         self._bend = 0.0
         self._switch = None
         self._offs = {}         # voice -> (off_by group, fast)
-        self._frames = 0        # rendered so far: a clock for rt_decay
+        self._bus = _live.board().bus(self, _live.GUEST)
 
     def load(self, path):
         inst = load_instrument_file(path)
@@ -515,7 +524,49 @@ class SFZEngine(object):
         self._switch = inst.sw_default
         self.available = True
         self.error = ""
+        self._bus.board.load(self._bus)
         return True
+
+    # ---- the audio engine plays instead (livesound.py) ----
+    def live_state(self):
+        return {}
+
+    def live_banks(self):
+        inst, seen = self.inst, {}
+        for r in (inst.regions if inst is not None else ()):
+            seen[id(r.data)] = r.data
+        if sum(len(d) * d.itemsize for d in seen.values()) > LIVE_BYTES:
+            return ()
+        return [(d, None) for d in seen.values()]
+
+    def live_changed(self, on):
+        pass
+
+    def live_adopt(self, groups):
+        with self._lock:
+            for g in groups:
+                if self._bend:
+                    g.set_bend(self._bend)
+                self._voices.extend(g.voices)
+
+    def _start_live(self, made):
+        """The same voices, sounding in the engine: [(handle, region)], or None."""
+        out = []
+        for one_shot in (False, True):
+            part = [(v, r) for v, r in made if bool(r.one_shot) == one_shot]
+            for i in range(0, len(part), 8):
+                there = self._bus.samples([v for v, _r in part[i:i + 8]], bend=self._bend)
+                if there is None:
+                    if not out:
+                        return None
+                    continue
+                reg = part[i][1]
+                out.append((there, reg))
+                if reg.off_by:
+                    while len(self._offs) > 128:        # nobody tells when they end
+                        self._offs.pop(next(iter(self._offs)))
+                    self._offs[there] = (reg.off_by, reg.off_fast)
+        return out
 
     def _pick(self, key, vel, release=False):
         """The regions to sound for a key, after round robin, random layers and
@@ -552,6 +603,11 @@ class SFZEngine(object):
         mates = tuple(v for v, _r in made)
         for v in mates:
             v._mates = mates
+        if self._bus.live and made:
+            there = self._start_live(made)
+            if there is not None:
+                return there
+        self._bus.board.want()
         _sf.SFEngine._make_room(self, len(made))
         self._voices.extend(mates)
         for v, reg in made:
@@ -585,7 +641,7 @@ class SFZEngine(object):
                 self.error = str(e)
                 return None
         note = _Note(v for v, r in made if not r.one_shot)
-        note.key, note.vel, note.freq, note.t0 = key, vel, freq, self._frames
+        note.key, note.vel, note.freq, note.t0 = key, vel, freq, time.monotonic()
         return note
 
     def note_off(self, handle):
@@ -596,7 +652,7 @@ class SFZEngine(object):
                 v.begin_release()
             if isinstance(handle, _Note) and self.inst is not None:
                 regions = self._pick(handle.key, handle.vel, release=True)
-                held = (self._frames - handle.t0) / float(SAMPLE_RATE)
+                held = time.monotonic() - handle.t0
                 for r in regions:
                     try:
                         self._start([r], handle.key, handle.vel, handle.freq,
@@ -606,6 +662,7 @@ class SFZEngine(object):
 
     def set_pitch_bend(self, semitones):
         self._bend = semitones
+        self._bus.bend(semitones)
         with self._lock:
             for v in self._voices:
                 if not v.no_bend:
@@ -624,15 +681,16 @@ class SFZEngine(object):
                 else:
                     self._offs.pop(v, None)
             self._voices = live
-            self._frames += n
 
     def stop_all(self):
+        self._bus.stop()
         with self._lock:
             for v in self._voices:
                 v._stolen = True
                 v.choke()
 
     def close(self):
+        self._bus.close()
         with self._lock:
             self._voices = []
             self._offs = {}

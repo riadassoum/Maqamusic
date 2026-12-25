@@ -40,8 +40,14 @@ retune whatever is still fading out on it.
 
 import array
 import math
+import os
 import threading
 import time
+
+try:
+    from . import livesound as _live
+except Exception:       # flat import, as the add-on itself does
+    import livesound as _live
 
 
 def _freq_to_key_cents(freq):
@@ -143,13 +149,64 @@ _HIT_SECONDS = 1.0
 class _Handle(object):
     """What note_on hands back and note_off takes: the channel and key that are
     sounding, plus whether the pitch wheel is allowed to move them."""
-    __slots__ = ("channel", "key", "cents", "no_bend")
+    __slots__ = ("channel", "key", "cents", "no_bend", "velocity")
 
-    def __init__(self, channel, key, cents=0.0):
+    def __init__(self, channel, key, cents=0.0, velocity=100):
+        self.velocity = velocity
         self.channel = channel
         self.key = key
         self.cents = cents
         self.no_bend = False
+
+
+class _RemoteFluid(object):
+    """The same FluidSynth library running in the audio engine, whose queue is a
+    few milliseconds. Has the calls FluidEngine uses, with fluidsynth.FluidSynth's
+    names; none of them waits."""
+    driver = True
+    sfont_id = 0
+
+    def __init__(self, bus, presets):
+        self._bus, self._presets = bus, presets
+        self.dead = False
+
+    def _call(self, *numbers):
+        op = {"o": "f", "c": [numbers]}
+        if numbers[0] == 0:
+            op["t"] = time.perf_counter_ns()
+        return self._bus.send(op) and not self.dead
+
+    def program(self, channel, program, bank=0):
+        if (int(bank), int(program)) not in self._presets:
+            return False
+        return self._call(3, int(channel), int(bank), int(program))
+
+    def note_on(self, channel, key, velocity=100, cents=0.0):
+        return self._call(0, int(channel), int(key), int(velocity))
+
+    def note_off(self, channel, key):
+        return self._call(1, int(channel), int(key))
+
+    def cc(self, channel, controller, value):
+        return self._call(2, int(channel), int(controller), int(value))
+
+    def tune_cents(self, channel, cents):
+        # half a cent for the same reason as in fluidsynth.py
+        return self._call(4, int(channel), 52, float(cents) + 0.5)
+
+    def set_gain(self, gain):
+        return self._call(5, max(0.0, min(10.0, float(gain))))
+
+    def all_sounds_off(self, channel=-1):
+        self._call(6, int(channel))
+
+    def stop(self):
+        self.dead = True
+
+
+# A font up to this size stays loaded here too while the engine plays it, so that
+# it can take over at once if the engine stops.
+_KEEP_BYTES = 80000000
 
 
 class FluidEngine(object):
@@ -182,6 +239,8 @@ class FluidEngine(object):
         self._ch_vol = {}                # channel -> last CC7 value we sent
         self._ch_prog = {}               # channel -> last (program, bank) we set
         self._balance_on = True          # apply GM loudness balancing
+        self._bus = None                 # the way into the audio engine
+        self._here = None                # our own synth, silent while it plays
         try:
             fs = fluidsynth_module.FluidSynth()
             ok = fs.start(soundfont_path=soundfont_path,
@@ -199,9 +258,76 @@ class FluidEngine(object):
             self._fs = fs
             self._kit = fs.program(_DRUM_CHANNEL, 0, 128)
             self.available = True
+            self._bus = _live.board().bus(self, _live.FLUID)
         except Exception as e:
             self.last_error = "FluidSynth engine: %s" % e
             self._fs = None
+
+    # -- the audio engine plays instead (livesound.py) --------------------
+    def live_state(self):
+        return {}
+
+    def live_banks(self):
+        return ()
+
+    def live_busy(self):
+        """May the sound device be closed? Not while a note is held, nor when the
+        font is so big that it is loaded only over there."""
+        return bool(self._live) or self._here is None
+
+    def live_adopt(self, voices):
+        pass                        # live_changed takes the held notes along
+
+    def live_changed(self, on):
+        """On the board's thread, or the link's when the engine has stopped."""
+        if on:
+            here = self._fs
+            if here is None or not getattr(here, "path", None):
+                return
+            presets = self._bus.board.fluid(self._bus, os.path.abspath(here.path),
+                                            os.path.abspath(self._path),
+                                            self._fs_gain(self._master), _CHANNELS)
+            self._move(_RemoteFluid(self._bus, presets))
+            if os.path.getsize(self._path) <= _KEEP_BYTES:
+                here.close_output()
+                self._here = here
+            else:
+                here.stop()
+        else:
+            here, self._here = self._here, None
+            if here is None or not here.open_output():
+                if here is not None:
+                    here.stop()
+                here = self._module.FluidSynth()
+                if not here.start(soundfont_path=self._path, gain=self._fs_gain(self._master),
+                                  extra_dirs=self._dirs, channels=_CHANNELS) or not here.driver:
+                    self.last_error = here.last_error
+                    self.available = False
+                    here.stop()
+                    return
+            here.set_gain(self._fs_gain(self._master))
+            self._move(here)
+
+    def _move(self, fs):
+        """Go on with another synth, held notes included."""
+        with self._lock:
+            old, self._fs = self._fs, fs
+            if old is None:             # closed meanwhile
+                self._fs = None
+                return
+            fs.all_sounds_off(-1)
+            fs.program(_DRUM_CHANNEL, 0, 128)
+            progs, self._ch_prog, self._ch_vol, pans = self._ch_prog, {}, {}, self._ch_pan
+            self._ch_pan = {}
+            self._send_reverb()
+            for h in self._live:
+                prog, bank = progs.get(h.channel, (self._program, self._bank))
+                self._setup_channel(fs, h.channel, prog, bank,
+                                    (pans.get(h.channel, 64) - 64) / 63.0,
+                                    self._ch_prog, self._ch_vol, self._ch_pan, self._balance_on)
+                fs.tune_cents(h.channel, h.cents + (0.0 if h.no_bend else self._wheel * 100.0))
+                old.note_off(h.channel, h.key)
+                fs.note_on(h.channel, h.key, h.velocity)
 
     # -- helpers ---------------------------------------------------------
     @staticmethod
@@ -275,6 +401,8 @@ class FluidEngine(object):
     def note_on(self, freq, velocity=None, program=None, bank=None, pan=None):
         if not self.available or not self._fs:
             return None
+        if self._bus is not None and not self._bus.live:
+            self._bus.board.want()
         vel = 100 if velocity is None else int(max(1, min(127, velocity)))
         key, cents = _freq_to_key_cents(freq)
         with self._lock:
@@ -296,7 +424,7 @@ class FluidEngine(object):
             if not ok:
                 self._idle.append(ch)
                 return None
-            h = _Handle(ch, key, cents)
+            h = _Handle(ch, key, cents, vel)
             self._live.append(h)
             return h
 
@@ -397,9 +525,12 @@ class FluidEngine(object):
         self._reverb = (bool(on), amount)
         if self._pump is not None:
             self._pump.set_reverb(on, amount)
-        # SF2 reverb send via CC 91 on every channel.
-        if not self._fs:
-            return
+        if self._fs:
+            self._send_reverb()
+
+    def _send_reverb(self):
+        """SF2 reverb send via CC 91 on every channel."""
+        on, amount = self._reverb
         val = 40
         if amount is not None:
             try:
@@ -562,8 +693,11 @@ class FluidEngine(object):
     def close(self):
         self.available = False
         # under the lock: a release timer must never reach a freed synth
+        if self._bus is not None:
+            self._bus.close()
         with self._lock:
             fs, self._fs = self._fs, None
+            here, self._here = self._here, None
             timer, self._hit_timer = self._hit_timer, None
         if timer is not None:
             timer.cancel()
@@ -572,6 +706,8 @@ class FluidEngine(object):
                 fs.stop()
             except Exception:
                 pass
+        if here is not None:
+            here.stop()
         pump, self._pump = self._pump, None
         if pump is not None:
             pump.close()

@@ -171,3 +171,16 @@ def test_shared_link():
     enginelink.shutdown()
     assert enginelink.get_link() is not first
     enginelink.shutdown()
+
+
+def test_two_copies_of_the_module_share_one_link(monkeypatch):
+    """The add-on imports it by its bare name and as part of the package."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("second_enginelink", enginelink.__file__)
+    second = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(second)
+    assert second.get_link() is enginelink.get_link()
+    second.shutdown()
+    fresh = enginelink.get_link()
+    assert fresh is second.get_link()
+    enginelink.shutdown()

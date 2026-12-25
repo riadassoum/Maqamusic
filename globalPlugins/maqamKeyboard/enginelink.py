@@ -38,11 +38,13 @@ restarting} and "engine.failed" {reason} when restarting was given up.
 import collections
 import itertools
 import json
+import mmap
 import os
 import subprocess
 import sys
 import threading
 import time
+import types
 
 try:
     import addonHandler
@@ -141,6 +143,80 @@ def _log_exception(what):
         sys.stderr.write("Maqamusic: %s\n%s\n" % (what, traceback.format_exc()))
 
 
+class _Ring(object):
+    """The writing end of the memory shared with the engine (io/ring.h). A live
+    note goes through here because the pipe needs a second thread, which must be
+    scheduled and get Python's lock first: up to several milliseconds whenever
+    NVDA is busy. put() takes microseconds and never waits for the engine."""
+    SIZE = 1 << 16
+
+    def __init__(self):
+        name = "maqamusic-%d-%s" % (os.getpid(), os.urandom(6).hex())
+        self._path = self._signal = None
+        if os.name == "nt":
+            import ctypes
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            k.CreateEventW.restype = ctypes.c_void_p
+            k.CreateEventW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_wchar_p]
+            k.SetEvent.argtypes = k.CloseHandle.argtypes = [ctypes.c_void_p]
+            name = "Local\\" + name
+            self._event = k.CreateEventW(None, False, False, name + "-event")
+            if not self._event:
+                raise OSError("no event")
+            self._map = mmap.mmap(-1, self.SIZE + 256, tagname=name)
+            self._signal, self._kernel = k.SetEvent, k
+            self.name = name
+        else:
+            import tempfile
+            fd, self._path = tempfile.mkstemp(prefix=name)
+            os.ftruncate(fd, self.SIZE + 256)
+            self._map = mmap.mmap(fd, self.SIZE + 256)
+            os.close(fd)
+            self.name = self._path
+        self._bytes = memoryview(self._map)
+        self._words = self._bytes.cast("Q")     # stored in one go, unlike struct's "<Q"
+        self._words[16] = self.SIZE
+        self._head = 0
+        self._lock = threading.Lock()
+
+    def put(self, data):
+        """False when there is no room: the engine is not reading."""
+        record = len(data).to_bytes(4, "little") + data
+        n = len(record)
+        with self._lock:
+            if self._words is None or self._head - self._words[8] + n > self.SIZE:
+                return False
+            at = self._head & (self.SIZE - 1)
+            first = min(n, self.SIZE - at)
+            self._bytes[256 + at:256 + at + first] = record[:first]
+            if first < n:
+                self._bytes[256:256 + n - first] = record[first:]
+            self._head += n
+            self._words[0] = self._head         # last: now it may be read
+            if self._signal is not None:
+                self._signal(self._event)
+        return True
+
+    def close(self):
+        with self._lock:
+            if self._words is None:
+                return
+            self._words.release()
+            self._bytes.release()
+            self._words = self._bytes = None
+            self._map.close()
+            if self._signal is not None:
+                self._kernel.CloseHandle(self._event)
+            elif self._path:
+                try:
+                    os.unlink(self._path)
+                except OSError:
+                    pass
+
+
+_encode = json.JSONEncoder(ensure_ascii=False, separators=(",", ":")).encode
+
+
 class _Process(object):
     """One run of the engine: the pipes, their threads and what it still owes."""
 
@@ -154,6 +230,7 @@ class _Process(object):
         self.closing = False
         self.dead = False
         self.errors = collections.deque(maxlen=40)
+        self.ring = None                # set once the engine has opened it
         kwargs = {}
         if os.name == "nt":
             kwargs["creationflags"] = 0x08000000      # CREATE_NO_WINDOW
@@ -167,10 +244,32 @@ class _Process(object):
         for thread in threads:
             thread.start()
 
+    def open_ring(self):
+        """Ask the engine to read live notes from shared memory. Everything works
+        without it, a little later."""
+        try:
+            ring = _Ring()
+        except Exception:
+            return
+        try:
+            self.link._send(self, "engine.ring", {"name": ring.name, "size": ring.SIZE}).wait(3.0)
+        except EngineError:
+            ring.close()
+            return
+        self.ring = ring
+
+    def live(self, message):
+        """A live message. The first way that takes it carries it."""
+        ring = self.ring
+        if ring is not None:
+            data = _encode(message).encode("utf-8")
+            if ring.put(data):
+                return
+        self.send(message)
+
     # Writing has its own thread: a full pipe must never stall a key press.
     def send(self, message):
-        line = json.dumps(message, ensure_ascii=False,
-                          separators=(",", ":")).encode("utf-8") + b"\n"
+        line = _encode(message).encode("utf-8") + b"\n"
         with self.out_ready:
             self.out.append(line)
             self.out_ready.notify()
@@ -266,6 +365,9 @@ class _Process(object):
         with self.out_ready:
             self.dead = True
             self.out_ready.notify_all()
+        ring, self.ring = self.ring, None
+        if ring is not None:
+            ring.close()
         with self.lock:
             waiting = [entry[0] for entry in self.pending.values()]
             self.pending.clear()
@@ -389,6 +491,7 @@ class EngineLink(object):
                     message = _("The audio engine does not match this version of Maqamusic.")
                 else:
                     ok = True
+                    process.open_ring()
         except EngineError as error:
             message = str(error)
         except OSError as error:
@@ -527,7 +630,11 @@ class EngineLink(object):
         process = self._process
         if process is None or not self.ready:
             return False
-        process.send({"m": method, "p": params or {}})
+        # Panic takes the long way: it belongs behind everything already sent.
+        if method.startswith("live.") and method != "live.panic":
+            process.live({"m": method, "p": params or {}})
+        else:
+            process.send({"m": method, "p": params or {}})
         return True
 
     # ---- events ----
@@ -615,21 +722,29 @@ class EngineLink(object):
         self.notify("live.panic")
 
 
-_shared = None
-_shared_lock = threading.Lock()
+def _home():
+    """Where the one link of this process is kept. The add-on imports some of its
+    modules by their bare name and others as part of the package, so there may be
+    two copies of this file, but there must not be two engines."""
+    home = sys.modules.get("_maqamusic_engine")
+    if home is None:
+        home = types.ModuleType("_maqamusic_engine")
+        home.link, home.lock = None, threading.Lock()
+        home = sys.modules.setdefault("_maqamusic_engine", home)
+    return home
 
 
 def get_link():
-    global _shared
-    with _shared_lock:
-        if _shared is None:
-            _shared = EngineLink()
-        return _shared
+    home = _home()
+    with home.lock:
+        if home.link is None:
+            home.link = EngineLink()
+        return home.link
 
 
 def shutdown():
-    global _shared
-    with _shared_lock:
-        link, _shared = _shared, None
+    home = _home()
+    with home.lock:
+        link, home.link = home.link, None
     if link is not None:
         link.stop()

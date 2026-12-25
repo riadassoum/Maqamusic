@@ -106,9 +106,12 @@ def make_engine(sf2):
 
 
 def mix(engine, blocks):
-    """(left, right) as floats from an engine's real output blocks."""
+    """(left, right) as floats from an engine's real output. `blocks` counts 512
+    frames of the built-in mixer or 1024 of the SoundFont engine, however long
+    their own blocks are."""
+    frames = blocks * int(engine._stage._period)
     out = array.array("h")
-    for _ in range(blocks):
+    while len(out) < 2 * frames:
         out.frombytes(engine._mix())
     return [v / 32767.0 for v in out[0::2]], [v / 32767.0 for v in out[1::2]]
 

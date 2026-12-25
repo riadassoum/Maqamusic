@@ -197,8 +197,9 @@ class FluidSynth(object):
             L.fluid_settings_setnum(self.settings, b"synth.gain", float(gain))
             L.fluid_settings_setint(self.settings, b"synth.midi-channels",
                                     int(channels))
-            # a small period count keeps latency low enough to play live
-            L.fluid_settings_setint(self.settings, b"audio.period-size", 512)
+            # About 23 ms. FluidSynth renders on a thread of its own that Python
+            # cannot hold up, so it does not need more.
+            L.fluid_settings_setint(self.settings, b"audio.period-size", 256)
             L.fluid_settings_setint(self.settings, b"audio.periods", 4)
             self._gain = gain
             # WASAPI answers fastest but may refuse a rate other than the sound
@@ -231,6 +232,17 @@ class FluidSynth(object):
             self.last_error = "starting FluidSynth: %s" % e
             self.stop()
             return False
+
+    def close_output(self):
+        """Give the sound device back but keep the synth ready."""
+        if self.driver:
+            self.lib.delete_fluid_audio_driver(self.driver)
+            self.driver = None
+
+    def open_output(self):
+        if self.synth and not self.driver:
+            self.driver = self.lib.new_fluid_audio_driver(self.settings, self.synth)
+        return bool(self.driver)
 
     def stop(self):
         L = self.lib

@@ -29,6 +29,7 @@ can treat all engines alike:
     .close()                      shut down audio and free resources
 """
 
+import os
 import struct
 import math
 import threading
@@ -45,6 +46,10 @@ try:
     from . import audioout as _out
 except Exception:       # flat import, as the add-on itself does
     import audioout as _out
+try:
+    from . import livesound as _live
+except Exception:
+    import livesound as _live
 
 
 def _now():
@@ -64,23 +69,19 @@ SAMPLE_RATE = 44100
 # queued audio (block size x in-flight buffers) must therefore stay comfortably
 # longer than any likely thread stall.
 #
-# 1024 samples at 44.1 kHz is ~23 ms per block. Keeping ~4 in flight for live play
-# is ~93 ms of cushion — small enough to feel responsive, large enough to ride out
-# GIL pauses without underrunning. Heavy multi-track files queue more still.
-BLOCK = 1024
-NUM_BUFFERS = 24           # size of the pre-allocated buffer pool (was 12); a
-                           # larger pool lets the queue grow deep enough to ride
-                           # out long thread stalls when the CPU is busy with
-                           # other programs, without reallocating anything.
-QUEUE_LIVE = 5             # buffers in flight for live play (~116 ms). A touch
-                           # deeper than the old 4: on a musical keyboard the few
-                           # extra ms are imperceptible, but they give the thread
-                           # more slack so a busy CPU doesn't cause a dropout.
-QUEUE_BUSY = 10            # live play when the CPU is loaded (~232 ms). Entered
+# All this only matters while the audio engine is not there to play (see
+# livesound.py): its queue is a few milliseconds.
+BLOCK = 512                # ~12 ms
+NUM_BUFFERS = 48           # size of the pre-allocated buffer pool; large enough
+                           # to ride out long thread stalls when the CPU is busy
+                           # with other programs, without reallocating anything.
+QUEUE_LIVE = 6             # buffers in flight for live play to begin with (~70 ms)
+QUEUE_LIVE_MOST = 12       # what that grows to on a computer where it ran dry
+QUEUE_BUSY = 20            # live play when the CPU is loaded (~232 ms). Entered
                            # automatically when blocks start rendering slowly, so
                            # live play stops glitching under load while staying
                            # reasonably responsive.
-QUEUE_HEAVY = 16           # buffers kept in flight under heavy load (~372 ms) —
+QUEUE_HEAVY = 32           # buffers kept in flight under heavy load (~372 ms) —
                            # deep enough that even if the OS doesn't schedule our
                            # thread for a third of a second (common under load),
                            # the device still has audio to play and doesn't glitch.
@@ -364,6 +365,8 @@ class SoundFont(object):
         self._data = data
         self.samples = []           # list of _Sample
         self.sample_data = None     # array('h') of all PCM samples (mono)
+        self.sample_offset = 0      # where they begin in the file
+        self.path = None            # that file, when it was not given as bytes
         self.instruments = []       # list of (name, [zones])
         self.presets = {}           # (bank, preset) -> [preset zones]
         self._parse(data)
@@ -404,6 +407,7 @@ class SoundFont(object):
 
         # raw PCM samples (16-bit signed, mono, concatenated)
         soff, ssz = sdta_smpl
+        self.sample_offset = soff
         import array
         arr = array.array("h")
         arr.frombytes(data[soff:soff + (ssz - (ssz % 2))])
@@ -811,6 +815,9 @@ class SoundFont(object):
 _LP_OPEN = 0.9
 # Below this level (about -68 dB) a fading voice is finished.
 _ENV_FLOOR = 0.0004
+# A note let go before it began still sounds this long (23 ms), however short the
+# blocks are. Clicks and one-shots of looped samples get their level from it.
+_TAP_FRAMES = 1024
 # Per-sample fade of a voice that has to go NOW (stolen or choked): about 12 ms,
 # fast enough to free its slot and slow enough not to click.
 _CHOKE_MULT = 0.986
@@ -823,7 +830,7 @@ class _SFVoice(object):
                  "loop_end", "loop_mode", "looping", "loop_len", "gainL", "gainR",
                  "atk", "hold_s", "dec", "sus", "rel",
                  "_env", "_stage", "_stage_pos", "_delay",
-                 "_releasing", "_rel_pending", "_started",
+                 "_releasing", "_rel_pending", "_started", "_age",
                  "_atk_inc", "_dec_mult", "_rel_mult",
                  "done", "is_perc", "_choke_group", "_drum_key", "_stolen",
                  "_mates", "_lp_a", "_lp_z1", "_lp_on", "no_bend")
@@ -921,6 +928,7 @@ class _SFVoice(object):
         self._releasing = False
         self._rel_pending = False
         self._started = False
+        self._age = 0
         self._atk_inc = 1.0 / self.atk
         decay_db = params.get("decay_db")
         if decay_db:
@@ -1015,7 +1023,8 @@ class _SFVoice(object):
                 self._stage, self._env = nxt
                 self._stage_pos = 0
             i = end
-        if self._rel_pending:
+        self._age += n
+        if self._rel_pending and self._age >= _TAP_FRAMES:
             self._rel_pending = False
             self.begin_release()
         return n
@@ -1335,7 +1344,7 @@ class SFEngine(object):
         self._bank = 0
         self._voices = []
         self._lock = threading.Lock()
-        self._stage = _out.OutputStage(0.9)
+        self._stage = _out.OutputStage(0.9, period=1024)
         self._bend = 0.0
         self._external_render = None
         self._block_t = 0.0        # when the latest block was mixed
@@ -1372,11 +1381,16 @@ class SFEngine(object):
         self._busy_until = 0.0     # live-play "CPU is loaded" deadline (monotonic)
         self._slow_blocks = 0      # consecutive blocks that rendered slowly
         self._nvwave = None        # NVDA's WavePlayer (WASAPI) when in use
+        self._live_depth = _out.Depth(QUEUE_LIVE, QUEUE_LIVE_MOST)
+        self._bus = None           # the way into the audio engine, see livesound.py
+        self._quiet = 0            # passes without a voice while it plays
         # With no file at all the engine is just an audio output, for another
         # engine to play through (see set_external_render).
         if path_or_bytes is not None:
             try:
                 self._sf = SoundFont(path_or_bytes)
+                if not isinstance(path_or_bytes, (bytes, bytearray)):
+                    self._sf.path = os.path.abspath(path_or_bytes)
             except Exception as e:
                 self.last_error = "soundfont: " + repr(e)
                 return
@@ -1384,11 +1398,49 @@ class SFEngine(object):
             self.last_error = "no audio (not Windows)"
             return
         try:
+            self._bus = _live.board().bus(self, _live.FONT)
             self._open_audio()
             self.available = True
         except Exception as e:
             self.last_error = "audio: " + repr(e)
             self.available = False
+
+    # ---- the audio engine plays instead (livesound.py) ----
+    def live_state(self):
+        return {"master": self._stage.master, "rv": int(self._reverb_on), "rvMix": self._reverb_mix}
+
+    def live_banks(self):
+        sf = self._sf
+        if sf is None:
+            return ()
+        return ((sf.sample_data, (sf.path, sf.sample_offset) if sf.path else None),)
+
+    def live_changed(self, on):
+        pass                        # the audio thread looks for itself, see _resting
+
+    def live_adopt(self, groups):
+        """The engine is gone: go on with the notes still held."""
+        with self._lock:
+            for g in groups:
+                if self._bend and not g.no_bend:
+                    g.set_bend(self._bend)
+                self._voices.extend(g.voices)
+
+    def _bus_live(self):
+        bus = self._bus
+        if bus is None:
+            return False
+        if not bus.live:
+            bus.board.want()
+        return bus.live
+
+    def _resting(self):
+        """True while the engine plays and everything begun here has died away."""
+        if self._bus is None or not self._bus.live or self._voices:
+            self._quiet = 0
+            return False
+        self._quiet += 1
+        return self._quiet > 1500
 
     # ---- program / preset selection ----
     def set_program(self, gm_program, bank=0):
@@ -1497,7 +1549,7 @@ class SFEngine(object):
         """While a file plays, start each voice at its own moment inside the next
         block. Without this every note waits for a block boundary and a fast
         passage limps by up to 23 ms. Live playing keeps the lowest latency."""
-        if self._file_mode and self._block_t:
+        if self._file_mode and self._block_t and not (self._bus is not None and self._bus.live):
             late = int((_now() - self._block_t) * SAMPLE_RATE)
             late = max(0, min(BLOCK - 1, late))
             for v in voices:
@@ -1602,6 +1654,10 @@ class SFEngine(object):
                                        self._release_scale)
         except Exception:
             return None
+        if self._bus_live():
+            there = self._bus.samples(voices, bend=self._bend, timed=self._file_mode)
+            if there is not None:
+                return (there,)
         self._sync(voices)
         with self._lock:
             if self._bend:       # a note struck while the wheel is held
@@ -1649,6 +1705,8 @@ class SFEngine(object):
                 pass
 
     def stop_all(self):
+        if self._bus is not None:
+            self._bus.stop()
         # a few milliseconds of fade: silence all the same, without the click
         with self._lock:
             for v in self._voices:
@@ -1670,11 +1728,15 @@ class SFEngine(object):
             self._stage.master = max(0.05, min(1.0, float(level)))
         except Exception:
             pass
+        if self._bus is not None:
+            self._bus.push()
 
     def set_master_rack(self, rack):
         """Run an fx.Rack on everything this engine plays (None = no effects).
         Returns True: this engine can do it."""
         self._stage.set_rack(rack)
+        if self._bus is not None:
+            self._bus.set_rack(rack)
         return True
 
     def set_release_scale(self, scale):
@@ -1690,6 +1752,8 @@ class SFEngine(object):
         """Bend all sounding voices by semitones — the pitch wheel. Voices flagged
         no_bend (the drone/ison) are left alone, so bending a played note doesn't
         drag the drone with it."""
+        if self._bus is not None:
+            self._bus.bend(semitones)
         with self._lock:
             self._bend = float(semitones)    # also for notes struck from now on
             for v in self._voices:
@@ -1723,6 +1787,8 @@ class SFEngine(object):
                 self._reverb_mix = max(0.0, min(0.9, float(amount)))
             except Exception:
                 pass
+        if self._bus is not None:
+            self._bus.push()
 
     # Percussion "choke" groups (GM exclusive classes): when a key in a group is
     # struck, any still-ringing voice from the SAME group is cut off, exactly as
@@ -1790,6 +1856,11 @@ class SFEngine(object):
             voices = ()
         if not voices:          # this kit has no such drum
             return None
+        if self._bus_live():
+            there = self._bus.samples(voices, perc=True, drum_key=int(midi_key),
+                                      timed=self._file_mode)
+            if there is not None:
+                return there
         for grp in set(v._choke_group for v in voices):
             self._choke_group_now(grp)
         self._sync(voices)
@@ -1861,6 +1932,10 @@ class SFEngine(object):
                 v.rel = int(0.35 * SAMPLE_RATE)
                 v._rel_mult = (1e-4) ** (1.0 / v.rel)
                 v._rel_pending = True
+        if self._bus_live():
+            there = self._bus.samples(voices, perc=True, timed=self._file_mode)
+            if there is not None:
+                return there
         self._sync(voices)
         self._add_perc_voice(voices)
         return voices[0]
@@ -1882,6 +1957,10 @@ class SFEngine(object):
         except Exception:
             return None
         v._mates = (v,)
+        if self._bus_live():
+            there = self._bus.drum(v, midi_key, v._choke_group, timed=self._file_mode)
+            if there is not None:
+                return there
         self._sync((v,))
         self._add_perc_voice((v,), drum_key=int(midi_key))
         return v
@@ -1929,6 +2008,9 @@ class SFEngine(object):
         wp = self._nvwave
         try:
             while not self._stop.is_set():
+                if self._resting():
+                    self._stop.wait(0.1)
+                    continue
                 t0 = _now()
                 block = self._mix()
                 render = _now() - t0
@@ -2001,6 +2083,12 @@ class SFEngine(object):
         """Register a callback fn(L, R, n) that mixes extra voices (the SFZ
         engine) into each audio block, so it shares this output device."""
         self._external_render = fn
+        if self._bus is not None:
+            host = self._bus.board
+            if fn is not None:
+                host.set_host(self._bus)
+            elif host._host is self._bus:
+                host.set_host(None)
 
     def _mix(self):
         L = [0.0] * BLOCK
@@ -2110,7 +2198,9 @@ class SFEngine(object):
             return QUEUE_HEAVY
         if _now() < self._busy_until:
             return QUEUE_BUSY
-        return QUEUE_LIVE
+        if self._device is None:
+            return QUEUE_LIVE
+        return self._live_depth.look(self._device)
 
     def set_file_mode(self, on):
         """The MIDI/file player calls this while it streams a loaded file, so the
@@ -2141,6 +2231,10 @@ class SFEngine(object):
         dev = self._device
         try:
             while not self._stop.is_set():
+                if self._resting():
+                    dev.rest()
+                    self._stop.wait(0.1)
+                    continue
                 depth = self._target_queue()
                 # Refill every free buffer up to the target depth in one pass, so
                 # after any thread stall we immediately restore the full cushion
@@ -2222,6 +2316,8 @@ class SFEngine(object):
     def close(self):
         self._stop.set()
         self.available = False
+        if self._bus is not None:
+            self._bus.close()
         if self._thread:
             try:
                 self._thread.join(timeout=1.0)

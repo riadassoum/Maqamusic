@@ -33,8 +33,9 @@ class OutputStage(object):
     CEILING = 0.98
     ATTACK = 48             # samples (about 1 ms) taken to turn down
 
-    def __init__(self, master=0.9):
+    def __init__(self, master=0.9, period=512):
         self.master = master
+        self._period = float(period)    # frames in which 8% of a limit is let go
         self._gain = None       # what the previous block ended on
         self._limit = 1.0
         self.rack = None
@@ -63,7 +64,11 @@ class OutputStage(object):
         peak *= master
         want = self.CEILING / peak if peak > self.CEILING else 1.0
         limit = self._limit
-        limit = want if want < limit else min(want, limit + (1.0 - limit) * 0.08 + 1e-4)
+        if want < limit:
+            limit = want
+        else:
+            part = len(left) / self._period
+            limit = min(want, limit + (1.0 - limit) * (1.0 - 0.92 ** part) + 1e-4 * part)
         self._limit = limit
         end = master * limit
         start = self._gain if self._gain is not None else end
@@ -81,6 +86,7 @@ class OutputStage(object):
         ramp = min(ramp, n)
         step = (end - start) / ramp
         g = start
+        top = self.CEILING
         j = 0
         for i in range(n):
             if i < ramp:
@@ -89,10 +95,11 @@ class OutputStage(object):
                 g = end
             l = left[i] * g
             r = right[i] * g
-            if l > 1.0: l = 1.0
-            elif l < -1.0: l = -1.0
-            if r > 1.0: r = 1.0
-            elif r < -1.0: r = -1.0
+            # while still turning down, a peak may stick out for a millisecond
+            if l > top: l = top
+            elif l < -top: l = -top
+            if r > top: r = top
+            elif r < -top: r = -top
             out[j] = int(l * 32767)
             out[j + 1] = int(r * 32767)
             j += 2
@@ -147,6 +154,27 @@ def raise_thread_priority():
         pass
 
 
+class Depth(object):
+    """How many buffers to keep queued: as few as will do on this computer. It
+    starts low and goes up when the device ran dry twice within ten seconds."""
+
+    def __init__(self, start, most, step=2, clock=time.monotonic):
+        self.now, self._most, self._step, self._clock = start, most, step, clock
+        self._seen, self._gaps = 0, []
+
+    def look(self, device):
+        if device.ran_dry <= self._seen:
+            self._seen = device.ran_dry
+            return self.now
+        self._seen = device.ran_dry
+        t = self._clock()
+        self._gaps = [g for g in self._gaps if t - g < 10.0] + [t]
+        if len(self._gaps) >= 2:
+            self._gaps = []
+            self.now = min(self._most, self.now + self._step)
+        return self.now
+
+
 class WaveOutDevice(object):
     """A pool of waveOut buffers on the default device. Everything after open()
     is called from the audio thread only, until that thread has ended."""
@@ -170,6 +198,7 @@ class WaveOutDevice(object):
         self._last_done = clock()
         self._last_flight = 0
         self._next_try = 0.0
+        self.ran_dry = 0        # times everything queued had been played: a gap was heard
 
     def open(self):
         fmt = WAVEFORMATEX()
@@ -207,10 +236,17 @@ class WaveOutDevice(object):
         idx = [i for i, h in enumerate(self._hdrs) if h.dwFlags & WHDR_DONE]
         flight = len(self._hdrs) - len(idx)
         now = self._clock()
+        if flight == 0 and self._last_flight > 0:
+            self.ran_dry += 1
         if flight == 0 or flight < self._last_flight:
             self._last_done = now
         self._last_flight = flight
         return idx
+
+    def rest(self):
+        """Nothing is played for now, so that what runs out is not a gap."""
+        self.free()
+        self.ran_dry = 0
 
     def in_flight(self):
         return sum(1 for h in self._hdrs if not h.dwFlags & WHDR_DONE)

@@ -22,6 +22,10 @@ try:
     from . import audioout as _out
 except Exception:       # flat import, as the add-on itself does
     import audioout as _out
+try:
+    from . import livesound as _live
+except Exception:
+    import livesound as _live
 
 try:
     import ctypes
@@ -32,11 +36,10 @@ except Exception:
 SAMPLE_RATE = 44100   # full quality, matches the web version's pitch accuracy
 # Latency vs. glitch-resistance is a balance. Pure-Python mixing runs under the
 # GIL and is subject to scheduling jitter, so the mixer thread must refill freed
-# buffers promptly or the output underruns (an audible glitch). We keep the queue
-# shallow for low latency (4 small blocks ≈ 46 ms) and make the mixer thread
-# reliable: it runs at high priority, mixes the next block AHEAD of time into a
-# spare, and blocks on a short timed wait so it wakes the instant a buffer frees.
-BLOCK = 512
+# buffers promptly or the output underruns (an audible glitch). The queue starts
+# at 46 ms and grows to 70 ms if this computer needs it (see audioout.Depth). All
+# this only matters while the audio engine, which needs far less, is not there.
+BLOCK = 256
 CHANNELS = 2          # stereo, so the reverb can be wide (decorrelated L/R)
 BITS = 16
 MAX_VOICES = 24
@@ -45,7 +48,8 @@ MAX_VOICES = 24
 # overruns (the cause of glide lag). Held/looping instruments are not affected.
 PLUCK_SOFT_CAP = 14
 MASTER = 0.9
-NUM_BUFFERS = 6
+NUM_BUFFERS = 12
+QUEUE = 8                       # of them kept in flight to begin with
 
 # --- Wavetable cache: one cycle of the summed partials per timbre. Computing
 # the partial sum with sin() is expensive; doing it ONCE per timbre and then
@@ -395,6 +399,8 @@ class Mixer(object):
         self._thread = None
         self._stage = _out.OutputStage(MASTER)
         self._bend = 0.0
+        self._bus = None                # the way into the audio engine, see livesound.py
+        self._quiet = 0                 # blocks without a voice
         # algorithmic reverb (Schroeder): parallel comb filters feeding series
         # allpass filters. Off by default; the host can enable it and set the mix.
         self._reverb_on = False
@@ -424,6 +430,7 @@ class Mixer(object):
         if not _OK_IMPORT:
             self.last_error = "not Windows"
             return
+        self._go_live()
         try:
             self._winmm = ctypes.WinDLL("winmm")
             _out.bind_winmm(self._winmm)
@@ -447,6 +454,33 @@ class Mixer(object):
         except Exception as e:
             self.last_error = repr(e)
             self.available = False
+
+    # ---- the audio engine plays instead (livesound.py) ----
+    def _go_live(self):
+        self._bus = _live.board().bus(self, _live.MIXER)
+
+    def live_state(self):
+        return {"master": self._stage.master, "rv": int(self._reverb_on), "rvMix": self._reverb_mix,
+                "ec": int(self._echo_on), "ecMix": self._echo_mix, "ecFb": self._echo_feedback,
+                "ecMs": self._echo_time_ms, "wide": int(self._stereo_width)}
+
+    def live_banks(self):
+        return ()
+
+    def live_changed(self, on):
+        pass                            # the thread looks for itself, see _run
+
+    def live_adopt(self, voices):
+        """The engine is gone: go on with the notes still held."""
+        with self._lock:
+            for v in voices:
+                if self._bend and not v.no_bend:
+                    v.set_bend(self._bend)
+                self._voices.append(v)
+
+    def _push(self):
+        if self._bus is not None:
+            self._bus.push()
 
     def _mix_block(self):
         # mono dry mix of all voices.
@@ -670,10 +704,23 @@ class Mixer(object):
         # from within the thread itself, so the handle refers to the right one
         _out.raise_thread_priority()
         dev = self._device
+        depth = _out.Depth(QUEUE, NUM_BUFFERS)
         try:
             while not self._stop.is_set():
+                if self._bus is not None and self._bus.live and not self._voices:
+                    # The engine plays. Once the last notes, their echo and their
+                    # reverb have left here, there is nothing to render.
+                    self._quiet += 1
+                    if self._quiet > 2500:
+                        dev.rest()
+                        self._stop.wait(0.1)
+                        continue
+                else:
+                    self._quiet = 0
                 if dev.ready():
-                    for idx in dev.free():
+                    free = dev.free()
+                    room = depth.look(dev) - (NUM_BUFFERS - len(free))
+                    for idx in free[:max(0, room)]:
                         if not dev.write(idx, self._mix_block()):
                             break
                 # All buffers are full; wake again very soon. With the 1 ms timer
@@ -694,10 +741,22 @@ class Mixer(object):
         later release, or None."""
         if not self.available:
             return None
-        v = Voice(freq, partials, decay, sustain, noise, amp, loop=loop,
-                  attack=attack, breath=breath, bright=bright,
-                  detune=detune, swell=swell, vibrato=vibrato, vib_depth=vib_depth,
-                  pan=pan)
+
+        def build():
+            return Voice(freq, partials, decay, sustain, noise, amp, loop=loop,
+                         attack=attack, breath=breath, bright=bright,
+                         detune=detune, swell=swell, vibrato=vibrato, vib_depth=vib_depth,
+                         pan=pan)
+        bus = self._bus
+        if bus is not None:
+            if bus.live:
+                there = bus.tone([freq, decay, int(bool(sustain)), noise, amp, int(bool(loop)), attack,
+                                  int(bool(breath)), bright, detune, swell, vibrato, vib_depth, pan],
+                                 partials, self._bend if bend else 0.0, build)
+                if there is not None:
+                    return there
+            bus.board.want()
+        v = build()
         with self._lock:
             if bend and self._bend:
                 v.set_bend(self._bend)
@@ -739,6 +798,8 @@ class Mixer(object):
         modulation/pitch wheel does on an oriental keyboard. 0 = no bend. Voices
         flagged no_bend (the drone/ison) are skipped so the drone stays put while a
         played note bends."""
+        if self._bus is not None:
+            self._bus.bend(semitones)
         with self._lock:
             self._bend = float(semitones)
             for v in self._voices:
@@ -750,6 +811,8 @@ class Mixer(object):
                     pass
 
     def clear_voices(self):
+        if self._bus is not None:
+            self._bus.stop()
         with self._lock:
             for v in self._voices:
                 v.steal()
@@ -759,10 +822,13 @@ class Mixer(object):
             self._stage.master = max(0.05, min(1.0, float(level)))
         except Exception:
             pass
+        self._push()
 
     def set_master_rack(self, rack):
         """Run an fx.Rack on everything this mixer plays (None = no effects)."""
         self._stage.set_rack(rack)
+        if self._bus is not None:
+            self._bus.set_rack(rack)
         return True
 
     def set_reverb(self, on, mix=None):
@@ -777,6 +843,7 @@ class Mixer(object):
                 self._reverb_mix = max(0.0, min(0.9, float(mix)))
             except Exception:
                 pass
+        self._push()
 
     def _init_echo(self):
         """Allocate the stereo delay lines for the echo. The two channels use
@@ -795,6 +862,7 @@ class Mixer(object):
         wide and stereo instead of an identical mono point-source in both
         speakers. Costs almost nothing and never affects already-panned voices."""
         self._stereo_width = bool(on)
+        self._push()
 
     def set_echo(self, on, mix=None, feedback=None, time_ms=None):
         self._echo_on = bool(on)
@@ -809,6 +877,7 @@ class Mixer(object):
             self._echo_feedback = max(0.0, min(0.9, float(feedback)))
         if time_ms is not None:
             self._echo_time_ms = max(40.0, min(1000.0, float(time_ms)))
+        self._push()
 
     def _init_reverb(self):
         """Build a stereo reverb. Two banks of comb filters with slightly
@@ -850,6 +919,8 @@ class Mixer(object):
 
     def close(self):
         self._stop.set()
+        if self._bus is not None:
+            self._bus.close()
         if not self.available:
             # still attempt to release the timer if we raised it
             try:
