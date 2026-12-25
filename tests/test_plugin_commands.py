@@ -98,8 +98,10 @@ def test_reference_lists_every_shortcut(env, plugin):
                              getattr(plugin, name).__doc__) in text
 
 
-def test_a_random_player_never_leaves_a_note_ringing(env, playing):
+def test_a_random_player_never_leaves_a_note_ringing(env, playing, monkeypatch):
     """Two thousand random key movements, then let go of everything."""
+    # NVDA+Alt+Shift+D comes up by chance; the real window needs the real wx
+    monkeypatch.setitem(sys.modules, "maqamKeyboard.studio", None)
     import random
     rnd = random.Random(39)
     playing.instrument = next(i for i, x in enumerate(env.mod.SYNTH.INSTRUMENTS)
