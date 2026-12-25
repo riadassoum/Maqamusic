@@ -60,6 +60,7 @@ jobs:
           cmake -S engine -B engine/build-native -G Ninja
           cmake --build engine/build-native
           if ls engine/tests/test_*.cpp >/dev/null 2>&1; then engine/build-native/mqtests; else echo "No engine tests yet."; fi
+          if [ -x engine/build-native/hosttests ]; then engine/build-native/hosttests engine/build-native; fi
 
       - name: Build the engine for Windows, 64 and 32 bits
         if: ${{ !cancelled() && steps.look.outputs.engine == 'yes' }}
@@ -131,13 +132,24 @@ jobs:
           name: engine-windows
           path: built
 
+      # The host tests run in the 64-bit program and reach the 32-bit test
+      # plug-ins through the shipped 32-bit bridge.
       - name: C++ tests, 64 and 32 bits
         shell: pwsh
         run: |
+          New-Item -ItemType Directory shipped | Out-Null
+          Copy-Item built/build-64/maqamengine.exe, built/build-32/maqamengine32.exe shipped
           $failed = 0
-          foreach ($bits in 64, 32) {
-            $t = "built/build-$bits/mqtests.exe"
-            if (Test-Path $t) { & $t; if ($LASTEXITCODE) { $failed = 1 } } else { "no $t" }
+          function Test($exe, $more) {
+            "== $exe"
+            if (-not (Test-Path $exe)) { "MISSING $exe"; $script:failed = 1; return }
+            & $exe @more
+            if ($LASTEXITCODE) { "FAILED $exe, exit code $LASTEXITCODE"; $script:failed = 1 }
+          }
+          Test "built/build-64/mqtests.exe" @()
+          Test "built/build-32/mqtests.exe" @()
+          if ("${{ needs.linux.outputs.host }}" -eq "yes") {
+            Test "built/build-64/hosttests.exe" @("built/build-64", "built/build-32", "--engine32", "shipped/maqamengine32.exe")
           }
           exit $failed
 
@@ -148,8 +160,6 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install --quiet numpy
-          New-Item -ItemType Directory shipped | Out-Null
-          Copy-Item built/build-64/maqamengine.exe, built/build-32/maqamengine32.exe shipped
           $folders = Get-ChildItem built -Recurse -Directory -Filter plugins | ForEach-Object { "--plugins"; $_.FullName }
           $real = if ("${{ needs.linux.outputs.host }}" -eq "yes") { @("--real") } else { @() }
           python tests/windows/run_engine.py --engine shipped/maqamengine.exe --out engine-logs @real @folders
@@ -224,7 +234,7 @@ jobs:
         run: |
           python -m pip install --quiet numpy
           $addon = (Get-ChildItem addon/*.nvda-addon)[0].FullName
-          python tests/windows/run_nvda.py --addon $addon --nvda nvda-${{ matrix.nvda }} --out nvda-logs
+          python tests/windows/run_nvda.py --addon $addon --nvda nvda-${{ matrix.nvda }} --out nvda-logs ${{ needs.linux.outputs.host == 'yes' && '--real' || '' }}
 
       - name: Upload the logs
         if: always()

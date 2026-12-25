@@ -21,7 +21,7 @@ import time
 import zipfile
 
 import keys
-from common import HERE, Results, Skip, fetch, wait_for
+from common import HERE, Results, Skip, fetch, fetch_unzipped, wait_for
 
 user32 = ctypes.windll.user32
 NVDA_INI = """schemaVersion = 13
@@ -194,7 +194,10 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--work", default=os.path.join(os.environ.get("TEMP", "."), "maqamusic-nvda"))
     ap.add_argument("--plugin", action="append", default=[], help="a plug-in to load")
+    ap.add_argument("--real", action="store_true", help="download Dexed and load it")
     args = ap.parse_args()
+    if args.real:
+        args.plugin.append(fetch_unzipped("dexed", os.path.join(args.work, "download")))
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
     results = Results("NVDA test with " + args.nvda)
@@ -205,6 +208,13 @@ def main():
     if not results.check("NVDA starts with the add-on installed", nvda.start):
         return results.finish(out)
     pad = Pad()
+    again_nvda = [nvda]
+
+    def recovery_first(nvda, pad, results):
+        if not has_studio(nvda):
+            return None
+        import studio_checks
+        return studio_checks.recovery(lambda: again_nvda[0], pad, results)
     try:
         scenario(nvda, pad, results, args)
     finally:
@@ -215,8 +225,16 @@ def main():
                 json.dump(nvda.run("RAISED", thread="any"), f, indent=1)
         except Exception as e:
             results.add("NVDA still answers at the end", "fail", e)
+        after = recovery_first(nvda, pad, results)
         results.check("NVDA exits by itself", quit_nvda, nvda)
         results.check("no helper process is left behind", leftovers)
+        if after:
+            again = NVDA(folder, os.path.join(out, "nvda-second-start.log"))
+            if results.check("NVDA starts a second time", again.start):
+                again_nvda[0] = again
+                results.check("studio: unsaved work is offered at the next start", after)
+                results.check("NVDA exits by itself again", quit_nvda, again)
+                results.check("no helper process is left behind again", leftovers)
         pad.close()
     ours, others, freezes = log_problems(nvda.log)
     results.add("nvda.log has no error from the add-on", "fail" if ours else "pass",
@@ -537,10 +555,19 @@ result = [_ok, getattr(addon, '_native32_why', '')]""", timeout=40, thread="any"
     return "started"
 
 
+ADDON_DIR = "__import__('os').path.dirname(__import__('sys').modules[type(addon).__module__].__file__)"
+
+
+def has_studio(nvda):
+    try:
+        return os.path.isfile(os.path.join(nvda.run(ADDON_DIR), "studio", "window.py"))
+    except Exception:
+        return False
+
+
 def engine_and_studio(nvda, pad, results, args):
-    folder = nvda.run("__import__('os').path.dirname(__import__('sys').modules"
-                      "[type(addon).__module__].__file__)")
-    if not os.path.isfile(os.path.join(folder, "studio", "window.py")):
+    folder = nvda.run(ADDON_DIR)
+    if not has_studio(nvda):
         results.add("studio", "skip", "this build has no studio window")
         return
     import studio_checks

@@ -16,6 +16,7 @@ user32 = ctypes.windll.user32
 NOT_IN_THE_WALK = {"window.Close", "window.device", "window.restart_engine",
                    "window.new_project", "studio.record", "window.toggle_keys",
                    "window.toggle_key_help", "studio.keep_exclusive"}
+ARABIC = "00000401"
 
 SETUP = """
 import sys
@@ -34,8 +35,6 @@ def title():
     return buf.value
 
 
-def in_studio():
-    return title().endswith("Maqamusic studio")
 
 
 def run_checks(nvda, pad, results, args, has_engine):
@@ -44,6 +43,11 @@ def run_checks(nvda, pad, results, args, has_engine):
     folder = run("__import__('os').path.join(W._frame.studio.folder) if W._frame else "
                  "__import__('os').path.join(__import__('globalVars').appArgs.configPath, "
                  "'maqamKeyboard', 'studio')")
+
+    def in_studio():
+        # by window, not by title: the studio's questions carry its title too
+        hwnd = run("W._frame.GetHandle() if W._frame else 0")
+        return bool(hwnd) and user32.GetForegroundWindow() == hwnd
 
     def quiet(seconds=0.35, timeout=6):
         """Wait until NVDA has said nothing new for a moment."""
@@ -121,7 +125,12 @@ def run_checks(nvda, pad, results, args, has_engine):
         run("RAISED.clear()", thread="any")
         done = 0
         # something to work on
-        run("W._frame.studio.add_track('Walk')")
+        run("""
+s = W._frame.studio
+s.add_track('Walk')
+s.insert_midi_item()
+s.add_note(6900, 1.0, 0.8, 0.0)
+W._frame.refresh()""")
         for cid, name, key, target in table:
             if cid in NOT_IN_THE_WALK:
                 continue
@@ -150,6 +159,88 @@ def run_checks(nvda, pad, results, args, has_engine):
     if not run("bool(W._frame)"):
         results.check("studio: it opens after the walk", open_it)
 
+    def fresh(tracks=2):
+        """An empty project with a few tracks, each with one item."""
+        run("""
+s = W._frame.studio
+s._adopt(__import__(_pkg + '.studio.model', fromlist=['x']).Project())
+for i in range(%d):
+    s.add_track('Track %%d' %% (i + 1))
+    s.insert_midi_item()
+    s.add_note(6900, 1.0, 0.8, 0.0)
+s.select_track(s.project.tracks[0].id)
+W._frame.refresh()
+W._frame.tracks.SetFocus()""" % tracks)
+        back()
+        quiet(0.8)
+
+    def once():
+        fresh()
+        start = run("s.track_id")
+        text = said_after("down")
+        named = [t for t in text if "Track 2" in t or "Track 1" in t or "Master" in t]
+        assert run("s.track_id") != start, "Down did not change the track: %r" % text
+        assert len(named) == 1, "Down said %r" % text
+        mute = said_after("f5")
+        told = sum(len(re.findall("mute", t, re.I)) for t in mute)
+        assert told == 1, "F5 said %r" % mute
+        said_after("f5")
+        return "%s; %s" % (text, mute)
+    results.check("studio: Down reads a track once, F5 says muted once", once)
+
+    def layout(name):
+        """[ ] M , . by position, under this keyboard layout."""
+        def go():
+            fresh(1)
+            hkl = user32.LoadKeyboardLayoutW(name, 0)
+            assert hkl, "Windows could not load the layout"
+            hwnd = run("W._frame.GetHandle()")
+            user32.SendMessageW(ctypes.c_void_p(hwnd), 0x50, 0, ctypes.c_void_p(hkl))
+            time.sleep(0.5)
+            low = run("__import__('ctypes').windll.user32.GetKeyboardLayout(0) & 0xFFFF")
+            assert low == int(name, 16) & 0xFFFF, "the layout in use is %04x" % low
+            keys.press_scan(0x32)                       # M: marker at 0
+            keys.press("pagedown")
+            keys.press_scan(0x32)                       # and one a bar later
+            quiet()
+            assert run("len(s.project.markers)") == 2, "%d markers after M twice" % run(
+                "len(s.project.markers)")
+            keys.press_scan(0x33)                       # comma: back
+            quiet()
+            assert run("s.cursor") == 0, "comma left the cursor at %s" % run("s.cursor")
+            keys.press_scan(0x1A)                       # [
+            keys.press_scan(0x34)                       # full stop: on
+            quiet()
+            assert run("s.cursor") > 0, "full stop did not move"
+            keys.press_scan(0x1B)                       # ]
+            quiet()
+            got = run("s.time_selection")
+            assert got and got[1] > got[0], "the time selection is %r" % (got,)
+            return "time selection %s" % got
+        return go
+    results.check("studio: brackets, comma and full stop, English layout", layout("00000409"))
+    results.check("studio: the same keys on an Arabic layout", layout(ARABIC))
+    user32.SendMessageW(ctypes.c_void_p(run("W._frame.GetHandle()")), 0x50, 0,
+                        ctypes.c_void_p(user32.LoadKeyboardLayoutW("00000409", 0)))
+
+    def musical_keys():
+        fresh(1)
+        said_after("f9")
+        keys.send("a", True)
+        time.sleep(0.2)
+        held = run("len(W._frame._down)")
+        opened = not in_studio()
+        keys.send("a", False)
+        time.sleep(0.2)
+        after = run("len(W._frame._down)")
+        said_after("f9")
+        assert not opened, "A opened a window while F9 was on"
+        assert (held, after) == (1, 0), "notes held %d, after release %d" % (held, after)
+        said_after("a")
+        assert not in_studio(), "after F9 again, A did not open the automation"
+        back()
+    results.check("studio: F9 makes letters play, F9 again gives commands", musical_keys)
+
     def menus():
         back()
         said = []
@@ -171,10 +262,13 @@ def run_checks(nvda, pad, results, args, has_engine):
 
     def tune():
         """A track, notes with quarter tones, played and stopped by keys."""
+        run("BUILTINS = E.get_link().request('plugin.builtins', {}).wait(5)", thread="any")
         run("""
 s = W._frame.studio
+P = __import__(_pkg + '.studio.plugins', fromlist=['x'])
 s._adopt(__import__(_pkg + '.studio.model', fromlist=['x']).Project())
-result = s.add_track('Oud', desc=__import__(_pkg + '.studio.plugins', fromlist=['x']).builtin('pluck'))
+have = [d['uid'] for d in (BUILTINS if isinstance(BUILTINS, list) else BUILTINS['plugins'])]
+result = s.add_track('Oud', desc=P.builtin('pluck') if 'pluck' in have else P.soundfont())
 s.insert_midi_item()
 for i, p in enumerate((6900, 6950, 6850, 7150)):
     s.add_note(p, 1.0, 0.8, float(i))
@@ -203,8 +297,7 @@ s.render(%r, fmt='wav32f', done=DONE.append)""" % path)
         assert run("DONE[0]") is not False and os.path.isfile(path), "no file was made"
         from run_engine import cents_off, read_wav
         x, rate = read_wav(path)
-        beat = 60.0 / run("s.project.tempo[0]['bpm'] if isinstance(s.project.tempo[0], dict)"
-                          " else s.project.tempo[0].bpm")
+        beat = 60.0 / run("s.project.tempo[0][1]")
         off = []
         for i, p in enumerate((6900, 6950, 6850, 7150)):
             part = x[int((i + 0.2) * beat * rate):int((i + 0.8) * beat * rate)]
@@ -241,3 +334,33 @@ E.get_link().job('plugin.scan', {'paths': [%r]}, lambda d: None,
         return "%s / %s / %s" % (first, second, r)
     results.check("studio: a killed engine is announced and restored", crash)
     results.check("studio: it closes at the end", close_it)
+
+
+def recovery(current, pad, results):
+    """NVDA quits with unsaved work in the studio; the next start offers it."""
+    def leave():
+        nvda = current()
+        run = nvda.run
+        run(SETUP)
+        run("W.open_studio(addon._msg, __import__('os').path.join("
+            "__import__('globalVars').appArgs.configPath, 'maqamKeyboard'))")
+        wait_for("the studio opening", lambda: run("bool(W._frame)"))
+        time.sleep(1)
+        run("W._frame.studio.add_track('Unsaved oud')")
+    if not results.check("studio: unsaved work, then NVDA quits", leave):
+        return False
+
+    def offered():
+        nvda = current()
+        run = nvda.run
+        run(SETUP)
+        mark = nvda.mark()
+        run("__import__('wx').CallAfter(W.open_studio, addon._msg, __import__('os').path.join("
+            "__import__('globalVars').appArgs.configPath, 'maqamKeyboard'))")
+        said = nvda.wait_said(mark, "recover", 15)
+        keys.press("y")
+        wait_for("the project coming back", lambda: run(
+            "any(t.name == 'Unsaved oud' for t in W._frame.studio.project.tracks)"), 10)
+        run("W._frame.finish()")
+        return said
+    return offered

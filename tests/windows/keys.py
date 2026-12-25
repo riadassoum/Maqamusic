@@ -45,6 +45,17 @@ def send(name, down):
         raise ctypes.WinError(ctypes.get_last_error())
 
 
+def press_scan(*codes, hold=0.05):
+    """The same by physical position, so that the layout in use decides what
+    the key means, as on a real keyboard."""
+    for flags, order in ((8, codes), (10, reversed(codes))):
+        for c in order:
+            i = _INPUT(1, _UNION(ki=_KEY(0, c, flags, 0, 0)))
+            user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(i))
+            time.sleep(0.02)
+        time.sleep(hold if flags == 8 else 0)
+
+
 _nvda_released = [0.0]
 
 

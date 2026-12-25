@@ -24,6 +24,7 @@ import numpy as np
 
 from common import Results, Skip, fetch_unzipped, wait_for
 
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # seconds between notes at 120 bpm, 2 beats each
 NOTES = [(69, 0.0), (69, 50.0), (69, -50.0), (64, 50.0), (71, -50.0), (60, 33.3)]
 TOLERANCE = 3.0   # cents
@@ -265,6 +266,12 @@ def run(eng, results, folders, out):
     for desc in [d for d in _list(eng.ask("plugin.builtins")) if d.get("instrument")]:
         if "perc" in (desc["uid"] + desc["name"]).lower() or "drum" in desc["name"].lower():
             continue
+        if "sampler" in desc["uid"]:
+            results.add("%s: quarter tones" % desc["name"], "skip", "it needs a sample")
+            continue
+        if "soundfont" in desc["uid"]:
+            desc = dict(desc, path=os.path.join(ROOT, "globalPlugins", "maqamKeyboard",
+                                                "soundfonts", "maqam_gm.sf2"))
         name = "builtin_" + "".join(c if c.isalnum() else "_" for c in desc["uid"])
         results.check("%s: quarter tones" % desc["name"], render_notes, eng, desc, out, name)
 
