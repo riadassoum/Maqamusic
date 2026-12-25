@@ -209,7 +209,7 @@ TEST(approved_instruments_keep_their_character) {
             }
         }
     }
-    if (!print) { printf("  farthest from the approved sound: %.2f dB (%s)\n", worst, where.c_str()); CHECK(worst < 0.75); }
+    if (!print) { printf("  farthest from the approved sound: %.2f dB (%s)\n", worst, where.c_str()); CHECK(worst < 0.3); }
 }
 
 TEST(tune_changes_one_voice) {
