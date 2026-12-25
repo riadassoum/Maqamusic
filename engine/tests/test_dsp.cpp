@@ -1,5 +1,6 @@
 // The built-in instruments and effects, metering and file formats.
 #include "dsp/violin.h"
+#include "dsp/filters.h"
 #include "test.h"
 #include "dsp/builtin.h"
 using namespace mqt;
@@ -165,6 +166,50 @@ TEST(violin_is_a_recording_bowed_over) {
     o = b->run(1.5);
     for (int k : {62, 69}) NEAR(centsBetween(measureHz(o.l, 14400, 67200, 48000, keyToHz(k)), keyToHz(k)), 0, 4);
     CHECK(gAudioAllocs == before);
+}
+
+// The six instruments of the takht were approved by ear. This is what they
+// were then: the level in eight octave bands at four moments of a short phrase.
+// If this fails, the sound of an approved instrument has changed. Refill the
+// table (MAQAM_CHARACTER=1 prints it) only after somebody has listened.
+static const float kBands[8] = {63, 125, 250, 500, 1000, 2000, 4000, 8000};
+struct Character { const char *uid, *preset; float db[4][8]; };
+static const Character kApproved[] = {
+#include "characters.inc"
+};
+TEST(approved_instruments_keep_their_character) {
+    const bool print = getenv("MAQAM_CHARACTER") != nullptr;
+    double worst = 0;
+    std::string where;
+    for (auto& a : kApproved) {
+        Box b(a.uid);
+        std::string err;
+        auto names = b.p->presets();
+        size_t ps = 0;
+        while (ps < names.size() && names[ps] != a.preset) ++ps;
+        CHECK(ps < names.size() && b.p->loadPreset((int)ps) && b.p->prepare(48000, 1024, err));
+        bool drum = std::string(a.uid) == "percussion";
+        int low = !strcmp(a.preset, "Oud") ? 48 : 62;
+        struct N { double at, len; int key; double cents, vel; };
+        std::vector<N> notes = drum ? std::vector<N>{{0, 0.2, 36, 0, 0.9}, {0.5, 0.2, 40, 0, 0.8}, {1, 0.2, 38, 0, 0.6}, {1.5, 0.2, 54, 0, 0.7}}
+                                    : std::vector<N>{{0, 0.48, low, 0, 0.8}, {0.5, 0.48, low + 4, -50, 0.4}, {1, 0.48, low + 7, 0, 0.9}, {1.5, 0.45, low + 12, 0, 0.7}};
+        int id = 0;
+        for (auto& n : notes) { ++id; b.on(n.key, n.cents, n.vel, id, (int)(n.at * 48000)); b.off(n.key, id, (int)((n.at + n.len) * 48000)); }
+        std::stable_sort(b.notes.begin(), b.notes.end(), [](auto& x, auto& y) { return x.frame < y.frame; });
+        auto o = b.run(2, 96000);
+        if (print) printf("    {\"%s\", \"%s\", {", a.uid, a.preset);
+        for (int k = 0; k < 8; ++k) {
+            Svf lo[2], hi[2];
+            for (int i = 0; i < 2; ++i) { hi[i].set(Svf::HighPass, kBands[k] / std::sqrt(2.0), i ? 1.307 : 0.541, 0, 48000); lo[i].set(Svf::LowPass, kBands[k] * std::sqrt(2.0), i ? 1.307 : 0.541, 0, 48000); }
+            for (size_t i = 0; i < o.l.size(); ++i) o.r[i] = (float)lo[1].run(lo[0].run(hi[1].run(hi[0].run(o.l[i]))));
+            for (int t = 0; t < 4; ++t) {
+                double v = std::max(-75.0, dbOf(o.r, (size_t)t * 24000, (size_t)(t + 1) * 24000)), d = std::fabs(v - a.db[t][k]);
+                if (print) { static float all[4][8]; all[t][k] = (float)v; if (k == 7 && t == 3) for (int q = 0; q < 4; ++q) { printf("{"); for (int w = 0; w < 8; ++w) printf("%.1ff%s", all[q][w], w < 7 ? ", " : q < 3 ? "}, " : "}}},\n"); } }
+                else if (d > worst) { worst = d; where = std::string(a.preset) + " note " + std::to_string(t + 1) + " at " + std::to_string((int)kBands[k]) + " Hz"; }
+            }
+        }
+    }
+    if (!print) { printf("  farthest from the approved sound: %.2f dB (%s)\n", worst, where.c_str()); CHECK(worst < 0.75); }
 }
 
 TEST(tune_changes_one_voice) {
