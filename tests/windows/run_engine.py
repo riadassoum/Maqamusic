@@ -334,6 +334,7 @@ def level_handles(eng, folder):
         time.sleep(0.3)
         eng.ask("transport.stop")
     steps = [("opening the device", lambda: eng.ask("device.open", type="null")),
+             ("the list of devices", lambda: eng.ask("device.list")),
              ("a new project", lambda: eng.ask("project.reset")),
              ("a track", lambda: (track(), eng.ask("project.reset"))),
              ("an instrument", lambda: (track(), eng.ask(
