@@ -1169,7 +1169,26 @@ def install(config_path):
     module("scriptHandler", script=script, getLastScriptRepeatCount=lambda: 0,
            isScriptWaiting=lambda: False)
 
-    class BasePlugin(object):
+    class AutoProperties(type):
+        """As in NVDA: a class with a method _get_NAME or _set_NAME gets a
+        property NAME, and one that can only be set cannot be read."""
+        def __init__(cls, name, bases, space):
+            super().__init__(name, bases, space)
+            for x in {k[5:] for k in space if k.startswith(("_get_", "_set_"))}:
+                def reader(self, x=x):
+                    if not hasattr(type(self), "_get_" + x):
+                        raise AttributeError("property of %r object has no getter"
+                                             % type(self).__name__)
+                    return getattr(self, "_get_" + x)()
+
+                def writer(self, value, x=x):
+                    if not hasattr(type(self), "_set_" + x):
+                        raise AttributeError("property of %r object has no setter"
+                                             % type(self).__name__)
+                    getattr(self, "_set_" + x)(value)
+                setattr(cls, x, property(reader, writer))
+
+    class BasePlugin(object, metaclass=AutoProperties):
         def __init__(self, *a, **k):
             self._gestureMap = {}
             for name in dir(type(self)):
