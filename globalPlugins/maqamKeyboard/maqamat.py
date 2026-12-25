@@ -371,7 +371,7 @@ INTONATIONS = {
                  "ajnas": dict(_NILE, Rast=[0, 204, 342, 498, 702],
                                Bayati=[0, 138, 294, 498], Sikah=[0, 156, 360]),
                  "upper_rast": [0, 204, 354, 498]},
-    "syrian": {"name": "Syrian, Aleppo style", "ar": u"سوري حلبي",
+    "syrian": {"name": "Levantine (Syrian)", "ar": u"شامي (سوري)",
                "ajnas": dict(_NILE, Rast=[0, 204, 356, 498, 702],
                              Bayati=[0, 152, 294, 498], Sikah=[0, 142, 346]),
                "upper_rast": [0, 204, 359, 498]},
@@ -469,6 +469,49 @@ def tonic_offset(maqam, intonation=None):
     return off
 
 
+def intonation_name(key):
+    """The spoken name of an intonation, in Arabic when NVDA is."""
+    spec = INTONATIONS.get(key) or INTONATIONS["24tet"]
+    return spec["ar" if _is_arabic() else "name"]
+
+
+def rast_third(intonation=None):
+    """Height of Rast's third in cents: the degree the schools differ on most."""
+    return float((_tuned_jins("Rast", intonation) or LOWER_AJNAS["Rast"])[2])
+
+
+def jins_in_intonation(name, steps, intonation=None):
+    """The steps of a jins from the ear-training list as an intonation has them.
+    Jins Sikah is spelt there in its own way, not from the note Sikah, so it
+    always stays as it is written."""
+    upper = name.startswith("Upper ")
+    name = name[6:] if upper else name
+    found = None if name == "Sikah" else _tuned_jins(name, intonation, upper)
+    return list(found[:len(steps)]) if found and len(found) >= len(steps) else list(steps)
+
+
+def in_intonation(maqam, intonation=None):
+    """The maqam with its degrees as they sound in an intonation, for code that
+    only reads maqam["deg"]. On the plain grid it is the very same dict."""
+    if not intonation or intonation == "24tet" or intonation not in INTONATIONS:
+        return maqam
+    return dict(maqam, deg=tuned_degrees(maqam, intonation))
+
+
+def _half_flat(maqam, nominal, tuned, intonation):
+    """Where a degree lands when it is played half-flat. In an intonation other
+    than the grid it must meet the half-flat that the maqamat themselves use: E
+    half-flat reached from E is the third of Rast, not 50 cents under whatever
+    E happens to be."""
+    if not intonation or intonation == "24tet" or intonation not in INTONATIONS \
+            or nominal % 100:
+        return tuned - 50     # the grid, or a degree that is half-flat already
+    tonic = PC_ORDER.index(FLAT_TO_SHARP.get(maqam["tonic"], maqam["tonic"])) * 100
+    if (tonic + nominal) % 1200 == 1100 and not maqam.get("tonicCents"):
+        return nominal + tonic_offset({"tonic": "B", "tonicCents": -50}, intonation)
+    return nominal + rast_third(intonation) - 400
+
+
 def freq_for(maqam, col, row_octave, transpose=0, accidental=0,
              cur_lower=None, cur_upper=None, cur_join=None, intonation=None):
     """Frequency for a key, given its column and row octave in the vertical
@@ -484,6 +527,9 @@ def freq_for(maqam, col, row_octave, transpose=0, accidental=0,
     col_oct = col // n
     octave = row_octave + col_oct
     cents = degs[step] + octave * 1200 + accidental
+    if accidental == -50 and intonation:
+        nominal = active_degrees(maqam, cur_lower, cur_upper, cur_join)[step]
+        cents = _half_flat(maqam, nominal, degs[step], intonation) + octave * 1200
     return base * (2 ** (cents / 1200.0))
 
 

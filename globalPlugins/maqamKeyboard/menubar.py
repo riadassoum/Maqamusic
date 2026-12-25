@@ -170,6 +170,17 @@ def build_menu_model(plugin, v3_enabled=False):
             MenuItem(label=_("Announce the current j&ins"), callback=call("script_announceJins")),
             MenuItem(label=_("&Reset the jins to the maqam default"), callback=call("script_resetJins")),
         ]),
+        # Translators: a submenu: whose quarter tones the keyboard plays
+        MenuItem(label=_("&Intonation (whose quarter tones)"), children=[
+            MenuItem(label=_("&Choose and hear the intonations..."),
+                     callback=call("script_chooseIntonation"),
+                     shortcut_hint="NVDA+Ctrl+Shift+I"),
+            MenuItem(label=_("&Next intonation"), callback=call("script_nextIntonation"),
+                     shortcut_hint="NVDA+Ctrl+Shift+N"),
+            MenuItem(label=_("Compare the &third of Rast in each"),
+                     callback=call("script_compareIntonations"),
+                     shortcut_hint="NVDA+Ctrl+Shift+C"),
+        ]),
         MenuItem(label=_("Choose &rhythm (iqa')"), children=[
             MenuItem(label=_("Choose from the &list..."), callback=call("script_chooseRhythm")),
             MenuItem(label=_("&Next rhythm"), callback=call("script_nextRhythm")),

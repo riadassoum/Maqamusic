@@ -83,9 +83,9 @@ def transpose(score, semitones, tracks=None):
     return score
 
 
-def _maqam_degrees_cents(maqam):
+def _maqam_degrees_cents(maqam, intonation=None):
     """The maqam's scale degrees as a sorted list of cents within one octave."""
-    degs = _maq.active_degrees(maqam) if hasattr(_maq, "active_degrees") else maqam["deg"]
+    degs = _maq.tuned_degrees(maqam, intonation)
     return sorted(set(d % 1200 for d in degs))
 
 
@@ -108,7 +108,7 @@ def _nearest_scale_pitch(abs_cents, tonic_cents, degrees):
     return tonic_cents + best
 
 
-def retune_to_maqam(score, maqam_name, tonic_midi, tracks=None):
+def retune_to_maqam(score, maqam_name, tonic_midi, tracks=None, intonation=None):
     """Snap every note onto the nearest degree of `maqam_name` placed with its
     tonic at `tonic_midi`. Turns an equal-tempered or loosely-tuned line into a
     correctly intoned maqam performance — including the quarter tones.
@@ -122,7 +122,7 @@ def retune_to_maqam(score, maqam_name, tonic_midi, tracks=None):
             break
     if maqam is None:
         return 0
-    degrees = _maqam_degrees_cents(maqam)
+    degrees = _maqam_degrees_cents(maqam, intonation)
     tonic_cents = tonic_midi * 100.0
     moved = 0
     for ti, tr in enumerate(score.tracks):

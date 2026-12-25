@@ -26,6 +26,8 @@ Modes:
 
 import random
 
+import maqamat as _maq
+
 
 # ---------------------------------------------------------------------------
 # Interval names, including the neutral (three-quarter-tone) intervals that are
@@ -98,6 +100,8 @@ class Trainer(object):
         # the maqam the degree/jins modes work within (set by the host)
         self.context_maqam = None
         self.context_tonic_midi = 60
+        # set by the host: a key of maqamat.INTONATIONS, what the games sound in
+        self.intonation = "24tet"
 
     # -- helpers -----------------------------------------------------------
     def _t(self, en, ar):
@@ -116,6 +120,9 @@ class Trainer(object):
     def _degrees_cents(self, maqam):
         """Cents above the tonic for each scale degree (one octave), via the
         theory engine if present, else from the maqam's stored degrees."""
+        return self._written_cents(_maq.in_intonation(maqam, self.intonation))
+
+    def _written_cents(self, maqam):
         if self._theory is not None:
             try:
                 return [self._theory.degree_to_cents(maqam, i)
@@ -223,7 +230,7 @@ class Trainer(object):
     def _q_maqam(self):
         pool = list(self._maqams)
         target = random.choice(pool)
-        choices = self._distractors(pool, target, self._degrees_cents) + [target]
+        choices = self._distractors(pool, target, self._written_cents) + [target]
         random.shuffle(choices)
         tonic_midi = self.context_tonic_midi
         freqs = self._phrase_for_maqam(target, tonic_midi)
@@ -331,7 +338,8 @@ class Trainer(object):
         target = random.choice(names)
         steps = lib[target][2]
         tonic_midi = self.context_tonic_midi
-        freqs = [self._freq(tonic_midi, c) for c in steps]
+        freqs = [self._freq(tonic_midi, c) for c in
+                 _maq.jins_in_intonation(target, steps, self.intonation)]
         freqs = freqs + freqs[::-1][1:]  # up and down
         choices = self._distractors(names, target, lambda n: lib[n][2]) + [target]
         random.shuffle(choices)
@@ -354,7 +362,9 @@ class Trainer(object):
         # This trains the maqam ear that Western training ignores.
         root = self.context_tonic_midi + random.randint(-2, 5)
         plain = self._freq(root, 200)         # a whole tone
-        microtonal = self._freq(root, 150)    # a neutral (3/4) tone
+        # a neutral (3/4) tone: the second of Bayati
+        microtonal = self._freq(root, _maq.jins_in_intonation(
+            "Bayati", [0, 150], self.intonation)[1])
         first_is_micro = random.random() < 0.5
         if first_is_micro:
             freqs = [self._freq(root, 0), microtonal,

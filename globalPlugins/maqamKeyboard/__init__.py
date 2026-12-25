@@ -404,6 +404,9 @@ CONFIG_SPEC = {
     "startDroneOn": "boolean(default=False)",   # turn drone on automatically with play mode
     "wrapSelection": "boolean(default=True)",   # maqam/instrument lists wrap around
     "noteSpeechInterrupt": "boolean(default=False)",  # interrupt speech on each note
+    # whose quarter tones the keyboard plays: a key of maqamat.INTONATIONS. Free
+    # text, so that a name from a newer version is ignored and not an error.
+    "intonation": "string(default='24tet')",
     "concertPitch": "integer(default=440,min=415,max=466)",  # A4 reference in Hz
     "reverbOn": "boolean(default=False)",            # algorithmic reverb on/off
     "reverbAmount": "integer(default=25,min=0,max=80)",  # wet mix percent
@@ -652,6 +655,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         'kb:NVDA+control+shift+p': 'script_playSayr',
         'kb:NVDA+shift+i': 'script_maqamInfo',
         'kb:NVDA+control+shift+g': 'script_randomMaqam',
+        'kb:NVDA+control+shift+i': 'script_chooseIntonation',
+        'kb:NVDA+control+shift+n': 'script_nextIntonation',
+        'kb:NVDA+control+shift+c': 'script_compareIntonations',
         'kb:NVDA+control+shift+v': 'script_toggleReverb',
         'kb:NVDA+control+shift+o': 'script_toggleEcho',
         'kb:NVDA+control+shift+x': 'script_panic',
@@ -843,6 +849,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             self.instrument = 0
         self.transpose = _cfg("transpose", 0)
+        self.intonation = self._saved_intonation()   # a key of MAQ.INTONATIONS
         self.cur_lower = None
         self.cur_upper = None
         self.cur_join = None
@@ -1593,8 +1600,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         else:
             accidental = 0
         m = MAQ.MAQAMS[self.maqam]
-        f = MAQ.freq_for(m, col, row_oct, self.transpose, accidental,
-                         self.cur_lower, self.cur_upper, self.cur_join)
+        f = MAQ.freq_for(m, col, row_oct, self.transpose, accidental, self.cur_lower,
+                         self.cur_upper, self.cur_join, self.intonation)
         if self.octave_shift:
             f *= 2 ** self.octave_shift     # whole-keyboard octave shift
         # velocity for this note: a base level from the settings, optionally louder
@@ -1873,6 +1880,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.message_speech_interrupt = _cfg("messageSpeechInterrupt", True)
         self.midi_auto_play = _cfg("midiAutoPlay", True)
         self.midi_snap = _cfg("midiSnapToMaqam", True)
+        self.intonation = self._saved_intonation()
         # concert-pitch tuning (A4 reference)
         try:
             MAQ.set_concert_pitch(_cfg("concertPitch", 440))
@@ -2149,7 +2157,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             (_("Maqam and jins:"),
              "nextMaqam prevMaqam firstMaqam randomMaqam chooseMaqam nextUpperJins "
              "prevUpperJins nextLowerJins prevLowerJins announceJins announceScale "
-             "maqamInfo playScale playSayr playTonic whereAmI"),
+             "maqamInfo playScale playSayr playTonic whereAmI "
+             "chooseIntonation nextIntonation compareIntonations"),
             (_("Instruments and sound:"),
              "nextInstrument prevInstrument nextInstrumentBank prevInstrumentBank "
              "chooseInstrument announceInstrument switchEngine loadSFZ nativePlugins "
@@ -2692,10 +2701,133 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         info = MAQ.MAQAM_INFO.get(m["n"])
         if info:
             family, mood = info
-            self._msg(_("{name}. Family: {family}. {mood}.").format(
-                name=m["n"], family=family, mood=mood))
+            text = _("{name}. Family: {family}. {mood}.").format(
+                name=m["n"], family=family, mood=mood)
         else:
-            self._msg(m["n"])
+            text = m["n"] + "."
+        if self.intonation != "24tet":
+            degs = MAQ.tuned_degrees(m, self.intonation, self.cur_lower, self.cur_upper,
+                                     self.cur_join)
+            # Translators: end of the maqam info: whose quarter tones are played,
+            # and how many cents its notes stand above the tonic
+            text += " " + _("Intonation: {name}. Cents above the tonic: {cents}.").format(
+                name=MAQ.intonation_name(self.intonation),
+                cents=", ".join(str(int(round(c))) for c in degs[1:]))
+        self._msg(text)
+
+    # ---------- intonation: whose quarter tones ----------
+
+    @staticmethod
+    def _saved_intonation():
+        key = _cfg("intonation", "24tet")
+        return key if key in MAQ.INTONATIONS else "24tet"
+
+    def _set_intonation(self, key, say=True):
+        """Play in another intonation from the next note on. Notes that are ringing
+        keep their pitch: each is held by its own handle, not by its frequency."""
+        tonic = self._tonic_freq()
+        self.intonation = key if key in MAQ.INTONATIONS else "24tet"
+        if config is not None:
+            try:
+                config.conf[CONFIG_SECTION]["intonation"] = self.intonation
+            except Exception:
+                _log_failure("the intonation was not saved")
+        # The drone moves only if its own note does: under Sikah, not under Rast.
+        if self.drone_on and abs(self._tonic_freq() - tonic) > 0.0001:
+            self._start_drone()
+        if say:
+            self._msg(self._intonation_line(self.intonation))
+
+    @staticmethod
+    def _intonation_line(key):
+        # Translators: an intonation and how high it puts the third of maqam Rast
+        return _("{name}: third of Rast at {cents} cents").format(
+            name=MAQ.intonation_name(key), cents=int(round(MAQ.rast_third(key))))
+
+    @staticmethod
+    def _intonation_note(key):
+        """A sentence on where the numbers of an intonation come from."""
+        return {
+            # Translators: what an intonation is
+            "24tet": _("The octave in 24 equal steps, as quarter tones are written. "
+                       "This is how Maqamusic has always sounded."),
+            # Translators: what an intonation is
+            "egyptian": _("A lower Sikah, after tuning presets published by Sami Abu Shumays. "
+                          "Bayati is worked out from his Rast."),
+            # Translators: what an intonation is
+            "syrian": _("A higher Sikah, after a preset for mid 20th century Syria published "
+                        "by Sami Abu Shumays. Bayati is worked out from his Rast."),
+            # Translators: what an intonation is
+            "cairo1932": _("Middle values measured on Egyptian recordings of the 1932 Cairo "
+                           "Congress. The players differed a good deal from one another."),
+            # Translators: what an intonation is
+            "turkish": _("The written theory of Turkish makam music, 53 commas to the octave. "
+                         "Players often go lower than it says."),
+        }.get(key, "")
+
+    def _play_steps(self, steps):
+        """Play (text or None, frequencies, seconds each) one after another on a
+        thread, in the sound the keys have now. A text is given time to be heard."""
+        stop = self._new_phrase()
+
+        def run():
+            for text, freqs, secs in steps:
+                if text and not stop.is_set():
+                    self._msg(text)
+                    stop.wait(0.9 + 0.055 * len(text))
+                for freq in freqs:
+                    if stop.is_set():
+                        return
+                    handle = self._start_voice(freq, 92)
+                    stop.wait(secs)
+                    self._release_voice(handle)
+        threading.Thread(target=run, daemon=True).start()
+
+    def _third_of_rast(self, key):
+        """[tonic, third] of Rast in an intonation, near middle C."""
+        rast = MAQ.MAQAMS[0]
+        return [MAQ.freq_for(rast, col, 1, self.transpose, intonation=key) for col in (0, 2)]
+
+    def _hear_third(self, key):
+        self._play_steps([(None, self._third_of_rast(key), 0.7)])
+
+    def _hear_scale(self, key):
+        """The current maqam, up an octave, as it would sound in an intonation."""
+        m = MAQ.MAQAMS[self.maqam]
+        n = len(MAQ.active_degrees(m, self.cur_lower, self.cur_upper, self.cur_join))
+        self._play_steps([(None, [
+            MAQ.freq_for(m, col, 1, self.transpose, 0, self.cur_lower, self.cur_upper,
+                         self.cur_join, key) for col in range(n + 1)], 0.35)])
+
+    def _hear_all_thirds(self):
+        self._play_steps([(MAQ.intonation_name(key), self._third_of_rast(key), 0.8)
+                          for key in MAQ.INTONATION_ORDER])
+
+    @script(description=_("Choose the intonation: whose quarter tones the keyboard plays"))
+    def script_chooseIntonation(self, gesture):
+        self._open_intonation_dialog()
+
+    @script(description=_("Next intonation (equal quarter tones, Egyptian, Levantine, Cairo 1932, Turkish)"))
+    def script_nextIntonation(self, gesture):
+        order = MAQ.INTONATION_ORDER
+        self._set_intonation(order[(order.index(self.intonation) + 1) % len(order)])
+
+    @script(description=_("Compare the intonations: hear the third of Rast in each, one after another"))
+    def script_compareIntonations(self, gesture):
+        self._hear_all_thirds()
+
+    def _open_intonation_dialog(self):
+        if not (_HAVE_GUI and wx is not None):
+            self._set_intonation(self.intonation)
+            return
+
+        def _open():
+            try:
+                self._run_tracked_dialog(MaqamIntonationDialog(gui.mainFrame, self))
+            except Exception:
+                _log_failure("the intonation list did not open")
+                self._msg(_("Could not open the intonation list."))
+        wx.CallAfter(_open)
 
     @script(description=_("Play a characteristic phrase (sayr) of the current maqam"))
     def script_playSayr(self, gesture):
@@ -3109,30 +3241,33 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 self._msg(_("Could not open the MIDI keyboard."))
 
     def _scale_freqs_for_snapping(self):
-        """All frequencies of the current maqam across a few octaves, sorted —
-        used to snap MIDI keys onto the maqam's notes (incl. quarter tones)."""
+        """The current maqam across a few octaves as {written pitch: pitch to play}.
+        A key is matched to the written, equal quarter tone, so that the same key
+        always gives the same degree whatever the intonation."""
         m = MAQ.MAQAMS[self.maqam]
         degs = MAQ.active_degrees(m, self.cur_lower, self.cur_upper, self.cur_join)
         n = len(degs)
-        freqs = []
+        freqs = {}
         # cover columns spanning several octaves (the layout uses col//n octaves)
         for col in range(-n, n * 5):
             try:
-                f = MAQ.freq_for(m, col, 0, self.transpose, 0,
-                                 self.cur_lower, self.cur_upper, self.cur_join)
-                if self.octave_shift:
-                    f *= 2 ** self.octave_shift
-                freqs.append(f)
+                written, played = [
+                    MAQ.freq_for(m, col, 0, self.transpose, 0, self.cur_lower, self.cur_upper,
+                                 self.cur_join, how) * 2 ** self.octave_shift
+                    for how in (None, self.intonation)]
+                freqs[round(written, 4)] = round(played, 4)
             except Exception:
                 pass
-        return sorted(set(round(x, 4) for x in freqs if x > 0))
+        return freqs
 
     def _midi_freq(self, note):
         """Turn a MIDI note number into the pitch to play, honoring the
         'snap to maqam' option. The wheel is applied to the sounding voice."""
         base = MIDI_IN.midi_note_to_freq(note) if MIDI_IN else 440.0
         if getattr(self, "midi_snap", True):
-            base = MIDI_IN.snap_freq_to_scale(base, self._scale_freqs_for_snapping())
+            scale = self._scale_freqs_for_snapping()
+            written = MIDI_IN.snap_freq_to_scale(base, sorted(scale))
+            base = scale.get(written, written)
         return base
 
     def _midi_note_on(self, note, velocity):
@@ -6380,8 +6515,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             tonic_midi, a4 = 60, 440.0
 
+        sounding = MAQ.in_intonation(maqam, self.intonation)
+
         def freq_for(degree):
-            cents = THEORY.degree_to_cents(maqam, degree)
+            cents = THEORY.degree_to_cents(sounding, degree)
             semis = (tonic_midi - 69) + cents / 100.0
             return a4 * (2.0 ** (semis / 12.0))
 
@@ -6495,13 +6632,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if m is None:
             return
         try:
-            degs = MAQ.active_degrees(m, self.cur_lower, self.cur_upper, self.cur_join)
+            degs = MAQ.tuned_degrees(m, self.intonation, self.cur_lower, self.cur_upper,
+                                     self.cur_join)
         except Exception:
             degs = m.get("deg", [0, 200, 350, 500, 700, 900, 1050])
         # the tonic frequency in a comfortable register (same base as freq_for)
         try:
             tonic_hz = MAQ.NOTE_FREQ.get(m["tonic"], 261.63) * MAQ._TUNING_FACTOR
-            tonic_hz *= 2 ** (m.get("tonicCents", 0) / 1200.0)
+            tonic_hz *= 2 ** (MAQ.tonic_offset(m, self.intonation) / 1200.0)
         except Exception:
             tonic_hz = 261.63
         name = m["n"]
@@ -6589,8 +6727,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             a4 = 440.0
 
+        sounding = MAQ.in_intonation(maqam, self.intonation)
+
         def freq_for(degree):
-            cents = THEORY.degree_to_cents(maqam, degree)
+            cents = THEORY.degree_to_cents(sounding, degree)
             semis = (tonic_midi - 69) + cents / 100.0
             return a4 * (2.0 ** (semis / 12.0))
 
@@ -6611,7 +6751,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         base = {"C": 60, "C#": 61, "Db": 61, "D": 62, "D#": 63, "Eb": 63,
                 "E": 64, "F": 65, "F#": 66, "Gb": 66, "G": 67, "G#": 68,
                 "Ab": 68, "A": 69, "A#": 70, "Bb": 70, "B": 71}.get(tonic_name, 60)
-        return (base + maqam.get("tonicCents", 0) / 100.0
+        return (base + MAQ.tonic_offset(maqam, self.intonation) / 100.0
                 + getattr(self, "transpose", 0)
                 + 12 * getattr(self, "octave_shift", 0))
 
@@ -6702,6 +6842,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         # the concert pitch and the language can change between sessions
         try:
             self._trainer.arabic = self._is_arabic_ui()
+            self._trainer.intonation = self.intonation
             self._trainer._a4 = float(MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR)
         except Exception:
             pass
@@ -6983,7 +7124,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             maqam_name, tonic_midi = None, 60
         try:
             if maqam_name is not None:
-                TRANSFORMS.retune_to_maqam(score, maqam_name, tonic_midi)
+                TRANSFORMS.retune_to_maqam(score, maqam_name, tonic_midi,
+                                           intonation=self.intonation)
         except Exception:
             self._msg(_("Could not retune."))
             return
@@ -7732,6 +7874,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.hold_pedal = False
         self.bpm = 100
         self.iqa_index = 0
+        self._set_intonation("24tet", say=False)
         self._msg(_("Reset to Rast, Qanun, defaults"))
 
     @script(description=_("Save the current setup (maqam, jins, instrument, tempo) as preset 1"))
@@ -7921,8 +8064,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             except Exception:
                 pass
             self._announce_instrument(SF_ENGINE.GM_NAMES[prog])
-            f = MAQ.freq_for(MAQ.MAQAMS[self.maqam], 0, 1, self.transpose, 0,
-                             self.cur_lower, self.cur_upper, self.cur_join)
+            f = MAQ.freq_for(MAQ.MAQAMS[self.maqam], 0, 1, self.transpose, 0, self.cur_lower,
+                             self.cur_upper, self.cur_join, self.intonation)
             h = self.sf_engine.note_on(f)
             # let the preview note ring briefly then release
             if h is not None:
@@ -7941,8 +8084,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self.instrument = max(0, min(n - 1, i))
         inst = SYNTH.INSTRUMENTS[self.instrument]
         self._announce_instrument(inst["n"])
-        f = MAQ.freq_for(MAQ.MAQAMS[self.maqam], 0, 1, self.transpose, 0,
-                         self.cur_lower, self.cur_upper, self.cur_join)
+        f = MAQ.freq_for(MAQ.MAQAMS[self.maqam], 0, 1, self.transpose, 0, self.cur_lower,
+                         self.cur_upper, self.cur_join, self.intonation)
         self.synth.play(self.instrument, f)
 
     def _cycle_upper(self, direction):
@@ -7998,6 +8141,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if self.transpose:
             n = ("+%d" % self.transpose) if self.transpose > 0 else str(self.transpose)
             parts.append(_("transpose {n}").format(n=n))
+        if self.intonation != "24tet":
+            # Translators: part of "where am I": whose quarter tones are played
+            parts.append(_("intonation {name}").format(name=MAQ.intonation_name(self.intonation)))
         if self.iqa_on:
             parts.append(_("rhythm {r}").format(r=IQ.IQAAT[self.iqa_index]["n"]))
         self._msg(", ".join(parts))
@@ -8122,7 +8268,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         m = MAQ.MAQAMS[self.maqam]
         base = MAQ.NOTE_FREQ.get(m["tonic"], 261.63) * MAQ._TUNING_FACTOR
         base *= 2 ** (self.transpose / 12.0)
-        base *= 2 ** (m.get("tonicCents", 0) / 1200.0)  # quarter-tone tonic offset
+        base *= 2 ** (MAQ.tonic_offset(m, self.intonation) / 1200.0)  # half-flat tonics
         base /= 4.0  # low ison, two octaves below
         return base
 
@@ -8268,13 +8414,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def _scale_freq(self, step):
         """Frequency of a scale degree (0-based) in a comfortable register."""
         m = MAQ.MAQAMS[self.maqam]
-        degs = MAQ.active_degrees(m, self.cur_lower, self.cur_upper, self.cur_join)
+        degs = MAQ.tuned_degrees(m, self.intonation, self.cur_lower, self.cur_upper,
+                                 self.cur_join)
         n = len(degs)
         octave = step // n
         deg = step % n
         base = MAQ.NOTE_FREQ.get(m["tonic"], 261.63) * MAQ._TUNING_FACTOR
         base *= 2 ** (self.transpose / 12.0)
-        base *= 2 ** (m.get("tonicCents", 0) / 1200.0)
+        base *= 2 ** (MAQ.tonic_offset(m, self.intonation) / 1200.0)
         cents = degs[deg] + octave * 1200
         return base * (2 ** (cents / 1200.0))
 
@@ -8549,7 +8696,8 @@ class _MidiToolsHost(object):
         def fn(s):
             name = MAQ.MAQAMS[self._p.maqam]["n"]
             tonic = self._p._current_tonic_midi(s)
-            TRANSFORMS.retune_to_maqam(s, name, tonic)
+            TRANSFORMS.retune_to_maqam(s, name, tonic,
+                                       intonation=self._p.intonation)
         return self._run(fn)
 
     def quantize(self):
@@ -8709,6 +8857,7 @@ class _PracticeHost(object):
         m, tonic = self.practice_context()
         if m is None or THEORY is None:
             return
+        m = MAQ.in_intonation(m, self._p.intonation)
         try:
             a4 = float(MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR)
         except Exception:
@@ -8777,6 +8926,7 @@ class _PracticeHost(object):
         m, tonic = self.practice_context()
         if m is None or THEORY is None:
             return
+        m = MAQ.in_intonation(m, self._p.intonation)
         try:
             a4 = float(MAQ.NOTE_FREQ.get("A", 440.0) * MAQ._TUNING_FACTOR)
         except Exception:
@@ -9322,6 +9472,68 @@ if _HAVE_GUI:
                 evt.Skip()
 
 
+    class MaqamIntonationDialog(wx.Dialog):
+        """Choose whose quarter tones the keyboard plays, and hear them first."""
+
+        def __init__(self, parent, plugin):
+            # Translators: title of the window
+            super(MaqamIntonationDialog, self).__init__(
+                parent, title=_("Intonation"),
+                style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+            self._plugin = plugin
+            sizer = wx.BoxSizer(wx.VERTICAL)
+            # Translators: label of the list of intonations
+            sizer.Add(wx.StaticText(self, label=_("&Intonation:")), flag=wx.LEFT | wx.TOP, border=8)
+            self.listBox = wx.ListBox(self, style=wx.LB_SINGLE, choices=[
+                plugin._intonation_line(k) for k in MAQ.INTONATION_ORDER])
+            self.listBox.SetMinSize((520, 130))
+            self.listBox.SetSelection(MAQ.INTONATION_ORDER.index(plugin.intonation))
+            sizer.Add(self.listBox, proportion=1, flag=wx.EXPAND | wx.ALL, border=8)
+            # Translators: label of a read-only text about the chosen intonation
+            sizer.Add(wx.StaticText(self, label=_("&About it:")), flag=wx.LEFT, border=8)
+            self.about = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY)
+            self.about.SetMinSize((520, 60))
+            sizer.Add(self.about, flag=wx.EXPAND | wx.ALL, border=8)
+            row = wx.BoxSizer(wx.HORIZONTAL)
+            for label, act in (
+                    # Translators: buttons of the intonation window
+                    (_("Hear the &third of Rast"), lambda: plugin._hear_third(self.key())),
+                    (_("Hear the current maqam's &scale"), lambda: plugin._hear_scale(self.key())),
+                    (_("&Compare all of them, one after another"), plugin._hear_all_thirds)):
+                button = wx.Button(self, label=label)
+                button.Bind(wx.EVT_BUTTON, lambda evt, act=act: act())
+                row.Add(button, flag=wx.RIGHT, border=8)
+            sizer.Add(row, flag=wx.LEFT | wx.RIGHT, border=8)
+            row = wx.BoxSizer(wx.HORIZONTAL)
+            self.okButton = wx.Button(self, wx.ID_OK, label=_("Ch&oose"))
+            self.cancelButton = wx.Button(self, wx.ID_CANCEL, label=_("Cancel"))
+            row.Add(self.okButton, flag=wx.RIGHT, border=8)
+            row.Add(self.cancelButton)
+            sizer.Add(row, flag=wx.ALIGN_RIGHT | wx.ALL, border=8)
+            self.SetSizerAndFit(sizer)
+            self.okButton.SetDefault()
+            self.okButton.Bind(wx.EVT_BUTTON, self.onOk)
+            self.cancelButton.Bind(wx.EVT_BUTTON, lambda evt: self.finish(wx.ID_CANCEL))
+            self.listBox.Bind(wx.EVT_LISTBOX, self.onSelect)
+            self.listBox.Bind(wx.EVT_LISTBOX_DCLICK, self.onOk)
+            self.onSelect(None)
+            self.listBox.SetFocus()
+
+        def key(self):
+            return MAQ.INTONATION_ORDER[max(0, self.listBox.GetSelection())]
+
+        def onSelect(self, evt):
+            self.about.SetValue(self._plugin._intonation_note(self.key()))
+
+        def onOk(self, evt):
+            self._plugin._set_intonation(self.key())
+            self.finish(wx.ID_OK)
+
+        def finish(self, result):
+            self._plugin._new_phrase().set()    # end what is being demonstrated
+            self.EndModal(result)
+
+
     class MaqamHelpDialog(wx.Dialog):
         """A reference window listing every command, one per line. The lines are
         shown in a list box: the user moves through them with the Up and Down
@@ -9514,6 +9726,13 @@ if _HAVE_GUI:
             self.maqamCombo = helper.addLabeledControl(
                 _("Default &maqam:"), wx.Choice, choices=maqamNames)
             self.maqamCombo.SetSelection(min(conf["defaultMaqam"], len(maqamNames) - 1))
+
+            # Translators: a setting: whose quarter tones the keyboard plays
+            self.intonationChoice = helper.addLabeledControl(
+                _("I&ntonation (whose quarter tones are played):"), wx.Choice,
+                choices=[GlobalPlugin._intonation_line(k) for k in MAQ.INTONATION_ORDER])
+            self.intonationChoice.SetSelection(
+                MAQ.INTONATION_ORDER.index(GlobalPlugin._saved_intonation()))
 
             # Default instrument
             instNames = [i["n"] for i in SYNTH.INSTRUMENTS]
@@ -9954,6 +10173,11 @@ if _HAVE_GUI:
                     pass
             conf["defaultMaqam"] = self.maqamCombo.GetSelection()
             conf["defaultInstrument"] = self.instCombo.GetSelection()
+            chosen = MAQ.INTONATION_ORDER[max(0, self.intonationChoice.GetSelection())]
+            if _ACTIVE_PLUGIN[0] is not None:
+                _ACTIVE_PLUGIN[0]._set_intonation(chosen, say=False)
+            else:
+                conf["intonation"] = chosen
             conf["defaultRhythm"] = self.rhythmCombo.GetSelection()
             conf["tempo"] = self.tempoSlider.GetValue()
             conf["masterVolume"] = self.volumeSlider.GetValue()
