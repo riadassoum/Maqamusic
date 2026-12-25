@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import sys
 import time
 import traceback
 import urllib.request
@@ -51,6 +52,11 @@ def fetch_unzipped(name, folder):
 
 class Skip(Exception):
     """Raised by a check that does not apply to this build."""
+
+
+# the runner prints in a Western code page; speech can be Arabic
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
 class Results:

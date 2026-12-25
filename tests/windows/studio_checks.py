@@ -21,7 +21,7 @@ QUIET_BY_DESIGN = {"Play or stop", "Play the time selection", "Tap tempo"}
 ARABIC = "00000401"
 # everything of a project that a listener would miss
 NOTE_SHAPE = ("[[t.name, [f.desc.get('uid') for f in t.fx], [[n.p, n.key, n.cents, n.len] "
-              "for c in t.clips for n in c.notes]] for t in s.project.all_tracks()]")
+              "for c in t.clips for n in c.take.notes]] for t in s.project.all_tracks()]")
 WENT_WRONG = "That did not work"      # what the studio says after an exception
 
 SETUP = """

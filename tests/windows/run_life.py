@@ -131,7 +131,7 @@ import config, inputCore, os, globalVars
 c = config.conf['maqamKeyboard']
 for k, v in %r.items():
     c[k] = v
-inputCore.manager.userGestureMap.add('kb:nvda+shift+j', type(addon).__module__,
+inputCore.manager.userGestureMap.add('kb:nvda+control+shift+f7', type(addon).__module__,
                                      'GlobalPlugin', 'togglePlayMode')
 inputCore.manager.userGestureMap.save()
 addon.script_togglePlayMode(None)
@@ -187,7 +187,7 @@ addon.script_toggleRecord(None)""" % SETTINGS)
         assert got == kept["notes"], "%d of %d recorded notes came back" % (got, kept["notes"])
         for on in (True, False):
             pad.focus()
-            keys.press("capslock+shift+j")
+            keys.press("capslock+control+shift+f7")
             wait_for("the user's own key switching the keyboard",
                      lambda: n.run("addon.play_mode") == on, 5)
         return "%d settings, preset, recording, own key" % len(SETTINGS)
@@ -226,7 +226,7 @@ next(a for a in __import__('addonHandler').getAvailableAddons()
         there = os.listdir(os.path.join(folder, "userConfig", "addons"))
         assert not there, "the add-ons folder still holds %s" % there
         left = [p for p in ps_list() if "maqam" in (p[1] + p[2]).lower()
-                and "run_life" not in p[2] and p[1].lower() != "nvda.exe"]
+                and "run_life" not in p[2] and not p[1].lower().startswith("nvda")]
         assert not left, left
         return "the user's own files stay: %s" % ", ".join(n.run(FILES))
     results.check("the add-on is removed without a trace of the program", remove)
@@ -306,7 +306,8 @@ def arabic(nvda, pad, results):
         keys.press("capslock+alt+m")
         wait_for("the menu opening", lambda: run("addon._dialog_open"))
         time.sleep(1)
-        for key in ("right", "down", "down"):
+        # menus run from right to left here, so Left is the next one
+        for key in ("left", "down", "down"):
             keys.press(key)
             time.sleep(0.5)
         said = nvda.said_since(mark)

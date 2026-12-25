@@ -451,6 +451,7 @@ def scenario(nvda, pad, results, args):
         for name, chord in (("chooseMaqam", "shift+o"), ("chooseInstrument", "shift+l"),
                             ("chooseRhythm", "shift+y"), ("openPractice", "alt+b"),
                             ("effectsRack", "alt+shift+f"),
+                            ("loadSounds", "alt+shift+k"),
                             ("openNoteEditorWindow", "alt+n"),
                             ("openMidiToolsWindow", "alt+g")):
             pad.focus()

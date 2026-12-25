@@ -289,6 +289,10 @@ def run(eng, results, folders, out):
         name = "builtin_" + "".join(c if c.isalnum() else "_" for c in desc["uid"])
         results.check("%s: quarter tones" % desc["name"], render_notes, eng, desc, out, name)
 
+    if os.name == "nt":
+        results.check("opening, playing and closing leave no handles behind",
+                      level_handles, eng, out)
+
     if not folders:
         return
     found = []
@@ -310,6 +314,48 @@ def run(eng, results, folders, out):
         check_plugin(results, eng, out, desc)
         if desc.get("instrument") and desc.get("bits") == 64:
             check_plugin(results, eng, out, desc, isolated=True)
+
+
+def level_handles(eng, folder):
+    """What the studio does each time it opens and closes, step by step: none
+    of it may leave Windows handles behind in the engine."""
+    from run_life import usage
+    note = {"p": 0, "len": 1, "key": 69, "cents": 50, "vel": 0.8}
+    pluck = next(d for d in _list(eng.ask("plugin.builtins")) if d["uid"] == "pluck")
+
+    def track():
+        eng.ask("track.put", track={
+            "id": "t", "name": "Test", "kind": "track", "output": "master", "sends": [],
+            "automation": [], "clips": [{"id": "c", "kind": "midi", "pos": 0, "len": 4,
+                                         "offset": 0, "notes": [note], "ccs": []}]})
+
+    def play():
+        eng.ask("transport.play")
+        time.sleep(0.3)
+        eng.ask("transport.stop")
+    steps = [("opening the device", lambda: eng.ask("device.open", type="null")),
+             ("a new project", lambda: eng.ask("project.reset")),
+             ("a track", lambda: (track(), eng.ask("project.reset"))),
+             ("an instrument", lambda: (track(), eng.ask(
+                 "fx.add", track="t", index=0, fx="f", desc=pluck),
+                 eng.ask("project.reset"))),
+             ("playing", lambda: (track(), play(), eng.ask("project.reset")))]
+    said, grows = [], []
+    for name, step in steps:
+        for _ in range(4):
+            step()
+        time.sleep(0.5)
+        before = usage(eng.proc.pid)[1]
+        for _ in range(10):
+            step()
+        time.sleep(0.5)
+        more = (usage(eng.proc.pid)[1] - before) / 10.0
+        said.append("%s %+.1f" % (name, more))
+        if more > 0.4:
+            grows.append(said[-1])
+    text = "handles left behind each time: " + ", ".join(said)
+    assert not grows, text
+    return text
 
 
 def _list(r):
