@@ -143,6 +143,7 @@ class Sync(object):
         self._loaded = {}           # track id -> [fx ids in the engine, in order]
         # (fx id, "state" or "params") the engine already has: it told us.
         self.echo = set()
+        self.missed = False         # edits the engine refused while rendering
         self._generation = 0
         self._closed = False
         self.device = {}            # parameters for device.open
@@ -167,12 +168,23 @@ class Sync(object):
             def handle():
                 if self._closed or generation != self._generation:
                     return
+                if not ok and result.code == "rendering":
+                    # The engine changes nothing while it renders. What it
+                    # missed is made up for in rendered().
+                    self.missed = True
+                    if method not in ("transport.play", "transport.record"):
+                        return
                 if done is not None:
                     done(ok, result)
                 elif not ok and result.code not in ("engine_died", "not_running"):
                     self.notice(str(result))
             self.post(handle)
         self.link.request(method, params, answered)
+
+    def rendered(self):
+        """Rendering ended: give the engine the edits made meanwhile."""
+        if self.missed:
+            self.push()
 
     # ---- the whole project ----
     def open_device(self, done=None):
@@ -190,6 +202,7 @@ class Sync(object):
         if self._closed or not self.link.ready:
             return
         self._generation += 1
+        self.missed = False
         self.info, self.failed, self._loaded = {}, {}, {}
         self.editors.clear()
         self.ask("project.reset", {})

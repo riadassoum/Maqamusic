@@ -500,3 +500,95 @@ def test_state_is_what_the_plugin_gave(bench):
     bench.until(lambda: done)
     state = list(s.sync.states().values())[0][0]
     assert json.loads(base64.b64decode(state))[0] == [0.5, 1.0, 0.0]
+
+
+def test_edits_made_while_rendering_are_made_up_for(bench):
+    s = bench.studio
+    melody(s, [(0, 1, 60)])
+    bench.ask("test.rendering", {"on": True})
+    s.set_volume(-9)
+    s.add_track("Oud", OUD)
+    s.play()
+    bench.settle()
+    assert s.transport == "stopped" and "Rendering is under way." in bench.said
+    assert not s.sync.failed and len(bench.said) == 1
+    bench.ask("test.rendering", {"on": False})
+    s.sync.rendered()
+    same(bench)
+
+
+def test_play_that_cannot_start_does_not_pretend(bench):
+    bench.ask("test.unplug")
+    assert bench.studio.play() == ""
+    bench.settle()
+    assert bench.studio.transport == "stopped"
+    assert bench.said == ["No sound device is open."]
+
+
+def test_loading_the_same_preset_twice_does_not_block_undo(bench):
+    s = bench.studio
+    s.add_track("Oud", OUD)
+    bench.settle()
+    fid = s.project.tracks[0].fx[0].id
+    s.load_preset(fid, "plugin", 1, "Qanun")
+    bench.settle()
+    s.load_preset(fid, "plugin", 1, "Qanun")
+    bench.settle()
+    s.undo()
+    assert values(bench, fid) == [0.5, 1.0, 0.0]
+
+
+def test_loop_rounds_become_takes_and_one_undo(bench):
+    s = bench.studio
+    s.add_track("Oud", OUD)
+    s.select_time(0, 4)
+    s.toggle_loop()
+    s.set_count_in(1)
+    s.toggle_punch()
+    sent, real = [], s.sync.ask
+    s.sync.ask = lambda m, p, done=None: sent.append((m, p)) or real(m, p, done)
+    s.record()
+    request = [p for m, p in sent if m == "transport.record"][0]
+    assert request["countInBars"] == 1 and request["punch"] == {"start": 0.0, "end": 4.0}
+    assert os.path.isdir(request["dir"])
+    for n in range(3):
+        s.recorded_midi({"track": s.track_id, "start": 0.0, "len": 4.0, "pass": n,
+                         "notes": [{"p": 0, "len": 1, "key": 60 + n, "cents": 0, "vel": 1}]})
+    c = s.project.tracks[0].clips[0]
+    assert len(s.project.tracks[0].clips) == 1 and [t.notes[0].key for t in c.takes] == [60, 61, 62]
+    assert s.undo() == "Undone: Recording"
+    assert s.project.tracks[0].clips == []
+
+
+def test_own_templates_and_collecting(bench, tmp_path):
+    import fake_engine
+    s, done = bench.studio, []
+    s.new_project(("ready", "takht"))
+    bench.settle()
+    s.insert_midi_item()
+    fid = s.project.tracks[0].fx[0].id
+    bench.ask("test.tweak", {"fx": fid, "index": 0, "value": 0.77})
+    bench.settle()
+    s.save_as_template("Mine")
+    s.save_track_template("My oud")
+    assert bench.until(lambda: {"Saved Mine", "Saved My oud"} <= set(bench.said))
+    s.new_project(("own", "Mine"))
+    bench.settle()
+    assert len(s.project.tracks) == 7 and not any(t.clips for t in s.project.tracks)
+    assert values(bench, s.project.tracks[0].fx[0].id)[0] == 0.77
+    s.add_track_from_template("My oud")
+    t = s._track()
+    assert t.name == "Oud 2" and values(bench, t.fx[0].id)[0] == 0.77
+    ids = [f.id for t in s.project.tracks for f in t.fx]
+    assert len(ids) == len(set(ids))
+    wav = str(tmp_path / "far" / "a.wav")
+    os.makedirs(os.path.dirname(wav))
+    fake_engine.silence(wav, 1.0)
+    s.import_file(wav)
+    assert bench.until(lambda: any(x.startswith("Imported a") for x in bench.said))
+    assert s.collect_files() == "Save the project first."
+    s.save_project(str(tmp_path / "home" / "x"), done.append)
+    assert bench.until(lambda: done)
+    s.collect_files()
+    assert bench.until(lambda: "1 file copied into the project folder" in bench.said)
+    assert s.project.track(s.track_id).clips[0].take.file.startswith(str(tmp_path / "home"))

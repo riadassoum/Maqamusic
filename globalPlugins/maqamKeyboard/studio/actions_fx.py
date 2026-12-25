@@ -370,6 +370,7 @@ class FxActions(Actions):
                 # Translators: undo step: a parameter of a plug-in was changed.
                 self.history.commit(_("{parameter} of {plugin}").format(
                     parameter=p["name"], plugin=f.name), merge=("param", fid, pid))
+                self.sync.echo = set()
             elif value is None or abs(value - old) > 1e-6:
                 # Translators: a plug-in refused a new value and kept the old one.
                 spoken = _("It stays at {value}").format(value=spoken)
@@ -430,6 +431,7 @@ class FxActions(Actions):
                 f.preset = preset
             self.sync.echo |= {(fid, "state"), (fid, "params")}
             self.history.commit(step)
+            self.sync.echo = set()      # left over if nothing had changed
             if sentence:
                 self.say(sentence)
         self.sync.refresh(before, only=[fid])
@@ -761,8 +763,8 @@ class FxActions(Actions):
         if name:
             lane["name"] = name
         old = copy.deepcopy(lane["points"])
-        before = self.automation_value(target, start, t)
-        after = self.automation_value(target, end, t)
+        before = self.automation_value(target, start - _GAP, t)
+        after = self.automation_value(target, end + _GAP, t)
         lane["points"] = [p for p in old if not start - _GAP <= p[0] <= end + _GAP]
         if any(p[0] < start - _GAP for p in old):
             self._put_point(lane, start - _GAP, before, "linear")
@@ -807,11 +809,11 @@ class FxActions(Actions):
         lane = t.lane(target, create=True)
         ride = self._rides.get((t.id, target))
         if ride is None:
-            ride = {"start": now, "last": now, "old": copy.deepcopy(lane["points"]),
-                    "value": self.automation_value(target, now, t) if lane["points"] else value}
+            ride = {"start": now, "last": now, "old": copy.deepcopy(lane["points"])}
             self._rides[(t.id, target)] = ride
             if lane["points"]:
-                self._put_point(lane, now - _GAP, ride["value"], "linear")
+                self._put_point(lane, now - _GAP, self.automation_value(target, now - _GAP, t),
+                                "linear")
         # Moving over a stretch wipes what was written there.
         lane["points"] = [p for p in lane["points"] if not ride["last"] < p[0] <= now]
         self._put_point(lane, now, value, "hold")

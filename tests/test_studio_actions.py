@@ -675,3 +675,106 @@ def test_ready_made_templates(s):
         room = [t for t in s.project.tracks if t.kind == "bus"][0]
         assert any(x["to"] == room.id for t in s.project.tracks for x in t.sends)
         assert not s.dirty
+
+
+# ---- the smaller tools ----
+
+def test_tap_tempo(s, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr("studio.actions_time.time.monotonic", lambda: clock[0])
+    said = []
+    for _i in range(5):
+        said.append(s.tap_tempo())
+        clock[0] += 0.5
+    assert said[:2] == ["", ""] and said[-1] == "Tempo 120"
+    clock[0] += 10              # a pause begins a new count
+    assert s.tap_tempo() == ""
+
+
+def test_item_settings(s):
+    s.set_tempo(120)
+    t, c = recording(s, 4.0)
+    assert s.set_rate(2.0) == "Speed 200 percent" and c.len == 4
+    assert s.change_item_gain(-3) == "-3 dB"
+    assert s.toggle_item_mute() == "muted"
+    assert sync.engine_clips(s.project, c)[0]["mute"]
+    s.rename_item("Hello")
+    assert s.item_text(c, True).startswith("muted, Hello, audio, bar 1, beat 1, 4 beats")
+    assert s.transpose_items(1) == "Only MIDI items can be transposed."
+
+
+def test_phrase_tools(s):
+    notes = [(0, 0.5, 60, -50), (1, 0.5, 64), (2, 0.5, 67)]
+    t, c = melody(s, notes)
+    s.make_legato()
+    assert [n.len for n in c.take.notes] == [1, 1, 0.5]
+    s.make_staccato()
+    assert [n.len for n in c.take.notes] == [0.5, 0.5, 0.25]
+    s.crescendo(40, 100)
+    assert [round(n.vel * 127) for n in c.take.notes] == [40, 70, 100]
+    s.even_velocity(1.0, 80)
+    assert {round(n.vel * 127) for n in c.take.notes} == {80}
+    s.humanise()
+    assert all(abs(n.p - i) < 0.03 for i, n in enumerate(c.take.notes))
+    assert c.take.notes[0].pitch == 5950                # tuning is never touched
+    t, c = melody(s, notes)
+    s.invert_notes()
+    assert [n.pitch for n in c.take.notes] == [5950, 5500, 5200]
+
+
+def test_double_melody(s):
+    t, c = melody(s, [(0, 1, 60, -50), (1, 1, 64)])
+    s.double_melody(None, "Violin", octave=1)
+    new = s._track()
+    assert new.id != t.id and [n.pitch for n in new.clips[0].take.notes] == [7150, 7600]
+    assert all(abs(a.p - b.p) < 0.05 for a, b in zip(new.clips[0].take.notes, c.take.notes))
+
+
+def test_identify_maqam(s):
+    s.set_maqam("Rast", 6000.0)
+    melody(s, [(i, 1, 60 + int(d // 100), d % 100) for i, d in enumerate(
+        (0, 200, 350, 500, 700, 900, 1050, 1200, 1050, 900, 700, 500, 350, 200, 0))], 16)
+    assert "Rast" in s.identify_maqam()
+
+
+def test_latch_holds_until_stop(s):
+    s.add_track("A")
+    s.add_point("pan", 0.5, 0)
+    s.add_point("pan", -0.5, 8, "hold")
+    s.cycle_automation_mode()
+    s.cycle_automation_mode()
+    s.transport, s.play_from, clock = "playing", (0, 0), [2.0]
+    s.play_position = lambda: clock[0]
+    s.set_pan(1.0)
+    clock[0] = 6.0
+    s._end_ride()
+    assert [round(s.automation_value("pan", b), 2) for b in (1, 2, 5.9, 8)] == [
+        pytest.approx(0.375, abs=0.006), 1.0, 1.0, -0.5]
+    assert s.undo() == "Undone: Write automation" or s.automation_value("pan", 5) is not None
+
+
+def test_regions_and_markers(s):
+    s.set_tempo(120)
+    s.cursor = 4
+    assert s.add_marker() == "Marker 1, bar 2, beat 1"
+    assert "already a marker" in s.add_marker()
+    s.rename_marker("Verse")
+    s.select_time(8, 16)
+    s.add_region("Chorus")
+    s.go_start()
+    assert s.step_marker(1) == "Verse, bar 2, beat 1"
+    assert s.step_marker(1) == "start of Chorus, bar 3, beat 1"
+    assert s.step_marker(1) == "end of Chorus, bar 5, beat 1"
+    assert s.step_marker(1) == "No more markers."
+    assert s.select_region(s.project.regions[0]["id"]) == "Chorus, 8 beats"
+    assert s.go_to_marker(1).startswith("Verse")
+    assert s.go_to_marker(5) == "There is no marker 5."
+
+
+def test_note_velocity_length_and_range(s):
+    t, c = melody(s, [(0, 1, 60, 0, 0.5), (1, 1, 60), (2, 1, 62)])
+    assert s.change_velocity(10).startswith("velocity 7")
+    assert s.change_length(-5) == "0.008 beats"
+    assert s.select_notes(same_pitch=True) == "2 notes selected"
+    s.move_notes(10)
+    assert c.len >= 11

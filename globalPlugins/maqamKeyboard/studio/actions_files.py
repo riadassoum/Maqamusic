@@ -370,9 +370,12 @@ class FileActions(Actions):
                 # now would catch it half way.
                 self.after(0.1, lambda: begin(tries - 1))
                 return
-            self._render = self.link.job(
-                "render.start", request, moved,
-                lambda ok, result: self.post(lambda: finished(ok, result)))
+
+            def ended(ok, result):
+                self.sync.rendered()
+                finished(ok, result)
+            self._render = self.link.job("render.start", request, moved,
+                                         lambda ok, result: self.post(lambda: ended(ok, result)))
         begin()
 
     def cancel_render(self):

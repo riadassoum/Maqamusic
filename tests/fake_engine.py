@@ -25,7 +25,11 @@ def send(message):
 
 
 class Refused(Exception):
-    pass
+    code = "refused"
+
+
+class Rendering(Refused):
+    code = "rendering"
 
 
 PARAMS = [("cutoff", "Cutoff", "Hz", 0.5), ("mix", "Mix", "%", 1.0), ("drive", "Drive", "dB", 0.0)]
@@ -50,6 +54,7 @@ class Engine(object):
     def __init__(self):
         self.reset()
         self.job = 0
+        self.rendering = False
         self.log = []
         self.device = None
 
@@ -83,7 +88,12 @@ class Engine(object):
             return self.beat + (time.monotonic() - self.since) * self.bpm() / 60.0
         return self.beat
 
+    # Like the real engine, which holds still while it renders.
+    WHILE_RENDERING = ("engine", "device", "render", "test", "meter")
+
     def handle(self, m, p):
+        if self.rendering and m.split(".")[0] not in self.WHILE_RENDERING:
+            raise Rendering("Rendering is under way.")
         self.log.append(m)
         name = "do_" + m.replace(".", "_")
         if not hasattr(self, name):
@@ -106,6 +116,9 @@ class Engine(object):
     def do_device_open(self, p):
         self.device = dict(p)
         return {"rate": 48000, "block": 256, "latencyMs": 5.3, "name": "Null device"}
+
+    def do_test_unplug(self, p):
+        self.device = None
 
     def do_device_status(self, p):
         return {"open": self.device is not None, "rate": 48000, "block": 256,
@@ -278,6 +291,8 @@ class Engine(object):
         return {"beat": self.beat}
 
     def do_transport_play(self, p):
+        if self.device is None:
+            raise Refused("No sound device is open.")
         answer = self.state("playing", p.get("from"))
         if "to" in p:
             def end():
@@ -285,6 +300,9 @@ class Engine(object):
                     self.state("stopped", p["to"])
             threading.Timer((p["to"] - self.beat) * 60.0 / self.bpm(), end).start()
         return answer
+
+    def do_test_rendering(self, p):
+        self.rendering = p["on"]
 
     def do_transport_locate(self, p):
         return self.state(self.playing, p["beat"])
@@ -407,7 +425,7 @@ def main():
         try:
             answer = {"ok": True, "r": engine.handle(message["m"], message.get("p") or {})}
         except Refused as error:
-            answer = {"ok": False, "e": str(error), "code": "refused"}
+            answer = {"ok": False, "e": str(error), "code": error.code}
         except Exception as error:
             answer = {"ok": False, "code": "bad_request",
                       "e": "%s: %s: %r" % (message["m"], type(error).__name__, error)}

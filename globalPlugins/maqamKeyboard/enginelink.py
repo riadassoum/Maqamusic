@@ -160,9 +160,12 @@ class _Process(object):
         self.proc = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, bufsize=-1, close_fds=True, **kwargs)
-        for target in (self._read, self._write, self._read_errors):
-            threading.Thread(target=target, daemon=True,
-                             name="maqamEngine" + target.__name__).start()
+        threads = [threading.Thread(target=target, daemon=True,
+                                    name="maqamEngine" + target.__name__)
+                   for target in (self._read_errors, self._read, self._write)]
+        self.error_thread = threads[0]
+        for thread in threads:
+            thread.start()
 
     # Writing has its own thread: a full pipe must never stall a key press.
     def send(self, message):
@@ -258,6 +261,8 @@ class _Process(object):
             self.proc.wait(5)
         except subprocess.TimeoutExpired:
             self.proc.kill()
+        # Its last words say why, and they may still be in the other pipe.
+        self.error_thread.join(1.0)
         with self.out_ready:
             self.dead = True
             self.out_ready.notify_all()

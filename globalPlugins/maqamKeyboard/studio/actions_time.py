@@ -21,10 +21,12 @@ class TimeActions(Actions):
 
         def answered(ok, result):
             self._driving = max(0, self._driving - 1)
-            if done:
-                done(ok, result)
-            elif not ok:
+            if not ok:
+                # It did not start after all, for want of a device perhaps.
+                self.transport, self.play_from = "stopped", None
                 self.say(str(result))
+            elif done:
+                done(ok, result)
         self.sync.ask(method, params, answered)
 
     def transport_event(self, state, beat):
@@ -353,11 +355,7 @@ class TimeActions(Actions):
         self.reset_meters()
         self.transport, self.play_from = "recording", (start, time.monotonic())
 
-        def started(ok, result):
-            if not ok:
-                self.transport, self.play_from = "stopped", None
-                self.say(str(result))
-        self._drive("transport.record", request, started)
+        self._drive("transport.record", request)
         return spoken
 
     def recorded_midi(self, data):
