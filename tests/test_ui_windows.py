@@ -27,13 +27,12 @@ def test_real_windows():
     if sys.platform.startswith("linux"):
         if not shutil.which("xvfb-run"):
             pytest.skip("xvfb is not installed")
-        # GTK may look for a Wayland screen first and give up without one
-        cmd = ["xvfb-run", "-a", "env", "GDK_BACKEND=x11"] + cmd
+        cmd = ["xvfb-run", "-a"] + cmd
     for _try in range(6):
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         # The virtual screen is sometimes not there yet: then nothing was tested.
         # Any other failure counts at once.
-        if "wxEntryStart failed" not in out.stderr:
+        if "wxEntryStart failed" not in out.stdout + out.stderr:
             break
         time.sleep(1.5)
     assert out.returncode == 0, (out.stdout + out.stderr)[-6000:]
