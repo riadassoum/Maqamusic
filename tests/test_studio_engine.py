@@ -594,6 +594,55 @@ def test_own_templates_and_collecting(bench, tmp_path):
     assert s.project.track(s.track_id).clips[0].take.file.startswith(str(tmp_path / "home"))
 
 
+def test_collecting_brings_loaded_instruments_and_their_samples(tmp_path):
+    import base64
+    import json
+    import shutil
+    import fake_engine
+    from studio import plugins, projectfile
+    far = tmp_path / "Load sounds" / "Set"
+    os.makedirs(str(far / "Oud samples"))
+    fake_engine.silence(str(far / "Oud samples" / "low one.wav"), 0.1)
+    fake_engine.silence(str(far / "Oud samples" / "high.wav"), 0.1)
+    sfz = far / "Oud.sfz"
+    sfz.write_text("// sample=not me.wav\n<control> default_path=Oud samples\\\n"
+                   "<region> sample=low one.wav lokey=0 hikey=60\n"
+                   "<region> sample=high.wav\nlokey=61\n<region> sample=lost.wav\n",
+                   encoding="utf-8")
+    font = tmp_path / "far.sf2"
+    font.write_bytes(b"RIFF")
+    p, home = model.Project(), tmp_path / "home"
+    state = base64.b64encode(json.dumps({"params": {"a": 1.0}, "file": str(sfz)}).encode()).decode()
+    for desc in (dict(plugins.builtin("sampler"), path=str(sfz)), plugins.soundfont(str(font)),
+                 plugins.soundfont()):
+        t = model.Track("x")
+        t.fx = [model.Fx(desc)]
+        p.tracks.append(t)
+    p.tracks[0].fx[0].state = state
+    frozen = model.Track("y")
+    frozen.frozen = {"clips": [], "fx": [p.tracks[0].fx[0].data()]}
+    p.tracks.append(frozen)
+    files = projectfile.media_files(p)
+    assert files == sorted([str(sfz), str(font)])
+    where, missing = projectfile.copy_media(files, str(home))
+    assert [os.path.basename(m) for m in missing] == ["lost.wav"]
+    projectfile.repoint(p, where)
+    projectfile.save(p, str(home / "a.mqproj"))
+    # to another computer, where nothing of the old place is left
+    shutil.move(str(home), str(tmp_path / "moved"))
+    shutil.rmtree(str(tmp_path / "Load sounds"))
+    text = (tmp_path / "moved" / "a.mqproj").read_text(encoding="utf-8")
+    assert "Load sounds" not in text
+    q, missing, _backup = projectfile.load(str(tmp_path / "moved" / "a.mqproj"))
+    new = q.tracks[0].fx[0].desc["path"]
+    assert new.startswith(str(tmp_path / "moved")) and q.tracks[3].frozen["fx"][0]["desc"]["path"] == new
+    assert [os.path.isfile(x) for x in projectfile._sfz_samples(new)] == [True, True, False]
+    assert os.path.isfile(q.tracks[1].fx[0].desc["path"])
+    assert q.tracks[2].fx[0].desc["path"] == plugins.BUNDLED
+    assert json.loads(base64.b64decode(q.tracks[0].fx[0].state)) == {"params": {"a": 1.0}}
+    assert projectfile.copy_media(projectfile.media_files(q), str(tmp_path / "moved"))[0][new] == new
+
+
 def test_a_computer_without_sound_is_told_so(tmp_path):
     from studio_help import FAKE
     bench = Bench(tmp_path, command=FAKE + ["--no-device"])

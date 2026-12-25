@@ -100,6 +100,24 @@ def test_a_sound_of_another_keyboard_plays_quarter_tones(bench, tmp_path):
     out = str(tmp_path / "oud.wav")
     render(bench, out)
     quarter_tone(bench, out)
+    # collected, and opened again when the place it came from is gone
+    home, done = str(tmp_path / "home" / "a.mqproj"), []
+    s.save_project(home, done.append)
+    assert bench.until(lambda: done)
+    s.collect_files()
+    assert bench.until(lambda: "1 file copied into the project folder" in bench.said)
+    assert bench.until(lambda: not s.dirty)
+    bench.settle()
+    os.rename(path, path + ".gone")
+    os.rename(str(folder), str(folder) + " gone")
+    s.open_project(home)
+    assert bench.until(lambda: len([x for x in bench.said if x.startswith("Opened")]) == 1), \
+        bench.said
+    bench.settle()
+    assert not s.sync.failed
+    again = str(tmp_path / "again.wav")
+    render(bench, again)
+    quarter_tone(bench, again)
 
 
 def test_freeze_sounds_the_same(bench, tmp_path):

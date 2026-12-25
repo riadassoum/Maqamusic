@@ -1,13 +1,16 @@
 # -*- coding: UTF-8 -*-
 """Project files (.mqproj): saving that cannot lose work, autosave, recovery.
 
-A project is one JSON file. Media inside the project's folder is stored with a
+A project is one JSON file. Media (recordings, and the instruments of the
+sampler and the SoundFont player with their samples) inside the project's folder is stored with a
 relative path, so the folder can be moved or copied to another computer; media
 elsewhere keeps its full path until "collect files" copies it in.
 """
 
+import base64
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -71,6 +74,40 @@ def _each_take(data):
                     yield take
 
 
+# The built-in instruments that play a file. "bundled" stands for the SoundFont
+# that comes with the add-on (plugins.BUNDLED); it is not the project's to keep.
+_PLAYERS = ("sampler", "soundfont")
+
+
+def _own_sound(fx):
+    """Whether this plug-in, as plain data, plays an instrument file of its own."""
+    desc = fx.get("desc") or {}
+    return (desc.get("format") == "builtin" and desc.get("uid") in _PLAYERS
+            and desc.get("path") not in (None, "", "bundled"))
+
+
+def _each_sound(data):
+    """Every such plug-in in a project's plain data, frozen tracks included."""
+    for track in list(data.get("tracks", ())) + [data.get("master") or {}]:
+        for f in list(track.get("fx", ())) + list((track.get("frozen") or {}).get("fx", ())):
+            if _own_sound(f):
+                yield f
+
+
+def _without_file(state):
+    """An instrument's state without the path it was loaded from. The project
+    names the file itself; a second, full path in here would bring the old place
+    back on the next opening."""
+    try:
+        inside = json.loads(base64.b64decode(state, validate=True).decode("utf-8"))
+        if inside.pop("file", None) is None:
+            return state
+    except (ValueError, AttributeError, TypeError):
+        return state
+    text = json.dumps(inside, ensure_ascii=False, separators=(",", ":"))
+    return base64.b64encode(text.encode("utf-8")).decode("ascii")
+
+
 # ---- writing ----
 
 def atomic_write(path, text):
@@ -105,6 +142,9 @@ def dumps(project, folder, states=None, extra=None):
                 if f["id"] in states:
                     f["state"], params = states[f["id"]]
                     f["params"] = dict(params)
+    for f in _each_sound(data):
+        f["desc"]["path"] = _portable(f["desc"]["path"], folder)
+        f["state"] = _without_file(f.get("state") or "")
     document = {"format": FORMAT, "program": "Maqamusic", "project": data}
     if extra:
         document.update(extra)
@@ -167,6 +207,9 @@ def load(path, folder=None):
         take["file"] = _resolve(take.get("file", ""), folder)
         if take["file"] and not os.path.exists(take["file"]) and take["file"] not in missing:
             missing.append(take["file"])
+    # An instrument that is not found is named when it cannot be loaded.
+    for f in _each_sound(document["project"]):
+        f["desc"]["path"] = _resolve(f["desc"]["path"], folder)
     return model.Project.load(document["project"]), missing, used_backup
 
 
@@ -187,6 +230,53 @@ def _media_places(project):
                 if take.get("kind") == "audio" and take.get("file"):
                     yield (lambda take=take: take["file"],
                            lambda path, take=take: take.__setitem__("file", path))
+    for t in project.tracks + [project.master]:
+        descs = [f.desc for f in t.fx if _own_sound({"desc": f.desc})]
+        descs += [f["desc"] for f in (t.frozen or {}).get("fx", ()) if _own_sound(f)]
+        for desc in descs:
+            yield (lambda desc=desc: desc["path"],
+                   lambda path, desc=desc: desc.__setitem__("path", path))
+
+
+def _sfz_samples(path):
+    """The files an .sfz plays, as full paths. The audio engine reads neither
+    #include nor #define, so they are not followed here either."""
+    with open(path, encoding="utf-8", errors="replace") as fp:
+        text = re.sub(r"/\*.*?\*/|(?<!\S)//[^\n]*", " ", fp.read(), flags=re.S)
+    folder, prefix, found = os.path.dirname(path), "", []
+    # A name may hold spaces: it runs to the next word= or <header>, or the line's end.
+    for word, value in re.findall(
+            r"\b(sample|default_path)=(.*?)(?=\s+\w+=|<|\r|\n|$)", text):
+        value = value.strip().replace("\\", "/")
+        if word == "default_path":
+            prefix = value
+        elif value and not value.startswith("*"):
+            full = os.path.normpath(os.path.join(folder, *(prefix + value).split("/")))
+            if full not in found:
+                found.append(full)
+    return found
+
+
+def _copy_sfz(path, target):
+    """Copy an .sfz with its samples into a folder of its own. They keep their
+    places relative to each other, so that the .sfz needs no change.
+    Returns (the new .sfz, missing samples)."""
+    samples = _sfz_samples(path)
+    root = os.path.commonpath([os.path.dirname(path)] + [os.path.dirname(s) for s in samples])
+    stem, n = os.path.splitext(os.path.basename(path))[0], 2
+    home = os.path.join(target, stem)
+    while os.path.exists(home):
+        home = os.path.join(target, "%s %d" % (stem, n))
+        n += 1
+    missing = []
+    for source in samples + [path]:             # the .sfz last: it is what counts
+        if not os.path.isfile(source):
+            missing.append(source)
+            continue
+        new = os.path.join(home, os.path.relpath(source, root))
+        os.makedirs(os.path.dirname(new), exist_ok=True)
+        shutil.copy2(source, new)
+    return new, missing
 
 
 def media_files(project):
@@ -208,6 +298,10 @@ def copy_media(files, folder, only=None):
             missing.append(path)
             continue
         os.makedirs(target, exist_ok=True)
+        if path.lower().endswith(".sfz"):
+            where[path], lost = _copy_sfz(path, target)
+            missing.extend(lost)
+            continue
         stem, extension = os.path.splitext(os.path.basename(path))
         name, n = stem + extension, 2
         while os.path.exists(os.path.join(target, name)):
