@@ -1249,6 +1249,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             pass
         return any(getattr(o, "role", None) == dialog for o in chain)
 
+    def chooseNVDAObjectOverlayClasses(self, obj, clsList):
+        # A row in the studio's lists that changes under the focus stays quiet: the
+        # action that changed it has spoken. NVDA asks this for every object it
+        # meets, so do nothing at all until the studio has been opened.
+        window = sys.modules.get(__name__ + ".studio.window")
+        if window is None:
+            return
+        try:
+            window.choose_overlay(obj, clsList)
+        except Exception:
+            if _nvda_log is not None:
+                _nvda_log.debugWarning("Maqamusic: studio overlay", exc_info=True)
+
     def event_gainFocus(self, obj, nextHandler):
         # Worked out here, once per focus change and on the main thread. Asking
         # the focused application from the key hook, on every key, could hold up

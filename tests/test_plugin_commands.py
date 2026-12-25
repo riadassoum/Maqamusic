@@ -426,3 +426,23 @@ def test_the_studio_is_opened_and_closed_as_agreed(env, playing, monkeypatch):
     assert env.last() == "ready"
     playing.terminate()
     assert calls[1] == ("close", True)
+
+
+def test_studio_rows_are_offered_to_the_studio_only_once_it_exists(env, plugin, monkeypatch):
+    import types
+    name = "maqamKeyboard.studio.window"
+    classes = []
+    monkeypatch.setitem(sys.modules, name, None)
+    plugin.chooseNVDAObjectOverlayClasses(object(), classes)
+    assert classes == []
+    window = types.ModuleType(name)
+    window.choose_overlay = lambda obj, found: found.insert(0, "quiet")
+    monkeypatch.setitem(sys.modules, name, window)
+    plugin.chooseNVDAObjectOverlayClasses(object(), classes)
+    assert classes == ["quiet"]
+
+    def broken(obj, found):
+        raise RuntimeError("window is gone")
+    window.choose_overlay = broken
+    plugin.chooseNVDAObjectOverlayClasses(object(), classes)
+    assert not [text for level, text in env.log if level == "error"]
