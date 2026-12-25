@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -33,4 +34,5 @@ def test_real_windows():
         # Any other failure counts at once.
         if "wxEntryStart failed" not in out.stderr:
             break
+        time.sleep(1.5)
     assert out.returncode == 0, (out.stdout + out.stderr)[-6000:]
