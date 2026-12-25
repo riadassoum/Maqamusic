@@ -135,7 +135,8 @@ def _kind(name):
     return {"Intro": "intro", "Main": "main", "Ending": "ending"}[word], a
 
 
-def parse(path):
+def parse(path, voices=None):
+    """voices: {(is it a kit, number): id} of the voices saved with the style."""
     size = os.path.getsize(path)
     if size > 64 << 20:
         raise damaged(os.path.basename(path))
@@ -170,7 +171,7 @@ def parse(path):
                     marks.append([tick, mark, {}])
             elif b[0] == 0x51 and len(b) == 4 and int.from_bytes(b[1:], "big"):
                 if not notes:
-                    tempo = 60e6 / int.from_bytes(b[1:], "big")
+                    tempo = round(60e6 / int.from_bytes(b[1:], "big"), 2)
             elif b[0] == 0x58 and len(b) >= 3 and 0 < b[1] < 65 and b[2] < 7 and not notes:
                 meter = (b[1], 1 << b[2])
         elif status >> 4 == 0x9 and b[1] and not b[0] & 128:
@@ -212,7 +213,9 @@ def parse(path):
                 part, usual = _PARTS.get(r[0], ("phrase1", ""))
                 channels[ch] = st.ChannelInfo(
                     ch, r[1] or usual, part, p[0], p[1], p[2],
-                    part == "drums" or p[1] in (126, 127), p[3], p[4], r[2])
+                    part == "drums" or p[1] in (62, 126, 127), p[3], p[4], r[2])
+                if p[1] in (62, 63):            # voices the user loaded into the keyboard
+                    channels[ch].item = (voices or {}).get((p[1] == 62, p[0]), "")
             if channels[ch].bank_msb == 8:
                 # Mega Voices pick a way of playing by velocity and put string
                 # noises in the top octaves. Other sounds would take both literally.
@@ -228,6 +231,6 @@ def parse(path):
     return st.Style(name, tempo, meter, everything, sections)
 
 
-def item(ctx, path):
+def item(ctx, path, own=None):
     name = os.path.splitext(os.path.basename(path))[0]
-    return Item("style", name, "sty:" + ctx.rel(path), lambda: parse(path))
+    return Item("style", name, "sty:" + ctx.rel(path), lambda: parse(path, own))

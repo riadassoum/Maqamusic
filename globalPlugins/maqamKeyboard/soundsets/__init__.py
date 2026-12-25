@@ -18,7 +18,7 @@ import threading
 import zipfile
 import zlib
 
-from . import export, korgksf, korgpa, wavset, yamahastyle
+from . import export, korgksf, korgpa, wavset, yamahastyle, yamahavoice
 from .style import CHORDS, ChannelInfo, Section, Style  # noqa: F401
 from .model import (Cancelled, Item, Layer, Program, Sample, SoundSetError, Zone, _, damaged,
                     protected)
@@ -33,6 +33,8 @@ FORMATS = [
     ("korg_pa", _("Korg Pa sets"), (".kst",)),
     # Translators: kind of keyboard sound file, in the file dialog
     ("korg_ksf", _("Korg multisamples"), korgksf.EXT),
+    # Translators: kind of keyboard sound file, in the file dialog
+    ("yamaha_voice", _("Yamaha voices and drum kits"), yamahavoice.EXT + (yamahavoice.LIBRARY,)),
     # Translators: kind of keyboard sound file, in the file dialog
     ("yamaha_style", _("Yamaha styles"), yamahastyle.EXT),
     # Translators: kind of keyboard sound file, in the file dialog
@@ -90,6 +92,32 @@ def _head(path, n=64):
 open_file = open        # open() below is the package's own
 
 
+# Files recognised only to say why they cannot be used.
+_REFUSED = {
+    ".cpf": "protected", ".cpi": "protected", ".ppi": "protected", ".ppf": "protected",
+    ".vce": "rom_only", ".rgt": "rom_only", ".reg": "rom_only",
+    ".yep": "unsupported", ".gig": "unsupported", ".nki": "unsupported", ".nkx": "protected",
+    ".x3a": "unsupported", ".x6a": "unsupported", ".x7l": "unsupported", ".x8l": "unsupported",
+}
+
+
+def _refusal(path):
+    """A SoundSetError saying why, or None for a file that is simply unknown."""
+    name = os.path.basename(path)
+    code = _REFUSED.get(os.path.splitext(name)[1].lower())
+    if code == "protected":
+        return protected(name)
+    if code == "rom_only":
+        # Translators: a file with keyboard settings; {name} is the file
+        return SoundSetError(_("{name} only holds settings for sounds built into the keyboard, "
+                               "not the sounds themselves.").format(name=name), code)
+    if code:
+        # Translators: a file of a kind that is known, but whose contents cannot be read
+        return SoundSetError(_("{name} is a kind of sound file that Maqamusic cannot read "
+                               "yet.").format(name=name), code)
+    return None
+
+
 def _identify(path, files):
     """(format id, reason). files: what lies in the folder, or [path]."""
     if not os.path.isdir(path):
@@ -102,6 +130,11 @@ def _identify(path, files):
             return "korg_ksf", ""
         if yamahastyle.is_style(_head(path, 4096)) or (head[:4] == b"MThd" and ext in yamahastyle.EXT):
             return "yamaha_style", ""
+        if yamahavoice.is_voice(head) or ext == yamahavoice.LIBRARY:
+            return "yamaha_voice", ""
+        why = _refusal(path)
+        if why is not None:
+            return "", str(why)
         # Translators: a file is not any kind of keyboard sound that can be read
         return "", _("This is not a keyboard sound file that Maqamusic can read.")
     exts = {os.path.splitext(f)[1].lower() for f in files}
@@ -109,10 +142,15 @@ def _identify(path, files):
         return "korg_pa", ""
     if exts & {".kmp", ".ksc", ".ksf"}:
         return "korg_ksf", ""
+    if exts & set(yamahavoice.EXT):
+        return "yamaha_voice", ""
     if exts & set(yamahastyle.EXT):
         return "yamaha_style", ""
     if ".wav" in exts:
         return "wav_folder", ""
+    refused = [f for f in files if _refusal(f) is not None]
+    if refused:
+        return "", str(_refusal(refused[0]))
     # Translators: a folder holds no keyboard sounds that can be read
     return "", _("There are no keyboard sounds in this folder that Maqamusic can read.")
 
@@ -144,6 +182,8 @@ def _identify_zip(names):
         return "korg_pa", ""
     if exts & {".kmp", ".ksc", ".ksf"}:
         return "korg_ksf", ""
+    if exts & set(yamahavoice.EXT):
+        return "yamaha_voice", ""
     if exts & set(yamahastyle.EXT):
         return "yamaha_style", ""
     if ".wav" in exts:
@@ -336,6 +376,18 @@ def _read(ctx, format_id, path, files):
         return korgksf.items(ctx, path, files)
     if format_id == "korg_pa":
         return korgpa.items(ctx, path, files)
+    if format_id == "yamaha_voice":
+        if path.lower().endswith(yamahavoice.LIBRARY):
+            files = yamahavoice.listed(path)
+        voices = [f for f in files if yamahavoice.is_voice(_head(f, 8))]
+        out, own = [], {}
+        for n, f in enumerate(voices):
+            ctx.step(n, len(voices), os.path.basename(f))
+            out.append(yamahavoice.item(ctx, f))
+            if not out[-1].problem:
+                own.setdefault(yamahavoice.slot(f), out[-1].id)
+        return out + [yamahastyle.item(ctx, f, own) for f in files
+                      if f.lower().endswith(yamahastyle.EXT) and _head(f, 4) == b"MThd"]
     if format_id == "yamaha_style":
         return [yamahastyle.item(ctx, f) for f in files
                 if f.lower().endswith(yamahastyle.EXT) and _head(f, 4) == b"MThd" or f == path]
@@ -358,7 +410,7 @@ def open(path, progress=None, cancelled=None):
             files = _walk(where) if os.path.isdir(where) else [path]
             format_id, reason = _identify(where, files)
             if not format_id:
-                raise SoundSetError(reason, "unsupported")
+                raise _refusal(path) or SoundSetError(reason, "unsupported")
             if not os.path.isdir(where) and format_id == "korg_ksf":
                 files = _walk(os.path.dirname(os.path.abspath(where)))      # its samples
             items = _read(ctx, format_id, where, files)
