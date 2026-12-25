@@ -157,7 +157,9 @@ def _make_wx(env):
                 return False
             self._dead = True
             self._shown = False
-            self.fire(wx.EVT_WINDOW_DESTROY)
+            # Real wx has already let go of the Python object by now, so the event
+            # carries a different one; only the window id still tells whose it is.
+            self.fire(wx.EVT_WINDOW_DESTROY, object=EvtHandler(), id=self._id)
             for c in list(self.children):
                 c.Destroy()
             return True

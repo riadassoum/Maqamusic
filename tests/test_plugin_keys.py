@@ -244,3 +244,9 @@ def test_a_modifier_whose_release_was_lost_is_forgotten(env, playing):
     assert len(playing.synth.log) == 1
     env.release("z")
     env.release("control")
+
+
+def test_notes_play_again_once_the_help_window_has_closed(env, playing):
+    env.chord("f1")
+    assert not playing._dialog_open, "the add-on still thinks a dialog is open"
+    assert playing._dialog_tokens == set()

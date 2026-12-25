@@ -2229,13 +2229,18 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         the arrows keep bending in the help window)."""
         token = object()
         self._dialog_tokens.add(token)
+        dialog_id = dlg.GetId()
 
-        def _clear(_evt=None):
-            # the destroy event also climbs up from the controls inside
-            if _evt is None or _evt.GetEventObject() in (dlg, None):
-                self._dialog_tokens.discard(token)
-            if _evt is not None:
-                _evt.Skip()
+        def _closed(_result=None):
+            self._dialog_tokens.discard(token)
+
+        def _clear(_evt):
+            # The destroy event also climbs up from the controls inside, so check
+            # whose it is, by window id: by then wx no longer hands back the same
+            # Python object, and comparing objects left the notes off for good.
+            if _evt.GetId() == dialog_id:
+                _closed()
+            _evt.Skip()
         for ev in ("EVT_WINDOW_DESTROY", "EVT_CLOSE"):
             try:
                 dlg.Bind(getattr(wx, ev), _clear)
@@ -2244,7 +2249,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         try:
             runner = getattr(gui, "runScriptModalDialog", None)
             if runner is not None:
-                runner(dlg)          # non-blocking; flag cleared by _clear
+                runner(dlg, _closed)   # returns at once; calls back when closed
             else:
                 try:
                     dlg.ShowModal()  # blocking
