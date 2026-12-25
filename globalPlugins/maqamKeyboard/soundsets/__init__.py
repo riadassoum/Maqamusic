@@ -18,7 +18,8 @@ import threading
 import zipfile
 import zlib
 
-from . import export, korgksf, wavset
+from . import export, korgksf, wavset, yamahastyle
+from .style import CHORDS, ChannelInfo, Section, Style  # noqa: F401
 from .model import (Cancelled, Item, Layer, Program, Sample, SoundSetError, Zone, _, damaged,
                     protected)
 
@@ -30,6 +31,8 @@ MAX_UNPACKED = 6 << 30
 FORMATS = [
     # Translators: kind of keyboard sound file, in the file dialog
     ("korg_ksf", _("Korg multisamples"), korgksf.EXT),
+    # Translators: kind of keyboard sound file, in the file dialog
+    ("yamaha_style", _("Yamaha styles"), yamahastyle.EXT),
     # Translators: kind of keyboard sound file, in the file dialog
     ("wav_folder", _("Folder of WAV files"), ()),
 ]
@@ -95,11 +98,15 @@ def _identify(path, files):
             return "", _("The file is empty or cannot be read.")
         if ext == ".ksc" or head[:4] in (b"MSP1", b"SMP1"):
             return "korg_ksf", ""
+        if yamahastyle.is_style(_head(path, 4096)) or (head[:4] == b"MThd" and ext in yamahastyle.EXT):
+            return "yamaha_style", ""
         # Translators: a file is not any kind of keyboard sound that can be read
         return "", _("This is not a keyboard sound file that Maqamusic can read.")
     exts = {os.path.splitext(f)[1].lower() for f in files}
     if exts & {".kmp", ".ksc", ".ksf"}:
         return "korg_ksf", ""
+    if exts & set(yamahastyle.EXT):
+        return "yamaha_style", ""
     if ".wav" in exts:
         return "wav_folder", ""
     # Translators: a folder holds no keyboard sounds that can be read
@@ -131,6 +138,8 @@ def _identify_zip(names):
     exts = {os.path.splitext(n)[1].lower() for n in names}
     if exts & {".kmp", ".ksc", ".ksf"}:
         return "korg_ksf", ""
+    if exts & set(yamahastyle.EXT):
+        return "yamaha_style", ""
     if ".wav" in exts:
         return "wav_folder", ""
     return "", _("There are no keyboard sounds in this folder that Maqamusic can read.")
@@ -319,6 +328,9 @@ def _guard(work, name):
 def _read(ctx, format_id, path, files):
     if format_id == "korg_ksf":
         return korgksf.items(ctx, path, files)
+    if format_id == "yamaha_style":
+        return [yamahastyle.item(ctx, f) for f in files
+                if f.lower().endswith(yamahastyle.EXT) and _head(f, 4) == b"MThd" or f == path]
     return wavset.items(ctx, path, files)
 
 
