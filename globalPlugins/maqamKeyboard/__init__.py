@@ -2754,7 +2754,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         key = _cfg("intonation", "24tet")
         return key if key in MAQ.INTONATIONS else "24tet"
 
-    def _set_intonation(self, key, say=True):
+    def _use_intonation(self, key, say=True):
         """Play in another intonation from the next note on. Notes that are ringing
         keep their pitch: each is held by its own handle, not by its frequency."""
         tonic = self._tonic_freq()
@@ -2842,7 +2842,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     @script(description=_("Next intonation (equal quarter tones, Egyptian, Levantine, Cairo 1932, Turkish)"))
     def script_nextIntonation(self, gesture):
         order = MAQ.INTONATION_ORDER
-        self._set_intonation(order[(order.index(self.intonation) + 1) % len(order)])
+        self._use_intonation(order[(order.index(self.intonation) + 1) % len(order)])
 
     @script(description=_("Compare the intonations: hear the third of Rast in each, one after another"))
     def script_compareIntonations(self, gesture):
@@ -2850,7 +2850,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     def _open_intonation_dialog(self):
         if not (_HAVE_GUI and wx is not None):
-            self._set_intonation(self.intonation)
+            self._use_intonation(self.intonation)
             return
 
         def _open():
@@ -3385,9 +3385,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except ValueError:
             i = 0
         new = order[(i + 1) % len(order)]
-        self._set_engine(new)
+        self._use_engine(new)
 
-    def _set_engine(self, mode):
+    def _use_engine(self, mode):
         """Switch the active sound engine, announce it, and (for the SoundFont
         engine) load it on demand with graceful fallback."""
         try:
@@ -8060,7 +8060,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.iqa_index = 0
         self._style = None
         self._sfz_active = False
-        self._set_intonation("24tet", say=False)
+        self._use_intonation("24tet", say=False)
         self._msg(_("Reset to Rast, Qanun, defaults"))
 
     @script(description=_("Save the current setup (maqam, jins, instrument, tempo) as preset 1"))
@@ -9726,7 +9726,7 @@ if _HAVE_GUI:
             self.about.SetValue(self._plugin._intonation_note(self.key()))
 
         def onOk(self, evt):
-            self._plugin._set_intonation(self.key())
+            self._plugin._use_intonation(self.key())
             self.finish(wx.ID_OK)
 
         def finish(self, result):
@@ -10375,7 +10375,7 @@ if _HAVE_GUI:
             conf["defaultInstrument"] = self.instCombo.GetSelection()
             chosen = MAQ.INTONATION_ORDER[max(0, self.intonationChoice.GetSelection())]
             if _ACTIVE_PLUGIN[0] is not None:
-                _ACTIVE_PLUGIN[0]._set_intonation(chosen, say=False)
+                _ACTIVE_PLUGIN[0]._use_intonation(chosen, say=False)
             else:
                 conf["intonation"] = chosen
             conf["defaultRhythm"] = self.rhythmCombo.GetSelection()

@@ -52,7 +52,7 @@ def test_the_plain_grid_is_untouched_on_every_key(env, plugin):
 
 @pytest.mark.parametrize("key", sorted(THIRD))
 def test_letter_keys_play_the_third_of_rast(env, playing, key):
-    playing._set_intonation(key)
+    playing._use_intonation(key)
     env.tap("z")
     env.tap("c")
     a, b = freqs(playing)[-2:]
@@ -90,13 +90,13 @@ def test_the_drone_follows_a_tonic_that_moves(env, playing):
     playing.maqam = named(env, "Sikah")
     playing._toggle_drone()
     before = playing.synth.ringing[0].freq
-    playing._set_intonation("egyptian")
+    playing._use_intonation("egyptian")
     assert len(playing.synth.ringing) == 1
     assert cents(before, playing.synth.ringing[0].freq) == pytest.approx(-8, abs=0.1)
 
 
 def test_a_built_jins_takes_the_intonation(env, playing):
-    playing._set_intonation("syrian")
+    playing._use_intonation("syrian")
     playing.maqam = named(env, "Hijaz")
     playing.cur_lower = "Bayati"
     env.tap("z")
@@ -119,14 +119,14 @@ def test_midi_keys_keep_their_degree(env, playing, name):
         return min(range(60), key=lambda c: abs(cents(freq, maq.freq_for(
             m, c - 20, 0, 0, 0, None, playing.cur_upper, None, key))))
     for key in maq.INTONATION_ORDER:
-        playing._set_intonation(key, say=False)
+        playing._use_intonation(key, say=False)
         now = [playing._midi_freq(n) for n in range(48, 85)]
         assert [degree(f, key) for f in now] == [degree(f, "24tet") for f in plain]
 
 
 def test_scale_sayr_and_taqsim(env, playing, monkeypatch):
     monkeypatch.setattr(env.mod.time, "sleep", lambda s: None)
-    playing._set_intonation("turkish")
+    playing._use_intonation("turkish")
     playing._scale_demo_loop()
     assert cents(freqs(playing)[0], freqs(playing)[2]) == pytest.approx(384.9, abs=0.1)
     playing.synth.log[:] = []
@@ -144,7 +144,7 @@ def test_scale_sayr_and_taqsim(env, playing, monkeypatch):
 
 
 def test_soundfont_and_plugin_notes(env, playing):
-    playing._set_intonation("egyptian")
+    playing._use_intonation("egyptian")
     playing.sf_engine, playing._sf_active = SilentSF(), True
     env.tap("z")
     env.tap("c")
@@ -173,12 +173,12 @@ def test_soundfont_and_plugin_notes(env, playing):
 
 
 def test_recordings_keep_what_was_played(env, playing):
-    playing._set_intonation("egyptian")
+    playing._use_intonation("egyptian")
     playing.script_toggleRecord(None)
     env.tap("z")
     env.tap("c")
     playing.script_toggleRecord(None)
-    playing._set_intonation("turkish")
+    playing._use_intonation("turkish")
     notes = [n for t in playing._current_recording_score().tracks for n in t.notes]
     tuned = [n.pitch_midi * 100 + n.cents for n in notes]
     assert tuned[1] - tuned[0] == pytest.approx(342, abs=.5)
@@ -194,13 +194,13 @@ def test_scala_export(env, playing, monkeypatch):
     monkeypatch.setattr(env.mod.SCALA, "export_maqam", lambda scl, kbm, name, degs, hz, **k:
                         (got.update(degs=degs, hz=hz), (True, ""))[1])
     playing.maqam = named(env, "Sikah")
-    playing._set_intonation("egyptian")
+    playing._use_intonation("egyptian")
     playing.script_exportScala(None)
     assert got["degs"][1] == pytest.approx(156) and cents(got["hz"], 329.63) == pytest.approx(58, abs=.1)
 
 
 def test_practice_games(env, playing):
-    playing._set_intonation("egyptian")
+    playing._use_intonation("egyptian")
     t = playing._ensure_trainer()
     maq = env.mod.MAQ
     assert t._degrees_cents(maq.MAQAMS[0])[2] == 342
@@ -223,7 +223,7 @@ def test_where_am_i_and_info(env, playing):
     playing.script_whereAmI(None)
     env.pump()
     assert "intonation" not in env.last()
-    playing._set_intonation("syrian")
+    playing._use_intonation("syrian")
     playing.script_whereAmI(None)
     env.pump()
     assert "Levantine (Syrian)" in env.last()
@@ -254,7 +254,7 @@ def test_compare_speaks_and_plays_each_and_can_be_stopped(env, playing, monkeypa
 
 def test_the_choice_is_saved_and_a_strange_one_ignored(env, plugin):
     conf = sys.modules["config"].conf["maqamKeyboard"]
-    plugin._set_intonation("cairo1932")
+    plugin._use_intonation("cairo1932")
     assert env.new_plugin().intonation == "cairo1932"
     conf["intonation"] = "martian"
     assert env.new_plugin().intonation == "24tet"
