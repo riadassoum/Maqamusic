@@ -125,6 +125,18 @@ expect(window.open_studio(spoken.append, folder) is frame, "opening twice gives 
 expect(frame.tracks.GetName() and frame.items.GetName(), "lists are named")
 expect("Rast" in frame.studio.where_text(True), "where am I")
 
+# Rows are kept quiet for NVDA by their window; anything else is left alone.
+class Thing(object):
+    windowHandle = frame.tracks.GetHandle()
+
+
+window._quiet, chosen = "quiet", []
+window.choose_overlay(Thing(), chosen)
+expect(chosen == ["quiet"], "our rows get the overlay")
+Thing.windowHandle, chosen = 1, []
+window.choose_overlay(Thing(), chosen)
+expect(chosen == [], "other objects do not")
+
 # A whole small session by keys alone.
 s.new_project(("ready", "takht"))
 pump(until=lambda: len(s.sync.info) == 8)
@@ -390,6 +402,7 @@ pump()
 expect(window._frame is None, "closed with No")
 expect(not os.listdir(os.path.join(folder, "studio", "autosave")), "nothing left behind")
 link.stop(5)
+expect(not window.Rows.alive, "no list is remembered after closing")
 
 for f in failures:
     print("FAILED:", f)

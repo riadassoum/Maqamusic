@@ -109,11 +109,16 @@ class Engine(object):
         os._exit(0)
 
     def do_device_list(self, p):
+        if "--no-device" in sys.argv:
+            return {"types": [{"type": "wasapi", "inputs": [], "outputs": []},
+                              {"type": "null", "inputs": [], "outputs": [{"id": "0"}]}]}
         return {"types": [{"type": "null",
                            "inputs": [{"id": "mic", "name": "Microphone", "default": True}],
                            "outputs": [{"id": "out", "name": "Speakers", "default": True}]}]}
 
     def do_device_open(self, p):
+        if "--no-device" in sys.argv:
+            raise Refused("The audio device could not be opened: Unknown error.")
         self.device = dict(p)
         return {"rate": 48000, "block": 256, "latencyMs": 5.3, "name": "Null device"}
 

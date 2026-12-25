@@ -592,3 +592,10 @@ def test_own_templates_and_collecting(bench, tmp_path):
     s.collect_files()
     assert bench.until(lambda: "1 file copied into the project folder" in bench.said)
     assert s.project.track(s.track_id).clips[0].take.file.startswith(str(tmp_path / "home"))
+
+
+def test_a_computer_without_sound_is_told_so(tmp_path):
+    from studio_help import FAKE
+    bench = Bench(tmp_path, command=FAKE + ["--no-device"])
+    assert len(bench.said) == 1 and bench.said[0].startswith("No sound device was found.")
+    bench.close()

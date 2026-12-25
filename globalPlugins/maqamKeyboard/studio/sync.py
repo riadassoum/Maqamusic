@@ -193,9 +193,21 @@ class Sync(object):
                 self.on_device(ok, result)
             if done:
                 done(ok, result)
-            elif not ok:
-                self.notice(str(result))
+            elif not ok and result.code not in ("engine_died", "not_running"):
+                self._explain(result)
         self.ask("device.open", self.device, opened)
+
+    def _explain(self, error):
+        """The driver's own words say little when there is simply no device."""
+        def listed(ok, result):
+            if ok and not any(t.get("outputs") for t in result.get("types", ())
+                              if t.get("type") != "null"):
+                # Translators: the computer has no sound card that works.
+                self.notice(_("No sound device was found. You can edit and render, but you will "
+                              "hear nothing until one is connected."))
+            else:
+                self.notice(str(error))
+        self.ask("device.list", {}, listed)
 
     def push(self):
         """Send everything: a new project, or an engine that just started."""

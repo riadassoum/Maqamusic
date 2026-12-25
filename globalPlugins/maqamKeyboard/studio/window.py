@@ -203,8 +203,11 @@ class Form(Dialog):
 
 
 class Rows(wx.ListCtrl):
-    """A list with one line per row. Changing the text of a row does not make
-    a screen reader announce it again, unlike in a wx.ListBox."""
+    """A list with one line per row. When an action changes the row the user is
+    on, NVDA would read all of it after our own short answer ("muted"), so the
+    add-on asks choose_overlay() below to keep such rows quiet."""
+
+    alive = []
 
     def __init__(self, parent, name):
         wx.ListCtrl.__init__(self, parent, size=(460, 200), style=wx.LC_REPORT
@@ -212,6 +215,12 @@ class Rows(wx.ListCtrl):
         self.InsertColumn(0, name, width=440)
         self.SetName(name)
         self.busy = False
+        Rows.alive.append(self)
+        self.Bind(wx.EVT_WINDOW_DESTROY, self._gone)
+
+    def _gone(self, event):
+        Rows.alive[:] = [r for r in Rows.alive if r is not self]
+        event.Skip()
 
     def fill(self, texts, selected=None):
         """Show these rows, touching only what is different."""
@@ -2109,6 +2118,35 @@ class StudioFrame(wx.Frame):
             except Exception:
                 pass
         self.Destroy()
+
+
+def choose_overlay(obj, classes):
+    """For chooseNVDAObjectOverlayClasses of the global plug-in: a row of ours
+    that changes under the focus updates the braille display and says nothing,
+    because the action that changed it has spoken."""
+    handle = getattr(obj, "windowHandle", None)
+    if not handle or not any(r and r.GetHandle() == handle for r in list(Rows.alive)):
+        return
+    try:
+        classes.insert(0, _quiet_row())
+    except ImportError:
+        pass
+
+
+_quiet = None
+
+
+def _quiet_row():
+    global _quiet
+    if _quiet is None:
+        import braille
+        from NVDAObjects import NVDAObject
+
+        class QuietRow(NVDAObject):
+            def event_nameChange(self):
+                braille.handler.handleUpdate(self)
+        _quiet = QuietRow
+    return _quiet
 
 
 def open_studio(speak, config_dir, play_state=None, link=None):

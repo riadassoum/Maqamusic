@@ -23,6 +23,7 @@ def _room(p, *tracks):
     room = model.Track(_("Room"), "bus")
     reverb = model.Fx(plugins.builtin("reverb"))
     reverb.preset = "Room"
+    reverb.params = {"mix": 1.0}        # a send adds only the room, not the player again
     room.fx = [reverb]
     room.vol = -6.0
     p.tracks = list(tracks) + [room]

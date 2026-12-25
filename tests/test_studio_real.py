@@ -209,3 +209,59 @@ def test_random_editing_is_never_refused(bench):
     assert odd == []
     got = bench.ask("meter.get")
     assert set(got) == {t.id for t in s.project.all_tracks()}
+
+
+def test_the_takht_plays_with_its_own_instruments(bench, tmp_path):
+    s = bench.studio
+    s.new_project(("ready", "takht"))
+    bench.settle()
+    assert bench.until(lambda: not s._presets_under_way(), 10)
+    s.time_selection = (0.0, 4.0)
+    s.add_iqaa("Maqsum", ("Darbuka", "Riqq", "Daff"))
+    s.add_drone()
+    s.time_selection = None
+    for t in [t for t in s.project.tracks if t.kind == "track" and not t.clips]:
+        c = model.Clip(model.Take("midi"), 0.0, 4.0)
+        drum = t.fx[0].desc["uid"] == "percussion"
+        c.take.notes = [model.Note(i, 1, 36 if drum else 62 + i, 0 if drum else -50)
+                        for i in range(4)]
+        t.clips.append(c)
+    s.history.commit("test")
+    bench.settle()
+    assert s.sync.failed == {} and bench.said == []
+    room = next(t for t in s.project.tracks if t.kind == "bus").fx[0]
+    rows = []
+    s.fx_params(room.id, rows.append)
+    assert bench.until(lambda: rows)
+    assert {p["id"]: p["text"] for p in rows[0]}["mix"].startswith("100")
+    path = str(tmp_path / "t.wav")
+    render(bench, path, stems=True)
+    names = [t.name for t in s.project.tracks if t.clips]
+    assert len(names) == 10
+    for name in names:
+        data, _rate = samples(str(tmp_path / ("t - %s.wav" % name)))
+        assert max(map(abs, data)) > 0.01, name
+    loud = max(map(abs, samples(path)[0]))
+    assert 0.02 < loud <= 1.0
+
+
+def test_every_quick_instrument_plays_quarter_tones(bench, tmp_path):
+    s = bench.studio
+    for uid, preset in (("pluck", "Oud"), ("pluck", "Qanun"), ("pluck", "Buzuq"),
+                        ("analog", "Ney"), ("analog", "Violin"), ("analog", "Drone")):
+        s.new_project()
+        s.add_track(preset, plugins.builtin(uid), preset)
+        c = model.Clip(model.Take("midi"), 0.0, 4.0)
+        c.take.notes = [model.Note(0, 4, 64, -50, 0.8)]
+        s.project.tracks[0].clips.append(c)
+        s.history.commit("test")
+        path = str(tmp_path / (preset + ".wav"))
+        render(bench, path)
+        data, rate = samples(path)
+        part = data[int(rate * 0.3):int(rate * 0.3) + 65536]
+        # Double strings are a few cents apart on purpose, so look at the
+        # middle of what sounds around the note.
+        level = {n: strength(part, rate, 440.0 * 2 ** ((6350 + n - 6900) / 1200.0)) ** 2
+                 for n in range(-24, 25, 3)}
+        middle = sum(n * x for n, x in level.items()) / sum(level.values())
+        assert abs(middle) < 3 and max(data) > 0.01, (preset, middle)

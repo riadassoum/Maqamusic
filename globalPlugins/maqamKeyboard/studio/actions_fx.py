@@ -156,9 +156,15 @@ class FxActions(Actions):
             if not found:
                 self._sounding.add(fid)
             else:
-                self.sync.ask("fx.preset", {"fx": fid, "index": found[0]},
-                              lambda ok, r: (self._sounding.add(fid),
-                                             self.sync.refresh(only=[fid])))
+                def chosen(ok, result):
+                    self._sounding.add(fid)
+                    _t, f = self.project.find_fx(fid)
+                    # Values that came with the plug-in stand above its preset.
+                    for pid, value in (f.params.items() if f is not None else ()):
+                        self.sync.ask("fx.param", {"fx": fid, "param": pid, "value": value})
+                    self.sync.stale(fid)
+                    self.sync.refresh(only=[fid])
+                self.sync.ask("fx.preset", {"fx": fid, "index": found[0]}, chosen)
         self.sync.ask("fx.presets", {"fx": fid}, listed)
 
     @speaks
