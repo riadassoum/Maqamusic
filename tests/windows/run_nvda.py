@@ -54,7 +54,8 @@ def ps_list():
 
 
 class NVDA:
-    def __init__(self, folder, log):
+    def __init__(self, folder, log, language="en"):
+        self.language = language
         self.exe = os.path.join(folder, "nvda.exe")
         self.folder = folder
         self.log = log
@@ -68,7 +69,8 @@ class NVDA:
         env["PATH"] = os.pathsep.join(
             p for p in env["PATH"].split(os.pathsep) if "python" not in p.lower())
         self.proc = subprocess.Popen(
-            [self.exe, "--debug-logging", "-r", "--log-file", self.log, "--lang=en"],
+            [self.exe, "--debug-logging", "-r", "--log-file", self.log,
+             "--lang=" + self.language],
             env=env, cwd=self.folder)
 
         def connect():
@@ -145,7 +147,7 @@ class Pad:
         self.proc.kill()
 
 
-def prepare(args, work, results):
+def prepare(args, work, results, install=True):
     installer = fetch(args.nvda, os.path.join(work, "download"))
     folder = os.path.join(work, "portable")
 
@@ -160,9 +162,10 @@ def prepare(args, work, results):
         return None
     config = os.path.join(folder, "userConfig")
     addon = os.path.join(config, "addons", "maqamKeyboard")
-    os.makedirs(addon)
-    with zipfile.ZipFile(args.addon) as z:
-        z.extractall(addon)
+    os.makedirs(config)
+    if install:
+        with zipfile.ZipFile(args.addon) as z:
+            z.extractall(addon)
     shutil.copytree(os.path.join(HERE, "driver"), os.path.join(
         config, "scratchpad", "globalPlugins", "maqamusicTestDriver"))
     with open(os.path.join(config, "nvda.ini"), "w", encoding="utf-8") as f:
@@ -194,10 +197,12 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--work", default=os.path.join(os.environ.get("TEMP", "."), "maqamusic-nvda"))
     ap.add_argument("--plugin", action="append", default=[], help="a plug-in to load")
+    ap.add_argument("--odd", default="", help="folder of plug-ins that crash and hang")
     ap.add_argument("--real", action="store_true", help="download Dexed and load it")
     args = ap.parse_args()
     if args.real:
         args.plugin.append(fetch_unzipped("dexed", os.path.join(args.work, "download")))
+    args.odd = args.odd and os.path.abspath(args.odd)
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
     results = Results("NVDA test with " + args.nvda)

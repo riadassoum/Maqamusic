@@ -109,6 +109,33 @@ jobs:
         if: ${{ !cancelled() }}
         run: python tests/windows/check_package.py *.nvda-addon
 
+  old:
+    name: Package of the released 3.9.3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the import of 3.9.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ef1f6064158d64e4772023a26fa406c08274325c
+          path: old
+
+      - name: Pack it
+        run: python3 tests/windows/make_old.py old Maqamusic-3.9.3.nvda-addon
+
+      - name: Upload the package
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: addon-3.9.3
+          path: Maqamusic-3.9.3.nvda-addon
+          if-no-files-found: error
+
   # apart, because some of these tests run in real time and take minutes
   engine-core:
     name: Engine C++ tests on Windows, ${{ matrix.bits }} bits
@@ -243,12 +270,19 @@ jobs:
           name: addon
           path: addon
 
+      - name: Fetch the test plug-ins
+        if: ${{ needs.linux.outputs.host == 'yes' }}
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: engine-windows
+          path: built
+
       - name: Install it in NVDA and play it
         shell: pwsh
         run: |
           python -m pip install --quiet numpy
           $addon = (Get-ChildItem addon/*.nvda-addon)[0].FullName
-          python tests/windows/run_nvda.py --addon $addon --nvda nvda-${{ matrix.nvda }} --out nvda-logs ${{ needs.linux.outputs.host == 'yes' && '--real' || '' }}
+          python tests/windows/run_nvda.py --addon $addon --nvda nvda-${{ matrix.nvda }} --out nvda-logs ${{ needs.linux.outputs.host == 'yes' && '--real --odd built/build-64/plugins-odd' || '' }}
 
       - name: Upload the logs
         if: always()
@@ -256,3 +290,50 @@ jobs:
         with:
           name: nvda-logs-${{ matrix.nvda }}
           path: nvda-logs
+
+  life:
+    name: Upgrade, Arabic, long use and removal, NVDA ${{ matrix.nvda }}
+    needs: [linux, old]
+    if: ${{ !cancelled() && needs.old.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        nvda: ["2026.1.1", "2026.3.3"]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Fetch the add-on
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: addon
+          path: addon
+
+      - name: Fetch 3.9.3
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: addon-3.9.3
+          path: old-addon
+
+      - name: Upgrade it, use it in Arabic, use it for long, remove it
+        shell: pwsh
+        run: |
+          $addon = (Get-ChildItem addon/*.nvda-addon)[0].FullName
+          $old = (Get-ChildItem old-addon/*.nvda-addon)[0].FullName
+          python tests/windows/run_life.py --old $old --addon $addon --nvda nvda-${{ matrix.nvda }} --out life-logs --minutes 8
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: life-logs-${{ matrix.nvda }}
+          path: life-logs

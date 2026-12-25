@@ -45,6 +45,12 @@ def send(name, down):
         raise ctypes.WinError(ctypes.get_last_error())
 
 
+def scan(code, down):
+    """One physical key by its position, down or up."""
+    i = _INPUT(1, _UNION(ki=_KEY(0, code, 8 if down else 10, 0, 0)))
+    user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(i))
+
+
 def press_scan(*codes, hold=0.05):
     """The same by physical position, so that the layout in use decides what
     the key means, as on a real keyboard."""
@@ -54,6 +60,15 @@ def press_scan(*codes, hold=0.05):
             user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(i))
             time.sleep(0.02)
         time.sleep(hold if flags == 8 else 0)
+
+
+def type_text(text):
+    """Letters as such, whatever the keyboard layout: for file names."""
+    for unit in memoryview(text.encode("utf-16-le")).cast("H"):
+        for flags in (4, 6):
+            i = _INPUT(1, _UNION(ki=_KEY(0, unit, flags, 0, 0)))
+            user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(i))
+        time.sleep(0.01)
 
 
 _nvda_released = [0.0]

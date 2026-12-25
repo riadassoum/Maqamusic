@@ -12,7 +12,6 @@ Works on Windows, and under Wine or natively for a quick look elsewhere.
 import argparse
 import json
 import os
-import queue
 import struct
 import subprocess
 import sys
@@ -22,7 +21,7 @@ import time
 
 import numpy as np
 
-from common import Results, Skip, fetch_unzipped, wait_for
+from common import Results, Skip, fetch_unzipped
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # seconds between notes at 120 bpm, 2 beats each
@@ -173,6 +172,19 @@ def render_notes(eng, desc, folder, name, isolated=False):
     return detail
 
 
+def sample(folder):
+    """Three seconds of middle C for the sampler, whose original key is 60."""
+    path = os.path.join(folder, "sample-c.wav")
+    rate = 48000
+    t = np.arange(rate * 3) / rate
+    f = 440 * 2 ** (-9 / 12.0)
+    x = (0.5 * np.sin(2 * np.pi * f * t) * 32767).astype("<i2").tobytes()
+    with open(path, "wb") as out:
+        out.write(struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + len(x), b"WAVE", b"fmt ", 16,
+                              1, 1, rate, rate * 2, 2, 16, b"data", len(x)) + x)
+    return path
+
+
 def check_plugin(results, eng, folder, desc, isolated=False):
     label = "%s %s %d-bit%s" % (desc["name"], desc["format"], desc.get("bits") or 0,
                                 ", isolated" if isolated else "")
@@ -270,8 +282,7 @@ def run(eng, results, folders, out):
         if "perc" in (desc["uid"] + desc["name"]).lower() or "drum" in desc["name"].lower():
             continue
         if "sampler" in desc["uid"]:
-            results.add("%s: quarter tones" % desc["name"], "skip", "it needs a sample")
-            continue
+            desc = dict(desc, path=sample(out))
         if "soundfont" in desc["uid"]:
             desc = dict(desc, path=os.path.join(ROOT, "globalPlugins", "maqamKeyboard",
                                                 "soundfonts", "maqam_gm.sf2"))

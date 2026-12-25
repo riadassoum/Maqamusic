@@ -8,7 +8,7 @@ import subprocess
 import time
 
 import keys
-from common import Skip, wait_for
+from common import wait_for
 
 user32 = ctypes.windll.user32
 
@@ -19,6 +19,10 @@ NOT_IN_THE_WALK = {"window.Close", "window.device", "window.restart_engine",
 # The music itself is the answer, or the first of several taps.
 QUIET_BY_DESIGN = {"Play or stop", "Play the time selection", "Tap tempo"}
 ARABIC = "00000401"
+# everything of a project that a listener would miss
+NOTE_SHAPE = ("[[t.name, [f.desc.get('uid') for f in t.fx], [[n.p, n.key, n.cents, n.len] "
+              "for c in t.clips for n in c.notes]] for t in s.project.all_tracks()]")
+WENT_WRONG = "That did not work"      # what the studio says after an exception
 
 SETUP = """
 import sys
@@ -66,6 +70,9 @@ def run_checks(nvda, pad, results, args, has_engine):
         keys.press(chord)
         quiet()
         return [s for s in nvda.said_since(mark)]
+
+    def last_raised():
+        return run("RAISED[-1:]", thread="any")
 
     def back(name="the studio"):
         for _ in range(6):
@@ -144,6 +151,8 @@ W._frame.refresh()""")
                 break
             text = said_after(key)
             done += 1
+            if WENT_WRONG in " ".join(text):
+                stuck.append("%s (%s): %s" % (name, key, last_raised()))
             if not text and name not in QUIET_BY_DESIGN:
                 silent.append("%s (%s)" % (name, key))
             if not run("bool(W._frame)"):
@@ -262,18 +271,58 @@ W._frame.tracks.SetFocus()""" % tracks)
     results.check("studio: F9 makes letters play, F9 again gives commands", musical_keys)
 
     def menus():
+        """Every item of every menu is read, by the arrow keys."""
+        fresh(1)
+        table = run("[[c.menu, c.name] for c in W._frame.commands]")
+        order = list(dict.fromkeys(m for m, _n in table))
+        wrong = []
+        for i, menu in enumerate(order):
+            back()
+            keys.press("alt")
+            time.sleep(0.3)
+            for _ in range(i):
+                keys.press("right")
+                time.sleep(0.05)
+            quiet()
+            for name in [n for m, n in table if m == menu]:
+                text = " ".join(said_after("down"))
+                if name.lower() not in text.lower():
+                    wrong.append("%s, %s: %r" % (menu, name, text[:120]))
+                    if len(wrong) > 8:
+                        break
+            for _ in range(3):
+                keys.press("escape")
+                time.sleep(0.1)
         back()
-        said = []
-        keys.press("alt")
-        time.sleep(0.4)
-        for _ in range(12):
-            said.append(" ".join(said_after("right")))
-        keys.press("escape")
-        keys.press("escape")
-        assert all(said), "a menu was silent: %r" % said
+        assert not wrong, "; ".join(wrong)
+        return "%d menus, %d items" % (len(order), len(table))
+    results.check("studio: every item of every menu is read", menus)
+
+    def keyless():
+        """The commands that only the menus have."""
+        fresh()
+        table = run("[[i, c.name, c.method] for i, c in enumerate(W._frame.commands)"
+                    " if not c.key]")
+        wrong, done = [], 0
+        for i, name, method in table:
+            # the search has a check of its own; a restart would hide the rest
+            if method in ("scan", "restart_engine"):
+                continue
+            back(name)
+            mark = nvda.mark()
+            run("__import__('wx').CallAfter(W._guard(lambda: "
+                "W._frame.run(W._frame.commands[%d])))" % i)
+            quiet(0.5)
+            text = " ".join(nvda.said_since(mark))
+            done += 1
+            if not text:
+                wrong.append(name + " says nothing")
+            elif WENT_WRONG in text:
+                wrong.append("%s: %s" % (name, last_raised()))
         back()
-        return "; ".join(said)[:300]
-    results.check("studio: its menu bar speaks", menus)
+        assert not wrong, "; ".join(wrong)
+        return "%d commands" % done
+    results.check("studio: the commands without a key answer and lead back", keyless)
 
     if not has_engine:
         results.add("studio: sound", "skip", "this build has no engine")
@@ -335,6 +384,9 @@ DONE = []
 s.render(%r, fmt='wav32f', done=DONE.append)""" % path)
         wait_for("the rendering", lambda: run("bool(DONE)"), 60)
         assert run("DONE[0]") is not False and os.path.isfile(path), "no file was made"
+        return quarter_tones(path)
+
+    def quarter_tones(path):
         from run_engine import cents_off, read_wav
         x, rate = read_wav(path)
         beat = 60.0 / run("s.project.tempo[0][1]")
@@ -346,6 +398,86 @@ s.render(%r, fmt='wav32f', done=DONE.append)""" % path)
         assert max(map(abs, off)) < 5, text
         return text
     results.check("studio: the render has exact quarter tones", render)
+
+    def file_name(path, what):
+        """Type a path into the file dialog that a key has just opened."""
+        wait_for("the file dialog for " + what, lambda: not in_studio(), 8)
+        quiet(0.8)
+        keys.type_text(path)
+        time.sleep(0.2)
+        keys.press("enter")
+
+    def keep():
+        """Save, start afresh, open and render, all by keys."""
+        first = os.path.join(out, "studio-kept.mqproj")
+        sound = os.path.join(out, "studio-kept.wav")
+        for old in (first, sound):
+            if os.path.exists(old):
+                os.remove(old)
+        back()
+        before = run(NOTE_SHAPE)
+        keys.press("control+shift+s")
+        file_name(first, "saving")
+        wait_for("the project file", lambda: os.path.isfile(first), 15)
+        wait_for("the project counting as saved", lambda: not run("s.dirty"), 10)
+        back()
+        run("s._adopt(__import__(_pkg + '.studio.model', fromlist=['x']).Project());"
+            "W._frame.refresh()")
+        assert run(NOTE_SHAPE) != before
+        keys.press("control+o")
+        file_name(first, "opening")
+        wait_for("the project coming back", lambda: run(NOTE_SHAPE) == before, 15)
+        back()
+        quiet(1.0)
+        keys.press("control+alt+r")
+        wait_for("the rendering window", lambda: not in_studio(), 8)
+        quiet(0.8)
+        keys.press("enter")
+        time.sleep(1)
+        file_name(sound, "rendering")
+        wait_for("the sound file", lambda: os.path.isfile(sound), 60)
+        time.sleep(3)
+        back()
+        return quarter_tones(sound)
+    results.check("studio: saved, opened again and rendered by keys", keep)
+
+    if args.odd:
+        def crashing():
+            """The search meets plug-ins that crash, hang and load slowly."""
+            back()
+            run("s.catalogue.paths = %r; s.catalogue.save()" % [args.odd])
+            engine = run("E.get_link().request('engine.hello', "
+                         "{'client': 'tests', 'protocol': 1}).wait(5)", thread="any")
+            mark = nvda.mark()
+            run("__import__('wx').CallAfter(W._guard(lambda: W._frame.speak(W._frame.scan())))")
+            said = nvda.wait_said(mark, "plug-ins? found", 400)
+            bad = run("[f.get('path', '') if isinstance(f, dict) else str(f) "
+                      "for f in s.catalogue.failed]")
+            text = " ".join(bad).lower()
+            assert "crashload" in text and "hangload" in text, "failed: %r" % bad
+            assert "do not work" in said or "does not work" in said, said
+            assert not any(re.search("engine stopped", t) for t in nvda.said_since(mark))
+            assert engine and run("E.get_link().ready"), "the engine did not survive"
+            return "%s; %d failed" % (said, len(bad))
+        results.check("studio: the search survives crashing and hanging plug-ins", crashing)
+
+        def trouble():
+            """A plug-in in its own process crashes while the project plays."""
+            one = run("next(d for d in s.catalogue.found if 'trouble' in d['name'].lower()"
+                      " and d['format'] == 'clap' and d.get('bits') == 64)")
+            mark = nvda.mark()
+            run("s.add_track('Trouble'); s.add_fx(%r, isolated=True); "
+                "s.insert_midi_item(); s.add_note(6900, 4.0, 0.8, 0.0)" % one)
+            nvda.wait_said(mark, "trouble.* loaded", 60)
+            run("s.play_stop()")
+            wait_for("playing", lambda: run("s.transport") == "playing", 8)
+            fid = run("s._track().fx[0].id")
+            run("E.get_link().notify('fx.param', {'fx': %r, 'index': 2, 'value': 0.7})" % fid)
+            said = nvda.wait_said(mark, "crashed", 20)
+            assert run("s.transport") == "playing", "the music stopped"
+            run("s.play_stop()")
+            return said
+        results.check("studio: a crashing plug-in leaves the rest playing", trouble)
 
     for path in args.plugin:
         def plugin(path=path):
