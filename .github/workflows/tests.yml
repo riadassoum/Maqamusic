@@ -111,7 +111,7 @@ jobs:
   engine:
     name: Engine and plug-ins on Windows
     needs: linux
-    if: ${{ !cancelled() && needs.linux.outputs.host == 'yes' }}
+    if: ${{ !cancelled() && needs.linux.outputs.engine == 'yes' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -151,7 +151,8 @@ jobs:
           New-Item -ItemType Directory shipped | Out-Null
           Copy-Item built/build-64/maqamengine.exe, built/build-32/maqamengine32.exe shipped
           $folders = Get-ChildItem built -Recurse -Directory -Filter plugins | ForEach-Object { "--plugins"; $_.FullName }
-          python tests/windows/run_engine.py --engine shipped/maqamengine.exe --real --out engine-logs @folders
+          $real = if ("${{ needs.linux.outputs.host }}" -eq "yes") { @("--real") } else { @() }
+          python tests/windows/run_engine.py --engine shipped/maqamengine.exe --out engine-logs @real @folders
 
       - name: Upload the logs
         if: always()
