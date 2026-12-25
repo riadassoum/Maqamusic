@@ -9,7 +9,9 @@ what makes sound. The formats themselves are read by the soundsets package.
 
 import heapq
 import json
+import math
 import os
+import re
 import threading
 import time
 
@@ -25,6 +27,101 @@ def _key(path):
     return os.path.normcase(os.path.abspath(path))
 
 
+def shifted_sfz(path, octaves):
+    """A copy of an exported .sfz beside it, whose keys play what stood `octaves`
+    higher. The key map moves and not the tuning, so that each key still gets the
+    recording made nearest to it. The outermost ranges go on to the last key."""
+    if not octaves:
+        return path
+    with open(path, encoding="utf-8") as fp:
+        text = fp.read()
+
+    by, kept = 12 * octaves, []
+    head, *regions = text.split("<region>")
+    for region in regions:
+        # the line soundsets.export writes; a sample's name cannot pass for it
+        m = re.search(r"^lokey=(\d+) hikey=(\d+) pitch_keycenter=(\d+)$", region, re.M)
+        if m is None:
+            raise ValueError("no key range")
+        low, high, root = (int(x) for x in m.groups())
+        low = low - by if low > 0 else 0
+        high = high - by if high < 127 else 127
+        if high < 0 or low > 127:
+            continue                    # pushed off the keyboard
+        root -= by
+        near = max(0, min(127, root))
+        line = "lokey=%d hikey=%d pitch_keycenter=%d" % (max(0, low), min(127, high), near)
+        if near != root:                # a root must be a key: tune the rest
+            line += " transpose=%d" % (near - root)
+        kept.append(region[:m.start()] + line + region[m.end():])
+    text = "<region>".join([head] + kept)
+    out = "%s octave %+d.sfz" % (os.path.splitext(path)[0], octaves)
+    with open(out + ".tmp", "w", encoding="utf-8") as fp:
+        fp.write(text)
+    os.replace(out + ".tmp", out)
+    return out
+
+
+def _measured_octave(render, rate=44100):
+    """How many octaves away from its key a note sounds, as a fraction, or None
+    if it has no clear pitch. render(key, n) -> n samples."""
+    found = []
+    for key in (48, 60, 72):
+        # An eighth of a second is left for the attack. A quarter of the rate is
+        # plenty to tell octaves apart, and 16 times less work.
+        x = render(key, 12800)[5512:]
+        x = [sum(x[i:i + 4]) for i in range(0, len(x) - 3, 4)]
+        size = 900
+        mean = sum(x) / len(x)
+        x = [v - mean for v in x]
+        first = sum(v * v for v in x[:size])
+        if first < 1e-6:
+            continue
+        likeness, moving = [], first
+        for lag in range(1, 420):       # up to 11 kHz, down to 26 Hz
+            moving += x[lag + size - 1] ** 2 - x[lag - 1] ** 2
+            likeness.append(sum(a * b for a, b in zip(x, x[lag:lag + size])) /
+                            math.sqrt(first * max(moving, 1e-9)))
+        top = max(likeness[4:])
+        if top < 0.85:
+            continue
+        for i in range(4, len(likeness) - 1):
+            if likeness[i] >= 0.94 * top and likeness[i - 1] <= likeness[i] >= likeness[i + 1]:
+                hz = rate / 4.0 / (i + 1)
+                found.append(math.log(hz / (440.0 * 2 ** ((key - 69) / 12.0)), 2))
+                break
+    if len(found) < 2 or max(found) - min(found) > 0.15:
+        return None
+    return sorted(found)[len(found) // 2]
+
+
+class _NoBus(object):
+    """In place of a sampler's way into the audio engine: nothing is sent there."""
+    live = False
+
+    def __getattr__(self, name):
+        return self if name == "board" else lambda *args, **kwargs: None
+
+
+def suggested_shift(engine_class, instrument):
+    """The octave shift that would bring a sound to its keys: 0 when it is there
+    already, or when that cannot be told for certain."""
+    def render(key, n):
+        engine = engine_class()         # its own, so that nothing is heard
+        bus, engine._bus = engine._bus, _NoBus()
+        bus.close()
+        engine.inst, engine.available = instrument, True
+        engine._switch = instrument.sw_default
+        engine.note_on(440.0 * 2 ** ((key - 69) / 12.0), velocity=100, key=key)
+        left, right = [0.0] * n, [0.0] * n
+        engine.render(left, right, n)
+        return left
+    away = _measured_octave(render)
+    if away is None or abs(away - round(away)) > 0.12 or not 1 <= abs(round(away)) <= 3:
+        return 0
+    return -int(round(away))
+
+
 class Library(object):
     """The sets the user has loaded, with the names of all that is in them, so
     that they can be listed and searched without opening any file."""
@@ -32,6 +129,7 @@ class Library(object):
     def __init__(self, folder):
         self._file = os.path.join(folder, "soundsets.json")
         self.sets, self.favourites = [], []
+        self.octaves = {}               # (set, item id) -> octaves the user moved it by
         try:
             with open(self._file, encoding="utf-8") as fp:
                 data = json.load(fp)
@@ -41,6 +139,7 @@ class Library(object):
                         i["id"] and i["kind"] and isinstance(i["name"], str) for i in s["items"]):
                     self.sets.append(s)
             self.favourites = [tuple(f) for f in data.get("favourites", ()) if len(f) == 2]
+            self.octaves = {(p, i): max(-3, min(3, int(n))) for p, i, n in data.get("octaves", ())}
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass                # nothing loaded yet, or a damaged list
 
@@ -48,7 +147,8 @@ class Library(object):
         """Raises OSError if the disk refuses."""
         os.makedirs(os.path.dirname(self._file), exist_ok=True)
         with open(self._file + ".tmp", "w", encoding="utf-8") as fp:
-            json.dump({"sets": self.sets, "favourites": self.favourites}, fp,
+            json.dump({"sets": self.sets, "favourites": self.favourites,
+                       "octaves": [k + (n,) for k, n in self.octaves.items()]}, fp,
                       ensure_ascii=False)
         os.replace(self._file + ".tmp", self._file)
 
@@ -72,6 +172,14 @@ class Library(object):
         """Forget a set. Its files are the user's own and stay where they are."""
         self.sets = [s for s in self.sets if s is not entry]
         self.favourites = [f for f in self.favourites if f[0] != _key(entry["path"])]
+        self.octaves = {k: n for k, n in self.octaves.items() if k[0] != _key(entry["path"])}
+        self.save()
+
+    def octave(self, entry, item):
+        return self.octaves.get((_key(entry["path"]), item["id"]), 0)
+
+    def set_octave(self, entry, item, octaves):
+        self.octaves[_key(entry["path"]), item["id"]] = octaves
         self.save()
 
     def is_favourite(self, entry, item):
@@ -510,6 +618,7 @@ class Sounds(object):
         self._post, self._say = post, say
         self._preview = threading.Event()   # set to end what is being heard
         self._preview.set()
+        self._suggested = {}            # (set, item id) -> octave shift, measured once
 
     # ---- jobs: each calls done(result, error) on the main thread ----
     def load(self, path, done):
@@ -523,6 +632,8 @@ class Sounds(object):
     def _engine(self, w, entry, item):
         """(path, SFZEngine) of a program or kit, ready to play."""
         path = w.sfz(entry["path"], item["id"])
+        if item.get("kind") == "program":
+            path = shifted_sfz(path, self.library.octave(entry, item))
         engine = self._plugin._samplers.get(path)
         if engine is None:
             engine = self._sfz.SFZEngine()
@@ -551,6 +662,16 @@ class Sounds(object):
                     raise
         return style
 
+    def suggestion(self, entry, item, engine):
+        """The octave shift to offer for a sound just loaded, or 0. Never applied
+        by itself. A sound the user has already moved is left alone."""
+        mark = (_key(entry["path"]), item["id"])
+        if item["kind"] != "program" or mark in self.library.octaves:
+            return 0
+        if mark not in self._suggested:
+            self._suggested[mark] = suggested_shift(self._sfz.SFZEngine, engine.inst)
+        return self._suggested[mark]
+
     def use(self, entry, item, done):
         """Put a program or kit on the keyboard, or make a style the rhythm."""
         def work(w):
@@ -558,12 +679,14 @@ class Sounds(object):
                 return self._style(w, entry, item)
             path, engine = self._engine(w, entry, item)
             self._plugin._use_sampler(engine, path, item["name"], item["kind"] == "kit")
+            return self.suggestion(entry, item, engine)
         return self.worker.start(work, done)
 
     def give_layer(self, index, entry, item, done):
         def work(w):
             path, engine = self._engine(w, entry, item)
             self._plugin._give_layer_sound(index, path, engine, item["name"])
+            return self.suggestion(entry, item, engine)
         return self.worker.start(work, done)
 
     def for_studio(self, entry, item, done):
@@ -575,7 +698,9 @@ class Sounds(object):
             os.makedirs(folder, exist_ok=True)
             if item["kind"] == "style":
                 return self._style(w, entry, item, folder, play=False)
-            return w.sfz(entry["path"], item["id"], folder=folder)
+            path = w.sfz(entry["path"], item["id"], folder=folder)
+            return shifted_sfz(path, self.library.octave(entry, item)
+                               if item["kind"] == "program" else 0)
         return self.worker.start(work, done)
 
     def preview(self, entry, item, done):
@@ -604,6 +729,7 @@ class Sounds(object):
                 notes = [(f, None) for f in self._plugin._phrase_for_preview()]
             threading.Thread(target=self._play, args=(engine, notes, stop),
                              daemon=True).start()
+            return self.suggestion(entry, item, engine)
 
         def finished(result, error):
             if error != "":

@@ -55,7 +55,7 @@ def write_sfz(folder, name):
                                for i in range(9000)))
     path = os.path.join(folder, "".join(c if c.isalnum() else "_" for c in name) + ".sfz")
     with open(path, "w") as fp:
-        fp.write("<region> sample=a.wav lokey=0 hikey=127 pitch_keycenter=69 "
+        fp.write("<region>\nsample=a.wav\nlokey=0 hikey=127 pitch_keycenter=69\n"
                  "loop_mode=loop_continuous loop_start=0 loop_end=8999\n")
     return path
 

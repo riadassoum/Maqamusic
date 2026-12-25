@@ -429,7 +429,7 @@ class LoadSounds(Base):
     def test_load_search_and_use(self):
         self.load()
         self.assertIn("Loaded Set", spoken[-1])
-        self.assertIn("Cannot be used: 1", spoken[-1])
+        self.assertEqual(spoken[-1].count("only in the keyboard's own memory"), 1)
         self.assertEqual(self.win.list.GetCount(), 5)
         self.win.search.SetValue("ney")
         pump()
@@ -440,6 +440,24 @@ class LoadSounds(Base):
         self.settle()
         self.assertEqual((self.plugin.done, self.ended), ([("Ney", False)], [wx.ID_OK]))
         self.assertIn("now plays Ney", spoken[-1])
+
+    def test_octave_of_a_sound(self):
+        self.load()
+        self.pick("Ney")
+        self.win.show_octave()
+        self.assertEqual(self.win.octaveChoice.GetStringSelection(), "As saved")
+        self.win.octaveChoice.SetSelection(2)
+        self.win.onOctave(None)
+        self.pick("Oud")
+        self.win.show_octave()
+        self.assertEqual(self.win.octaveChoice.GetStringSelection(), "As saved")
+        self.pick("Ney")
+        self.win.show_octave()
+        self.assertEqual(self.win.octaveChoice.GetStringSelection(), "Up 1")
+        self.pick("Baladi")
+        self.win.show_octave()
+        self.assertFalse(self.win.octaveChoice.IsEnabled())
+        self.assertIn("Up 2 under Octave of this sound", self.win._offer(2))
 
     def test_refusals(self):
         self.load("bad.fke")

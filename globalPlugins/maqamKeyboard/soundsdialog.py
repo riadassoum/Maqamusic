@@ -19,6 +19,8 @@ except Exception:
 
 class LoadSoundsDialog(wx.Dialog):
 
+    OCTAVES = (3, 2, 1, 0, -1, -2, -3)
+
     def __init__(self, parent, plugin, sounds):
         # Translators: title of the window for sounds from other keyboards
         super(LoadSoundsDialog, self).__init__(
@@ -50,6 +52,9 @@ class LoadSoundsDialog(wx.Dialog):
         self.list = field(_("&Sounds:"), lambda: wx.ListBox(self, style=wx.LB_SINGLE),
                           proportion=1)
         self.list.SetMinSize((620, 260))
+        # Translators: label of a list: by how many octaves to move the chosen sound
+        self.octaveChoice = field(_("O&ctave of this sound:"), lambda: wx.Choice(
+            self, choices=[self._octave_text(n) for n in self.OCTAVES]))
         # Translators: label of a list: how much of a style accompanies the player
         self.partsChoice = field(_("S&tyle plays:"), lambda: wx.Choice(self, choices=[
             # Translators: how much of a style accompanies the player
@@ -90,6 +95,8 @@ class LoadSoundsDialog(wx.Dialog):
         self.kindChoice.Bind(wx.EVT_CHOICE, self.fill)
         self.search.Bind(wx.EVT_TEXT, self.fill)
         self.partsChoice.Bind(wx.EVT_CHOICE, self.onParts)
+        self.octaveChoice.Bind(wx.EVT_CHOICE, self.onOctave)
+        self.list.Bind(wx.EVT_LISTBOX, self.show_octave)
         self.list.Bind(wx.EVT_LISTBOX_DCLICK, self.onUse)
         self.Bind(wx.EVT_CHAR_HOOK, self.onCharHook)
         self.Bind(wx.EVT_CLOSE, lambda evt: self.finish(wx.ID_CANCEL))
@@ -97,6 +104,39 @@ class LoadSoundsDialog(wx.Dialog):
         self.fill_sets()
         # With nothing loaded yet, the first thing to do is load.
         (self.list if self._found else self._buttons[0]).SetFocus()
+
+    @staticmethod
+    def _octave_text(n):
+        if not n:
+            # Translators: the octave of a sound is left as its maker saved it
+            return _("As saved")
+        # Translators: how far a sound is moved; {n} is a number of octaves
+        return (_("Up {n}") if n > 0 else _("Down {n}")).format(n=abs(n))
+
+    def show_octave(self, evt=None):
+        n = self.list.GetSelection()
+        found = self._found[n] if 0 <= n < len(self._found) else None
+        self.octaveChoice.Enable(bool(found) and found[1]["kind"] == "program")
+        self.octaveChoice.SetSelection(self.OCTAVES.index(
+            self._sounds.library.octave(*found) if found else 0))
+
+    def onOctave(self, evt):
+        n = self.list.GetSelection()
+        if 0 <= n < len(self._found):
+            self._sounds.stop_preview()
+            entry, item = self._found[n]
+            octaves = self.OCTAVES[self.octaveChoice.GetSelection()]
+            self._save(lambda: self._sounds.library.set_octave(entry, item, octaves))
+
+    def _offer(self, shift):
+        """What to say about a sound that is whole octaves away from its keys."""
+        if not shift:
+            return ""
+        # Translators: a sound plays in another octave than the keys pressed.
+        # {where} is what to choose in the list "Octave of this sound", as "Up 1"
+        return " " + _("It sounds {n} octaves away from the keys. To bring it to them, choose "
+                       "{where} under Octave of this sound in the Load sounds window.").format(
+                           n=abs(shift), where=self._octave_text(shift))
 
     def _gone(self):
         # wx makes a window false once it is destroyed
@@ -128,8 +168,8 @@ class LoadSoundsDialog(wx.Dialog):
             # Translators: said after the name of a sound that is a favourite
             parts.append(_("favourite"))
         if item["problem"]:
-            # Translators: said after the name of a sound; reason is a sentence
-            parts.append(_("cannot be used: {reason}").format(reason=item["problem"]))
+            # Translators: said after the name of a sound
+            parts.append(_("cannot be used"))
         return ", ".join(p for p in parts if p)
 
     def fill(self, evt=None, keep=None):
@@ -139,6 +179,7 @@ class LoadSoundsDialog(wx.Dialog):
         if self._found:
             at = [n for n, (e, i) in enumerate(self._found) if i is keep]
             self.list.SetSelection(at[0] if at else 0)
+        self.show_octave()
 
     def _current(self):
         """(set, item), or None after saying why."""
@@ -194,10 +235,15 @@ class LoadSoundsDialog(wx.Dialog):
             # Translators: a set of sounds was opened
             text = _("Loaded {name}. Instruments: {p}. Drum kits: {k}. Styles: {s}.").format(
                 name=entry["name"], p=counts[0], k=counts[1], s=counts[2])
-            bad = sum(bool(i["problem"]) for i in entry["items"])
-            if bad:
-                # Translators: how many sounds of a set are out of reach
-                text += " " + _("Cannot be used: {n}. The list says why.").format(n=bad)
+            # Once here, and not again at every sound that the arrows pass.
+            why = {}
+            for i in entry["items"]:
+                if i["problem"]:
+                    why[i["problem"]] = why.get(i["problem"], 0) + 1
+            for reason, n in sorted(why.items(), key=lambda x: -x[1])[:2]:
+                # Translators: how many sounds of a set are out of reach, and why;
+                # {reason} is a full sentence about one of them
+                text += " " + _("Cannot be used: {n}. {reason}").format(n=n, reason=reason)
             self._say(" ".join([text] + warnings))
         self._sounds.stop_preview()
         # Translators: a file is being opened
@@ -265,7 +311,7 @@ class LoadSoundsDialog(wx.Dialog):
         found = self._current()
         if found:
             self._job(lambda done: self._sounds.preview(found[0], found[1], done),
-                      lambda result: None)
+                      lambda shift: shift and self._say(self._offer(shift).strip()))
 
     def onParts(self, evt):
         self._plugin._style_parts = ("drums", "bass", "all")[self.partsChoice.GetSelection()]
@@ -286,6 +332,7 @@ class LoadSoundsDialog(wx.Dialog):
             else:
                 # Translators: a loaded sound is on the musical keyboard now
                 text = _("The keyboard now plays {name}.").format(name=item["name"])
+                text += self._offer(result)
             self.finish(wx.ID_OK)
             self._say(text)
         self._job(lambda done: self._sounds.use(found[0], item, done), ready)
@@ -317,8 +364,9 @@ class LoadSoundsDialog(wx.Dialog):
             self._sounds.stop_preview()
             self._job(lambda done: self._sounds.give_layer(n, found[0], item, done),
                       # Translators: a layer was given another sound
-                      lambda result: self._say(_("{layer} now plays {name}.").format(
-                          layer=session.score.tracks[n].name, name=item["name"])))
+                      lambda shift: self._say(_("{layer} now plays {name}.").format(
+                          layer=session.score.tracks[n].name, name=item["name"]) +
+                          self._offer(shift)))
 
     def onStudio(self, evt):
         found = self._current()

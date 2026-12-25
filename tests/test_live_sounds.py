@@ -270,3 +270,46 @@ def test_a_real_korg_set_on_the_keys(env, playing, tmp_path):
     assert "built into" in run(env, sounds.use, entry, items["Factory"])[1]
     assert playing._sfz_name == "Oud Riad"
     assert run(env, sounds.use, entry, items["Takht kit"])[1] == "" and playing._sfz_is_kit
+
+
+def octave_test_file(tmp_path, root):
+    """A 440 Hz tone that claims to be `root`."""
+    folder = tmp_path / ("r%d" % root)
+    folder.mkdir()
+    (folder / "A.KSF").write_bytes(ksf("low", n=20000, loop=(0, 19999)))
+    (folder / "OUD.KMP").write_bytes(kmp("Oud", [(root, 127, 0, 0, "A.KSF")]))
+    return str(folder)
+
+
+@pytest.mark.parametrize("root, shift", ((69, 0), (81, 1), (57, -1), (93, 2), (72, 0)))
+def test_a_sound_in_the_wrong_register_is_offered_a_shift(env, playing, tmp_path, root, shift):
+    playing.sf_engine = SilentSF()
+    sounds = playing._ensure_sounds()
+    (entry, _w), error = run(env, sounds.load, octave_test_file(tmp_path, root))
+    item = entry["items"][0]
+    assert run(env, sounds.use, entry, item) == (shift, "")
+    first = playing._sfz_path
+    assert "octave" not in first                            # offered, not applied
+    sounds.library.set_octave(entry, item, shift)
+    assert run(env, sounds.use, entry, item) == (0, "")     # settled: not offered again
+    assert ("octave" in playing._sfz_path) == bool(shift)
+    again = env.mod.SOUNDLIB.suggested_shift(env.mod.SFZ_ENGINE.SFZEngine, playing.sfz_engine.inst)
+    assert again == 0
+    assert env.mod.SOUNDLIB.Library(os.path.dirname(sounds.library._file)).octave(
+        entry, item) == shift
+    for_studio, error = run(env, sounds.for_studio, entry, item)
+    assert error == "" and ("octave" in for_studio) == bool(shift)
+
+
+def test_a_shift_never_wraps_round_the_keyboard(env, tmp_path):
+    lib, path = env.mod.SOUNDLIB, tmp_path / "x.sfz"
+    path.write_text("// lokey=5\n\n" + "".join(
+        "<region>\nsample=lokey=3.wav\nlokey=%d hikey=%d pitch_keycenter=%d\n\n" % k
+        for k in ((0, 10, 5), (11, 60, 40), (61, 127, 70))))
+    up = open(lib.shifted_sfz(str(path), 1)).read()
+    assert up.count("<region>") == 2 and "lokey=0 hikey=48 pitch_keycenter=28" in up
+    assert "lokey=49 hikey=127 pitch_keycenter=58" in up and up.count("sample=lokey=3.wav") == 2
+    down = open(lib.shifted_sfz(str(path), -3)).read()
+    assert "lokey=0 hikey=46 pitch_keycenter=41" in down and "lokey=97 hikey=127" in down
+    low = open(lib.shifted_sfz(str(path), 1)).read()
+    assert "=-" not in low
