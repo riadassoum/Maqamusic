@@ -1,86 +1,77 @@
 # Maqamusic
 
-**An accessible Arabic maqam musical keyboard for NVDA.**
+**An Arabic instrument and a complete music studio for blind musicians, inside NVDA.**
 
-Maqamusic turns your computer keyboard into an Arabic *maqam* instrument — the modal, quarter-tone system of Middle-Eastern (oriental) music — played and spoken through the NVDA screen reader, for blind and low-vision musicians. It is written in pure Python and ships as a single NVDA add-on with no external dependencies.
+Maqamusic turns your computer keyboard into an Arabic instrument with real quarter tones, and speaks through the NVDA screen reader. Version 4.0 adds a full studio: tracks, recording, a mixer, plug-ins and rendering, all of it on the keyboard and all of it spoken. It speaks English and Arabic.
 
-Press **NVDA+Shift+P** to start playing, and **F1** for the list of commands.
+Press **NVDA+Shift+P** to turn the keyboard on, **F1** for the list of commands, and **NVDA+Alt+Shift+D** to open the studio.
 
-## Features
+**Updating from 3.9.3?** Copy your plug-ins out of the add-on's `vst` folder first, because NVDA deletes that folder with every update. The [changelog](CHANGELOG.md) says what else has changed, including the key that starts the keyboard.
 
-- **A full maqam keyboard.** Play any of 21 maqamat with correct quarter-tone tuning, across three rows of keys, with flat and half-flat accidentals on Shift and Alt.
-- **Three sound engines**, switchable on the fly (NVDA+Shift+E):
-  - a **built-in** pure-Python synth (no dependencies, instant),
-  - a **SoundFont** engine that plays any `.sf2` file you point it at (a General-MIDI font is bundled), and
-  - an **enhanced WebAudio** engine that opens the full Web Audio simulator in an embedded browser view.
-- **A percussion kit**: turn the keyboard into drums and hand percussion — over sixty sounds reachable across the rows with Shift and Alt.
-- **MIDI in and out.** Load a MIDI file, hear it, isolate any track, transpose, retune to a maqam, quantise, swing, humanise, add a drone, and export.
-- **A layer editor** for MIDI and for the human-readable **`.mqm`** text format: open a piece as layers, play any layer or note alone, edit notes as plain text (or add them from dialogs with lists), and export back to MIDI with no loss.
-- **`.mqm` — music as text.** A simple, hand-editable text format for maqam music, including quarter tones. A full guide is included (`doc/en/mqm-guide.html`).
-- **Practice games**: interval, maqam and rhythm recognition, and call-and-response.
-- **Spoken, screen-reader-first design** throughout, in **English and Arabic**.
+## What it does
+
+- **Plays maqam.** 28 maqamat on three rows of letters, flats on Shift and half-flats on Alt, and compound maqamat built from their ajnas while you play.
+- **Knows whose quarter tones they are.** Equal, Egyptian, Levantine, the Cairo Congress of 1932, or Turkish.
+- **Keeps the rhythm.** 37 rhythms with ornaments, a drone, a metronome, and styles made for Korg and Yamaha keyboards.
+- **Answers quickly.** Its own audio engine keeps about 5 to 10 thousandths of a second of sound in reserve. Windows and the sound card add theirs.
+- **Has many sounds.** 32 built-in instruments and a percussion kit, SoundFonts, SFZ and DecentSampler instruments, and sounds and drum kits made for Korg Pa and Yamaha keyboards.
+- **Is a studio.** Recording with takes, editing notes by degree and quarter tone, automation, buses and sends, loudness, and rendering to WAV and FLAC.
+- **Runs plug-ins safely.** VST2, VST3 and CLAP, 64-bit and 32-bit, each in a process of its own, with quarter tones and with every parameter as text.
+- **Reads and writes music.** MIDI, MusicXML, ABC, and `.mqm`, a simple text format for maqam music with [its own guide](doc/en/mqm-guide.html).
+- **Teaches.** Six ear-training games, and the theory of the maqam you are playing.
 
 ## Installing
 
 1. Download the latest `Maqamusic-<version>.nvda-addon` from the [Releases](../../releases) page.
-2. Open it (or, in NVDA, use **Tools → Add-on store → Install from external source**).
-3. Restart NVDA when prompted.
-4. Press **NVDA+Shift+P** to turn the keyboard on, then **F1** for help.
+2. Open it with Enter, and confirm that you want to install it.
+3. Restart NVDA when it asks.
+4. Press **NVDA+Shift+P**.
 
-Requires NVDA 2023.1 or newer.
+It needs NVDA 2026.1 or later and nothing else. The manual opens from NVDA's add-on store, with the action Help for Maqamusic. It begins with a five-minute start and a first song in the studio.
 
-## Building from source
+## Building it yourself
 
-The add-on is a normal NVDA add-on package (a renamed zip). You can build it with the included script, which needs only Python 3 — no SCons, no compiler, no third-party libraries:
+The add-on is packed by one script that needs only Python 3:
 
 ```bash
 python3 build.py
 ```
 
-This produces `Maqamusic-<version>.nvda-addon` in the project root, along with a matching source zip. The version, name, author and other metadata come from `manifest.ini` and `buildVars.py`.
+This writes `Maqamusic-<version>.nvda-addon` and a source archive into this folder. The script stops with a clear message if a file is missing or versions disagree.
 
-The bundled SoundFont (`globalPlugins/maqamKeyboard/soundfonts/maqam_gm.sf2`) is generated from pure-Python synthesis; to regenerate it:
+The two audio engine programs are in the repository, ready to pack. If you change anything in `engine/`, build them again first; [engine/README.md](engine/README.md) says how.
+
+To run the tests:
 
 ```bash
-python3 -c "import sys; sys.path.insert(0,'globalPlugins/maqamKeyboard'); import build_soundfont as b; b.build('globalPlugins/maqamKeyboard/soundfonts/maqam_gm.sf2')"
+python3 -m pytest tests
 ```
 
-## Repository layout
+Tests that need something you do not have, such as the engine built for Linux or Wine, are skipped.
 
-```
-manifest.ini                     add-on metadata (name, version, author, …)
-buildVars.py                     build metadata for the NVDA add-on template
-build.py                         dependency-free build script (makes the .nvda-addon)
-LICENSE                          Free for non-commercial use
-globalPlugins/maqamKeyboard/     the add-on itself (all Python modules)
-  __init__.py                    the NVDA global plugin (commands, keyboard, engines)
-  synth.py  mixer.py             the built-in pure-Python audio engine
-  sfengine.py                    the SoundFont (.sf2) engine
-  build_soundfont.py             generates the bundled General-MIDI SoundFont
-  midifile.py  midiplayer.py     MIDI reading, writing and playback
-  mqm.py                         the .mqm text music format
-  editorwindow.py                the layer editor and tool windows (wx)
-  maqamat.py  maqamtheory.py     the maqam and jins definitions and theory
-  iqaat.py  ornaments.py         rhythms (iqa'at) and ornamentation
-  …                              (and more: analysis, transforms, trainer, etc.)
-  web/maqam.html                 the WebAudio simulator
-  soundfonts/maqam_gm.sf2        the bundled General-MIDI SoundFont
-locale/ar/LC_MESSAGES/           Arabic translation (.po/.mo)
-doc/en/  doc/ar/                 English and Arabic documentation
-  readme.html                    the in-add-on manual
-  mqm-guide.html                 a friendly guide to writing .mqm files
-```
+## What is where
 
-## A note on the audio engines
+- `globalPlugins/maqamKeyboard/`: the add-on, in Python
+  - `__init__.py`: the live keyboard and its commands
+  - `studio/`: the studio
+  - `soundsets/`: readers for sounds and styles of other keyboards
+  - `maqamat.py`, `maqamtheory.py`, `iqaat.py`: maqamat, theory and rhythms
+  - `enginelink.py`: the link to the audio engine
+  - `engine/`: the engine programs and the violin recordings
+  - `native/`, `native32/`, `python32/`: libraries by others
+- `engine/`: the source of the audio engine, in C++
+- `doc/en/`, `doc/ar/`: the manual and the guide to `.mqm`
+- `locale/ar/`: the Arabic translation
+- `tests/`, `tools/`: tests, and small tools for building
 
-The built-in engine is deliberately compact (pure Python, single file). For a fuller sound, switch to the SoundFont engine and load a high-quality `.sf2`, or try the enhanced WebAudio engine. All three are built in — nothing separate to install.
+## Helping
 
-## Contributing
+Problems and ideas are welcome under [Issues](../../issues). Please say which NVDA and Windows you use, what you pressed and what you heard. Reports about real microphones, audio interfaces and Bluetooth are especially useful, because I could not test those before the release.
 
-Issues and pull requests are welcome. Because the add-on runs inside NVDA's frozen Python, please keep the shipped code to the standard library only — no numpy/scipy/ffmpeg or other native dependencies. Audio and screen-reader behaviour can only be fully tested inside NVDA on Windows, so please describe testing done on real hardware.
+If you send code: the Python part uses only the standard library, because it runs inside NVDA. Every string for the user goes through `_()` with a comment for translators. After changing a key, run `python3 tools/keytables.py --write`, which brings the tables of the manual up to date.
 
-## Author and license
+## Author and licence
 
-Created by **Riad Assoum** (رياض أسّوم).
+Made by **Riad Assoum** (<span lang="ar" dir="rtl">رياض أَسُّوم</span>).
 
-Free to use, study, change and share for **non-commercial** purposes, because the bundled BASS libraries are free on those terms only. See [LICENSE](LICENSE) for the exact wording and [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) for the libraries and recordings that come with it. NVDA is a product of [NV Access](https://www.nvaccess.org/).
+Free to use, study, change and share for **non-commercial** purposes. The exact terms are in [LICENSE](LICENSE), and the parts made by others are listed in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). NVDA is made by [NV Access](https://www.nvaccess.org/).

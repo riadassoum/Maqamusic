@@ -29,25 +29,41 @@ liability arising from the software or its use.
 ===========================================================================
 
 This add-on ships with native audio libraries in
-globalPlugins/maqamKeyboard/native/. They are NOT covered by section 1 and keep
-their own licences. A full notice is in THIRD_PARTY_LICENSES.txt; in summary:
-
-  * FluidSynth and its dependency DLLs (libfluidsynth-3.dll, SDL3.dll,
-    libglib-2.0-0.dll, libgobject-2.0-0.dll, libgthread-2.0-0.dll,
-    libintl-8.dll, sndfile.dll)
-      — GNU LGPL 2.1 or later. Shipped as separate, replaceable dynamic
-        libraries. Source: https://github.com/FluidSynth/fluidsynth
+globalPlugins/maqamKeyboard/native/ and native32/, with a small Python in
+python32/, and with audio engine programs in engine/ that contain open-source
+code by others. None of it is covered by section 1; each part keeps its own
+licence. The full list is in THIRD_PARTY_LICENSES.txt; in summary:
 
   * BASS and BASSMIDI (bass.dll, bassmidi.dll)
-      — (c) Un4seen Developments Ltd. FREE FOR NON-COMMERCIAL USE ONLY.
+      - (c) Un4seen Developments Ltd. FREE FOR NON-COMMERCIAL USE ONLY.
         Any commercial use or distribution of these DLLs requires a commercial
         licence from https://www.un4seen.com/ . This is why the bundled add-on
         as a whole is offered for non-commercial use: it is the strictest term
         among the included components.
 
   * BASS_VST (bass_vst.dll)
-      — open-source BASS add-on. Source: https://github.com/r10s/BASS_VST
-        "BASS_VST by Bjoern Petersen @ www.silverjuke.net".
+      - (c) Bjoern Petersen Software Design and Development. GNU LGPL.
+        Source: https://github.com/Falcosoft/BASS_VST
+
+  * FluidSynth (libfluidsynth-3.dll), GLib (libglib-2.0-0.dll,
+    libgobject-2.0-0.dll, libgthread-2.0-0.dll), libintl (libintl-8.dll) and
+    libsndfile (sndfile.dll)
+      - GNU LGPL. Shipped as separate, replaceable dynamic libraries.
+
+  * SDL 3 (SDL3.dll)
+      - zlib licence.
+
+  * Python 3.13, 32-bit (python32/)
+      - Python Software Foundation License, and the licences of the libraries
+        inside it, in python32/LICENSE.txt.
+
+  * In the audio engine (engine/maqamengine.exe, engine/maqamengine32.exe):
+    the VST 3 interfaces (MIT), the CLAP headers (MIT), a VST 2 compatible
+    header by Xaymar Dirks (BSD, 3 clauses), miniaudio and dr_libs (public
+    domain or MIT-0), JSON for Modern C++ (MIT) and TinySoundFont (MIT).
+
+  * The solo violin recordings (engine/violin/)
+      - From VSCO 2 Community Edition, CC0 1.0 (public domain).
 
 ===========================================================================
 3. IF YOU WANT TO DISTRIBUTE COMMERCIALLY

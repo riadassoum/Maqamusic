@@ -21,7 +21,7 @@ addon_info = {
         "to Arabic music."
     ),
     # version
-    "addon_version": "3.9.3",
+    "addon_version": "4.0",
     # Author(s)
     "addon_author": "Riad Assoum",
     # URL for the add-on documentation support
@@ -47,6 +47,7 @@ addon_info = {
 # You can use glob expressions here, they will be expanded.
 pythonSources = [
     "globalPlugins/maqamKeyboard/*.py",
+    "globalPlugins/maqamKeyboard/soundsets/*.py",
     "globalPlugins/maqamKeyboard/studio/*.py",
 ]
 
