@@ -1,11 +1,11 @@
 Maqamusic VST instruments folder
 ================================
 
-Put downloaded VST instrument plug-ins (.dll or .vst3) here. This is the folder
-Maqamusic scans by default when you choose "Scan a folder for VST plug-ins", and
-where "Install VST plug-ins from a folder" copies them.
+This folder is no longer used. NVDA deletes the add-on's own folder with every
+update, and any plug-in kept here would go with it.
 
-Browse a curated list of free instruments from the native-audio menu
-("Browse free VST instruments to download").
-
-Playing VST instruments needs the BASS libraries installed (see ../native).
+Put your plug-ins (.dll, .vst3 or .clap) in the folder maqamKeyboard\vst inside
+NVDA's settings folder instead. Maqamusic looks there first when you search for
+plug-ins, and "Install VST plug-ins from a folder" copies them there. To open
+NVDA's settings folder, use "Explore NVDA user configuration directory" in the
+Start menu.
