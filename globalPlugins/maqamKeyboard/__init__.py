@@ -18,6 +18,7 @@
 
 import copy
 import os
+import re
 import sys
 import struct
 import threading
@@ -128,6 +129,8 @@ if _thisdir not in sys.path:
 import maqamat as MAQ
 import synth as SYNTH
 import iqaat as IQ
+import saynames as NAMES     # how a name is said in the language NVDA speaks
+import sayreasons as REASONS
 
 # Scala tuning export and the taqsim outline generator (pure Python, optional).
 try:
@@ -1721,7 +1724,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 except Exception:
                     pass
                 if self.speak_notes:
-                    self._msg(SYNTH.drum_name(drum) if hasattr(SYNTH, "drum_name") else _("drum"))
+                    self._msg(NAMES.say(SYNTH.drum_name(drum)) if hasattr(SYNTH, "drum_name") else _("drum"))
             self._active_voices[scanCode] = None
             return
         # Which accidental: Shift = flat (-100c), Alt = half-flat (-50c). If BOTH
@@ -1960,8 +1963,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._bind_feature_gestures()
             if _cfg("announceOnPlayModeStart", True):
                 self._msg(_("Maqam keyboard on. {maqam}, {inst}. Play the letter keys. Press F1 for help.").format(
-                    maqam=MAQ.active_name(m, self.cur_lower, self.cur_upper, self.cur_join),
-                    inst=SYNTH.INSTRUMENTS[self.instrument]["n"]))
+                    maqam=NAMES.say(MAQ.active_name(m, self.cur_lower, self.cur_upper, self.cur_join)),
+                    inst=NAMES.say(SYNTH.INSTRUMENTS[self.instrument]["n"])))
             else:
                 self._msg(_("Maqam keyboard on."))
         else:
@@ -2127,7 +2130,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.cur_lower = None
         self.cur_upper = None
         self.cur_join = None
-        self._msg(_("Reset to {name}").format(name=MAQ.MAQAMS[self.maqam]["n"]))
+        self._msg(_("Reset to {name}").format(name=NAMES.say(MAQ.MAQAMS[self.maqam]["n"])))
 
     @script(description=_("Transpose up a semitone"))
     def script_transposeUp(self, gesture):
@@ -2622,11 +2625,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
         sf_mode = getattr(self, "_sf_active", False) and SF_ENGINE is not None
         if sf_mode:
-            items = ["%d. %s" % (i, n) for i, n in enumerate(SF_ENGINE.GM_NAMES)]
+            items = ["%d. %s" % (i, NAMES.say(n)) for i, n in enumerate(SF_ENGINE.GM_NAMES)]
+            others = SF_ENGINE.GM_NAMES
             current = getattr(self, "sf_program", 0)
             title = _("Choose a SoundFont instrument")
         else:
-            items = ["%d. %s" % (i, inst["n"]) for i, inst in enumerate(SYNTH.INSTRUMENTS)]
+            others = [inst["n"] for inst in SYNTH.INSTRUMENTS]
+            items = ["%d. %s" % (i, NAMES.say(n)) for i, n in enumerate(others)]
             current = self.instrument
             title = _("Choose an instrument")
         try:
@@ -2636,7 +2641,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
         def _open():
             try:
-                dlg = MaqamInstrumentDialog(parent, title, items, current)
+                dlg = MaqamInstrumentDialog(parent, title, items, current, others)
 
                 # Apply the choice inside the callback (the runner is non-blocking).
                 def _on_done(idx):
@@ -2659,6 +2664,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def _show_help_window(self, lines):
         """Open the arrow-navigable reference dialog. Shown modally through
         NVDA's gui helper so focus and Escape behave correctly."""
+        lines = REASONS.page(lines)
         full_text = "\n".join(lines)
         try:
             parent = gui.mainFrame
@@ -2739,11 +2745,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         items = []
         for i, m in enumerate(MAQ.MAQAMS):
             # show the maqam name and a short character note for context
-            label = "%d. %s" % (i + 1, m["n"])
-            info = MAQ.MAQAM_INFO.get(m["n"]) if hasattr(MAQ, "MAQAM_INFO") else None
-            if info and len(info) > 1 and info[1]:
-                # info is (display_name, description); take a few words of it
-                desc = info[1].split(";")[0].split(",")[0].strip()
+            label = "%d. %s" % (i + 1, NAMES.say(m["n"]))
+            info = NAMES.mood(m["n"])
+            if info and info[1]:
+                # (family, character); take a few words of the character
+                desc = re.split("[;,؛،]", info[1])[0].strip()
                 if desc:
                     label += " — %s" % desc
             items.append(label)
@@ -2756,7 +2762,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
         def _open():
             try:
-                dlg = MaqamInstrumentDialog(parent, title, items, current)
+                dlg = MaqamInstrumentDialog(parent, title, items, current,
+                                            [m["n"] for m in MAQ.MAQAMS])
 
                 # Apply the choice INSIDE the callback: the dialog runner does
                 # not block, so any code after it would run before the user has
@@ -2797,7 +2804,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             ar = False
         beats = IQ.beat_reading_ar(iq) if ar else IQ.beat_reading(iq)
         self._msg(_("{name}, {beats} beats: {pattern}").format(
-            name=iq["n"], beats=iq.get("beats", len(iq["pat"])), pattern=beats))
+            name=NAMES.say(iq["n"]), beats=iq.get("beats", len(iq["pat"])), pattern=beats))
 
     def _open_rhythm_picker(self):
         """A searchable list of all rhythms (iqa'at), mirroring the maqam and
@@ -2808,7 +2815,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         items = []
         for i, iq in enumerate(IQ.IQAAT):
             # show the rhythm name and its time signature (beats) for context
-            items.append("%d. %s (%d)" % (i + 1, iq["n"], iq.get("beats", 0)))
+            items.append("%d. %s (%d)" % (i + 1, NAMES.say(iq["n"]), iq.get("beats", 0)))
         current = self.iqa_index
         title = _("Choose a rhythm")
         try:
@@ -2818,7 +2825,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
         def _open():
             try:
-                dlg = MaqamInstrumentDialog(parent, title, items, current)
+                dlg = MaqamInstrumentDialog(parent, title, items, current,
+                                            [iq["n"] for iq in IQ.IQAAT])
 
                 # Apply the choice inside the callback (the runner is non-blocking).
                 def _on_done(idx):
@@ -2842,13 +2850,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     @script(description=_("Describe the current maqam: its family and character"))
     def script_maqamInfo(self, gesture):
         m = MAQ.MAQAMS[self.maqam]
-        info = MAQ.MAQAM_INFO.get(m["n"])
+        info = NAMES.mood(m["n"])
         if info:
             family, mood = info
             text = _("{name}. Family: {family}. {mood}.").format(
-                name=m["n"], family=family, mood=mood)
+                name=NAMES.say(m["n"]), family=family, mood=mood)
         else:
-            text = m["n"] + "."
+            text = NAMES.say(m["n"]) + "."
         if self.intonation != "24tet":
             degs = MAQ.tuned_degrees(m, self.intonation, self.cur_lower, self.cur_upper,
                                      self.cur_join)
@@ -3380,7 +3388,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         else:
             why = getattr(self.midi_in, "last_error", "")
             if why:
-                self._msg(_("Could not open the MIDI keyboard ({why}).").format(why=why))
+                self._msg(_("Could not open the MIDI keyboard ({why}).").format(why=REASONS.reason(why)))
             else:
                 self._msg(_("Could not open the MIDI keyboard."))
 
@@ -3519,7 +3527,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         elif mode == "soundfont":
             if self._ensure_sf_engine():
                 self._sf_active = True
-                name = SF_ENGINE.GM_NAMES[_cfg("soundfontProgram", 0)] if SF_ENGINE else ""
+                name = NAMES.say(SF_ENGINE.GM_NAMES[_cfg("soundfontProgram", 0)]) if SF_ENGINE else ""
                 self._msg(_("SoundFont engine. Instrument: {prog}").format(prog=name))
             else:
                 self._sf_active = False
@@ -3608,7 +3616,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 eng = None
         if eng is None or not eng.available:
             reason = getattr(eng, "last_error", "") if eng else "load failed"
-            self._msg(_("The SoundFont engine could not start ({why}). Using the built-in engine.").format(why=reason))
+            self._msg(_("The SoundFont engine could not start ({why}). Using the built-in engine.").format(why=REASONS.reason(reason)))
             return False
         self.sf_engine = eng
         self._sf_engine_path = path   # remember which file this engine loaded
@@ -4020,7 +4028,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                          "Use a WAV file, or install FFmpeg to enable MP3 and other "
                          "formats."))
         else:
-            self._msg(_("The conversion failed: {err}").format(err=msg[:200]))
+            self._msg(_("The conversion failed: {err}").format(err=REASONS.reason(msg[:200])))
 
     # ---------- multi-track overdub (layering) ----------
 
@@ -4178,8 +4186,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return self._sfz_name
         if (getattr(self, "_sf_active", False) and SF_ENGINE is not None
                 and not self._playing_drum_kit()):
-            return SF_ENGINE.GM_NAMES[int(self.sf_program) % 128]
-        return SYNTH.INSTRUMENTS[self.instrument]["n"]
+            return NAMES.say(SF_ENGINE.GM_NAMES[int(self.sf_program) % 128])
+        return NAMES.say(SYNTH.INSTRUMENTS[self.instrument]["n"])
 
     def _current_layer_program(self):
         """The General MIDI program stored with a layer recorded right now. For a
@@ -5038,7 +5046,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
         if MIDIPLAYER is not None and hasattr(MIDIPLAYER, "describe_midi"):
             try:
-                desc = MIDIPLAYER.describe_midi(self._loaded_score)
+                desc = MIDIPLAYER.describe_midi(self._loaded_score, NAMES.arabic())
                 name = self._loaded_score_name or _("the file")
                 self._msg(u"%s: %s" % (name, desc))
                 return
@@ -5066,7 +5074,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         parts.append(_("{n} notes across {tracks} tracks, about {secs} seconds.").format(
             n=st["notes"], tracks=st["tracks"], secs=int(round(st["length_seconds"]))))
         if st["lowest"] and st["highest"]:
-            parts.append(_("Range: {lo} to {hi}.").format(lo=st["lowest"], hi=st["highest"]))
+            parts.append(_("Range: {lo} to {hi}.").format(
+                lo=NAMES.note(st["lowest"]), hi=NAMES.note(st["highest"])))
         parts.append(_("Average note about {b} beats.").format(b=round(st["avg_note_beats"], 1)))
         if st["polyphony_max"] > 1:
             parts.append(_("Up to {p} notes at once.").format(p=st["polyphony_max"]))
@@ -5085,7 +5094,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._msg(_("No MIDI file is loaded. Open one with NVDA+Alt+O."))
             return
         try:
-            self._msg(MIDTOOLS.describe_tracks(self._loaded_score))
+            self._msg(MIDTOOLS.describe_tracks(self._loaded_score, NAMES.arabic()))
         except Exception:
             self._msg(_("Could not describe the tracks."))
 
@@ -5224,7 +5233,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if score is None:
             return
         try:
-            report = MAQAMANALYSIS.format_report(score)
+            report = MAQAMANALYSIS.format_report(score, NAMES.arabic())
         except Exception:
             report = None
         if report:
@@ -5250,7 +5259,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if m is None:
             return
         try:
-            self._msg(THEORY.describe_maqam(m))
+            self._msg(THEORY.describe_maqam(m, NAMES.arabic()))
         except Exception:
             self._msg(_("Could not describe this maqam."))
 
@@ -5263,7 +5272,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if m is None:
             return
         try:
-            self._msg(THEORY.describe_scale_intervals(m))
+            self._msg(THEORY.describe_scale_intervals(m, NAMES.arabic()))
         except Exception:
             self._msg(_("Could not name the intervals."))
 
@@ -5276,15 +5285,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if m is None:
             return
         try:
-            targets = THEORY.modulation_targets(m["n"], limit=5)
+            targets = THEORY.modulation_targets(m["n"], limit=5, arabic=NAMES.arabic())
         except Exception:
             targets = []
         if not targets:
             self._msg(_("No modulation suggestions for this maqam."))
             return
-        parts = [_("From {maqam} you might modulate to:").format(maqam=m["n"])]
+        parts = [_("From {maqam} you might modulate to:").format(maqam=NAMES.say(m["n"]))]
         for t in targets:
-            parts.append(_("{maqam} — {reason}.").format(maqam=t["maqam"], reason=t["reason"]))
+            parts.append(_("{maqam} — {reason}.").format(
+                maqam=NAMES.say(t["maqam"]), reason=t["reason"]))
         self._msg(" ".join(parts))
 
     @script(description=_("Theory: compare the current maqam with another, tone by tone"))
@@ -5312,8 +5322,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
         # offer a searchable picker so the user chooses what to compare with
         if _HAVE_GUI and wx is not None:
-            items = ["%d. %s" % (i + 1, nm) for i, nm in enumerate(names)]
-            title = _("Compare {maqam} with…").format(maqam=cur["n"])
+            items = ["%d. %s" % (i + 1, NAMES.say(nm)) for i, nm in enumerate(names)]
+            title = _("Compare {maqam} with…").format(maqam=NAMES.say(cur["n"]))
             try:
                 parent = gui.mainFrame
             except Exception:
@@ -5321,7 +5331,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
             def _open():
                 try:
-                    dlg = MaqamInstrumentDialog(parent, title, items, 0)
+                    dlg = MaqamInstrumentDialog(parent, title, items, 0, names)
 
                     def _on_done(idx):
                         if 0 <= idx < len(names):
@@ -5420,7 +5430,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             u = r.units.get(name)
             if u is None or not getattr(u, "enabled", False):
                 continue
-            label = FX.EFFECT_NAMES.get(name, name)
+            label = NAMES.say(FX.EFFECT_NAMES.get(name, name))
             if name == "eq":
                 # say the shape of the curve, not raw numbers
                 shape = []
@@ -5450,7 +5460,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._msg(_("The effects rack isn't available in this copy of the add-on."))
             return
         names = FX.preset_names()
-        items = [_("No effects (dry)")] + names + [_("Describe the current effects")]
+        items = [_("No effects (dry)")] + [NAMES.say(n) for n in names] + [_("Describe the current effects")]
         if not (_HAVE_GUI and wx is not None):
             # no GUI: cycle through the presets from the keyboard instead
             idx = (getattr(self, "_fx_preset_index", -1) + 1) % (len(names) + 1)
@@ -5460,7 +5470,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 self._msg(_("Effects off."))
             else:
                 note = self._use_effects_preset(names[idx - 1])
-                self._msg((names[idx - 1] + ". " + note).strip())
+                self._msg((NAMES.say(names[idx - 1]) + ". " + note).strip())
             return
         try:
             parent = gui.mainFrame
@@ -5469,7 +5479,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
         def _open():
             try:
-                dlg = MaqamInstrumentDialog(parent, _("Effects"), items, 0)
+                dlg = MaqamInstrumentDialog(parent, _("Effects"), items, 0, [""] + names)
 
                 def _done(i):
                     try:
@@ -5481,7 +5491,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                         else:
                             note = self._use_effects_preset(names[i - 1])
                             self._msg((_("{name}. {chain}").format(
-                                name=names[i - 1], chain=self.describe_rack())
+                                name=NAMES.say(names[i - 1]), chain=self.describe_rack())
                                 + " " + note).strip())
                     except Exception:
                         pass
@@ -5762,7 +5772,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     self._native_tried = True
                     self._msg(_("Native audio is not set up. {why} Press NVDA+Alt+Shift+V "
                                 "again for setup instructions.").format(
-                                    why=self._native().last_error or ""))
+                                    why=REASONS.reason(self._native().last_error or "")))
                 else:
                     self._msg(self._native_description())
             finally:
@@ -5808,7 +5818,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                                "VST2 plug-ins."))
             else:
                 bits.add(b.status.get("bits"))
-                parts.append(b.describe())
+                parts.append(REASONS.reason(b.describe()))
         if bits == {32}:
             # Translators: added when only 32-bit plug-ins can be loaded.
             parts.append(_("Only 32-bit plug-ins can be loaded."))
@@ -5828,7 +5838,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
         fs = getattr(self, "_fluid", None)
         if fs is not None and fs.available:
-            self._msg(fs.describe())
+            self._msg(REASONS.reason(fs.describe()))
             return
         self._msg(_("Starting FluidSynth..."))
 
@@ -5848,10 +5858,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 # plenty of resolution (the SF2 default of 2 semitones is coarse)
                 for ch in range(16):
                     f.set_bend_range(ch, 2)
-                self._msg(f.describe())
+                self._msg(REASONS.reason(f.describe()))
             else:
                 self._msg(_("FluidSynth did not start: {why}").format(
-                    why=f.last_error or ""))
+                    why=REASONS.reason(f.last_error or "")))
         t = threading.Thread(target=_boot)
         t.daemon = True
         t.start()
@@ -6131,7 +6141,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                             "them.").format(n=len(r["installed"]),
                                             names=", ".join(r["installed"])))
             else:
-                self._msg(r.get("error") or _("Nothing was installed."))
+                self._msg(REASONS.reason(r.get("error") or "") or _("Nothing was installed."))
         t = threading.Thread(target=_work)
         t.daemon = True
         t.start()
@@ -6157,7 +6167,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     self._msg(_("Installed {n} file(s). Restart NVDA to use "
                                 "them.").format(n=len(r["installed"])))
                 else:
-                    self._msg(r.get("error") or _("Nothing was installed."))
+                    self._msg(REASONS.reason(r.get("error") or "") or _("Nothing was installed."))
             t = threading.Thread(target=_work)
             t.daemon = True
             t.start()
@@ -6190,7 +6200,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                         return
                     name, url, note, _tags = ent
                     # read the description, then open the page
-                    self._msg(_("{name}. {note}").format(name=name, note=note))
+                    self._msg(_("{name}. {note}").format(name=name, note=REASONS.reason(note)))
                     self._open_url(url)
                 dlg.on_choose = _pick
                 self._run_tracked_dialog(dlg)
@@ -6222,7 +6232,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                                     n=len(r["installed"]),
                                     names=", ".join(r["installed"])))
                 else:
-                    self._msg(r.get("error") or _("Nothing was installed."))
+                    self._msg(REASONS.reason(r.get("error") or "") or _("Nothing was installed."))
             t = threading.Thread(target=_work)
             t.daemon = True
             t.start()
@@ -6281,7 +6291,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 info = use_br.probe(path) or {}
                 if not info.get("ok"):
                     self._msg(_("That file is not a usable VST plug-in: {why}").format(
-                        why=info.get("error") or use_br.last_error or why))
+                        why=REASONS.reason(info.get("error") or use_br.last_error or why)))
                     return
             nice = info.get("name") or name
             if info.get("instrument"):
@@ -6313,7 +6323,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             if same and use_br.label == "engine":
                 self._vst_forget()      # the engine had to drop the old one first
             self._msg(_("Could not load that instrument: {why}").format(
-                why=use_br.last_error or ""))
+                why=REASONS.reason(use_br.last_error or "")))
             return
         if old is not None and old_br is not None and not same:
             old_br.free(old)
@@ -6349,7 +6359,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         r = fx_br.fx_add(path, host=host, **({"desc": desc} if desc else {}))
         if not r:
             self._msg(_("Could not add that effect: {why}").format(
-                why=fx_br.last_error or ""))
+                why=REASONS.reason(fx_br.last_error or "")))
             return
         self._fx_chain = list(self._fx_chain) + [
             {"id": r.get("id"), "name": nice, "bridge": fx_br}]
@@ -6593,7 +6603,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 if state is None:
                     # Translators: a plug-in's sound could not be saved.
                     self._msg(_("Could not save the sound: {why}").format(
-                        why=br.last_error or ""))
+                        why=REASONS.reason(br.last_error or "")))
                     return
                 path = os.path.join(self._vst_sounds_dir(), safe + ".json")
                 with open(path + ".tmp", "w", encoding="utf-8") as f:
@@ -6627,7 +6637,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             else:
                 # Translators: a saved plug-in sound could not be loaded.
                 self._msg(_("Could not load the sound: {why}").format(
-                    why=br.last_error or ""))
+                    why=REASONS.reason(br.last_error or "")))
         # Translators: title of the list of saved plug-in sounds.
         self._choose(_("Saved sounds"), names, lambda i: self._in_background(
             lambda: _load(i), _("Could not load the sound.")))
@@ -6671,7 +6681,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if not path:
             self._msg(_("Could not build a phrase for this maqam."))
             return
-        self._msg(_("Playing a characteristic phrase of {maqam}.").format(maqam=m["n"]))
+        self._msg(_("Playing a characteristic phrase of {maqam}.").format(
+            maqam=NAMES.say(m["n"])))
         self._play_degree_path(m, path)
 
     @script(description=_("Generate and play an algorithmic taqsim outline for the current maqam"))
@@ -6695,7 +6706,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._msg(_("Could not generate a taqsim for this maqam."))
             return
         path = [deg for deg, _dur in steps]
-        self._msg(_("Improvising a taqsim in {maqam}.").format(maqam=m["n"]))
+        self._msg(_("Improvising a taqsim in {maqam}.").format(
+            maqam=NAMES.say(m["n"])))
         # play with slightly varied note lengths from the durations for a freer feel
         self._play_taqsim_steps(m, steps)
 
@@ -6836,8 +6848,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def _tempo_fixed(self):
         return self._session is not None and self._session.tempo_locked
 
+    @staticmethod
+    def _listed(words):
+        """Several things in one breath, with the comma of the language."""
+        return ("، " if NAMES.arabic() else ", ").join(words)
+
     def _rhythm_name(self):
-        return self._style.name if self._style is not None else IQ.IQAAT[self.iqa_index]["n"]
+        return (self._style.name if self._style is not None
+                else NAMES.say(IQ.IQAAT[self.iqa_index]["n"]))
 
     def _ensure_sounds(self):
         """The library of loaded sound sets, or None if this copy cannot read them."""
@@ -6900,7 +6918,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.iqa_on = False
         if player.error is not None:
             # Translators: a style had to stop; reason is technical
-            self._msg(_("The style stopped: {reason}").format(reason=player.error))
+            self._msg(_("The style stopped: {reason}").format(reason=REASONS.reason(player.error)))
 
     @script(description=_("Load an SFZ multisample instrument to play from the keyboard"))
     def script_loadSFZ(self, gesture):
@@ -6927,15 +6945,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                     eng = SFZ_ENGINE.SFZEngine()
                     if not eng.load(path):
                         self._msg(_("Could not load that SFZ: {why}").format(
-                            why=eng.error or _("unknown error")))
+                            why=REASONS.reason(eng.error or _("unknown error"))))
                         return
                 except Exception as e:
-                    self._msg(_("Could not load that SFZ: {why}").format(why=e))
+                    self._msg(_("Could not load that SFZ: {why}").format(why=REASONS.reason(e)))
                     return
                 try:
                     self._use_sampler(eng, path, eng.inst.name, False)
                 except RuntimeError as e:
-                    self._msg(_("Could not load that SFZ: {why}").format(why=e))
+                    self._msg(_("Could not load that SFZ: {why}").format(why=REASONS.reason(e)))
                     return
                 self._msg(_("Loaded SFZ instrument {name} with {n} regions. Play "
                             "it from the maqam keyboard.").format(
@@ -6981,9 +6999,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                                      description="Maqam %s - Maqamusic" % name)
         if ok:
             self._msg(_("Exported {name} as Scala tuning to {folder}.").format(
-                name=name, folder=outdir))
+                name=NAMES.say(name), folder=outdir))
         else:
-            self._msg(_("Could not export the tuning: {why}").format(why=err))
+            self._msg(_("Could not export the tuning: {why}").format(why=REASONS.reason(err)))
 
     @script(description=_("Theory: the traditional mood and character of the current maqam"))
     def script_maqamCharacter(self, gesture):
@@ -6997,17 +7015,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         mood = None
         fam = None
         try:
-            mood = THEORY.maqam_mood(name)
+            mood = THEORY.maqam_mood(name, NAMES.arabic())
             fam = THEORY.maqam_family(name)
         except Exception:
             pass
         parts = []
         if fam:
-            parts.append(_("{maqam} is in the {family} family.").format(maqam=name, family=fam))
+            parts.append(_("{maqam} is in the {family} family.").format(
+                maqam=NAMES.say(name), family=NAMES.say(fam)))
         if mood:
             parts.append(_("It is traditionally associated with {mood}.").format(mood=mood))
         else:
-            parts.append(_("No traditional mood is recorded for {maqam}.").format(maqam=name))
+            parts.append(_("No traditional mood is recorded for {maqam}.").format(
+                maqam=NAMES.say(name)))
         parts.append(_("These associations are conventions and are felt differently by different listeners."))
         self._msg(" ".join(parts))
 
@@ -7026,14 +7046,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         except Exception:
             fam, members = None, []
         if not fam:
-            self._msg(_("The family of {maqam} isn't recorded.").format(maqam=name))
+            self._msg(_("The family of {maqam} isn't recorded.").format(
+                maqam=NAMES.say(name)))
             return
         others = [x for x in members if x != name]
         if others:
             self._msg(_("The {family} family includes: {members}.").format(
-                family=fam, members=", ".join(members)))
+                family=NAMES.say(fam), members=self._listed(NAMES.say(x) for x in members)))
         else:
-            self._msg(_("{maqam} is the {family} family.").format(maqam=name, family=fam))
+            self._msg(_("{maqam} is the {family} family.").format(
+                maqam=NAMES.say(name), family=NAMES.say(fam)))
 
     def _play_degree_path(self, maqam, path, note_seconds=0.32):
         """Play a sequence of scale-degree indices of a maqam as a melodic line.
@@ -7358,7 +7380,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self._jamming = (self._session_player, prev_loop)
         try:
             maqam = self._current_maqam_dict()
-            name = maqam.get("n") if maqam else _("the maqam")
+            name = NAMES.say(maqam.get("n")) if maqam else _("the maqam")
         except Exception:
             name = _("the maqam")
         self._msg(_("Jamming in {maqam}. Play over the rhythm and drone. Press the same command again to stop.").format(maqam=name))
@@ -7456,7 +7478,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
         self._persist_edit(score)
         self._play_score_now(score)
-        self._msg(_("Retuned to {name}.").format(name=MAQ.MAQAMS[self.maqam]["n"]))
+        self._msg(_("Retuned to {name}.").format(name=NAMES.say(MAQ.MAQAMS[self.maqam]["n"])))
 
     @script(description=_("Studio: quantize the recording (snap notes to the beat) and play it"))
     def script_quantizeRecording(self, gesture):
@@ -8170,7 +8192,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def script_announceJins(self, gesture):
         m = MAQ.MAQAMS[self.maqam]
         if "lower" not in m:
-            self._msg(_("{name} has fixed jins").format(name=m["n"]))
+            self._msg(_("{name} has fixed jins").format(name=NAMES.say(m["n"])))
             return
         self._announce_jins()
 
@@ -8244,7 +8266,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         try:
             config.conf[CONFIG_SECTION]["preset%d" % slot] = json.dumps(data)
             name = MAQ.MAQAMS[self.maqam]["n"]
-            self._msg(_("Saved preset {n}: {maqam}").format(n=slot, maqam=name))
+            self._msg(_("Saved preset {n}: {maqam}").format(n=slot, maqam=NAMES.say(name)))
         except Exception:
             self._msg(_("Could not save the preset"))
 
@@ -8282,7 +8304,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         else:
             self.instrument = number("instrument", 0, 0, len(SYNTH.INSTRUMENTS) - 1)
         name = MAQ.MAQAMS[self.maqam]["n"]
-        self._msg(_("Preset {n}: {maqam}").format(n=slot, maqam=name))
+        self._msg(_("Preset {n}: {maqam}").format(n=slot, maqam=NAMES.say(name)))
 
     @script(description=_("Speak the keyboard help summary"))
     def script_help(self, gesture):
@@ -8358,10 +8380,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 pass
         # terser read-out just names the maqam; the fuller one adds the tonic
         if _cfg("highContrastReadout", False):
-            self._msg(m["n"])
+            self._msg(NAMES.say(m["n"]))
         else:
             q = _(", quarter tone") if m.get("q") else ""
-            self._msg(_("{name}, tonic {tonic}{q}").format(name=m["n"], tonic=m["tonic"], q=q))
+            self._msg(_("{name}, tonic {tonic}{q}").format(
+                name=NAMES.say(m["n"]), tonic=NAMES.note(m["tonic"]), q=q))
 
     def _announce_instrument(self, text):
         """Speak an instrument name, optionally interrupting any speech in
@@ -8390,7 +8413,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 config.conf[CONFIG_SECTION]["soundfontProgram"] = prog
             except Exception:
                 pass
-            self._announce_instrument(SF_ENGINE.GM_NAMES[prog])
+            self._announce_instrument(NAMES.say(SF_ENGINE.GM_NAMES[prog]))
             f = MAQ.freq_for(MAQ.MAQAMS[self.maqam], 0, 1, self.transpose, 0, self.cur_lower,
                              self.cur_upper, self.cur_join, self.intonation)
             h = self.sf_engine.note_on(f)
@@ -8410,7 +8433,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         else:
             self.instrument = max(0, min(n - 1, i))
         inst = SYNTH.INSTRUMENTS[self.instrument]
-        self._announce_instrument(inst["n"])
+        self._announce_instrument(NAMES.say(inst["n"]))
         f = MAQ.freq_for(MAQ.MAQAMS[self.maqam], 0, 1, self.transpose, 0, self.cur_lower,
                          self.cur_upper, self.cur_join, self.intonation)
         self.synth.play(self.instrument, f)
@@ -8458,13 +8481,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         name = MAQ.active_name(m, self.cur_lower, self.cur_upper, self.cur_join)
         lname = self.cur_lower or m.get("lower", "")
         uname = (self.cur_upper or m.get("upper", "")).replace("Tri", "")
-        self._msg(_("{name}: {lower} plus {upper}").format(name=name, lower=lname, upper=uname))
+        self._msg(_("{name}: {lower} plus {upper}").format(
+            name=NAMES.say(name), lower=NAMES.say(lname), upper=NAMES.say(uname)))
 
     def _announce_state(self):
         m = MAQ.MAQAMS[self.maqam]
         name = MAQ.active_name(m, self.cur_lower, self.cur_upper, self.cur_join)
-        parts = [name, _("tonic {t}").format(t=m["tonic"]),
-                 SYNTH.INSTRUMENTS[self.instrument]["n"]]
+        parts = [NAMES.say(name), _("tonic {t}").format(t=NAMES.note(m["tonic"])),
+                 NAMES.say(SYNTH.INSTRUMENTS[self.instrument]["n"])]
         if self.transpose:
             n = ("+%d" % self.transpose) if self.transpose > 0 else str(self.transpose)
             parts.append(_("transpose {n}").format(n=n))
@@ -8473,14 +8497,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             parts.append(_("intonation {name}").format(name=MAQ.intonation_name(self.intonation)))
         if self.iqa_on:
             parts.append(_("rhythm {r}").format(r=self._rhythm_name()))
-        self._msg(", ".join(parts))
+        self._msg(self._listed(parts))
 
     # ---------- rhythm engine ----------
 
     def _select_iqa(self, i):
         self.iqa_index = i % len(IQ.IQAAT)
         self._style = None          # choosing a rhythm puts the style away
-        self._msg(_("Rhythm {n}").format(n=IQ.IQAAT[self.iqa_index]["n"]))
+        self._msg(_("Rhythm {n}").format(n=NAMES.say(IQ.IQAAT[self.iqa_index]["n"])))
         if self.iqa_on:
             self._restart_iqa()
 
@@ -8750,7 +8774,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         for step in range(len(degs)):
             names.append(MAQ.spoken_note(m, step, self.transpose, 0,
                                          self.cur_lower, self.cur_upper, self.cur_join))
-        self._msg(", ".join(names))
+        self._msg(self._listed(names))
 
     def _scale_freq(self, step):
         """Frequency of a scale degree (0-based) in a comfortable register."""
@@ -8806,7 +8830,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         contour = [d for d in contour if d <= n]
         beat = 60.0 / max(40, self.bpm) / 2.0
         # give the phrase a little rhythmic life: lengthen the resting points
-        self._msg(_("Phrase for {name}").format(name=m["n"]))
+        self._msg(_("Phrase for {name}").format(name=NAMES.say(m["n"])))
         for i, d in enumerate(contour):
             if not self.play_mode:
                 break
@@ -9081,13 +9105,14 @@ class _MidiToolsHost(object):
         # prefer the rich multi-track MIDI report when available
         if MIDTOOLS is not None:
             try:
-                return MIDTOOLS.full_report(score)
+                return MIDTOOLS.full_report(score, NAMES.arabic())
             except Exception:
                 pass
         try:
             st = score.statistics()
             return _("{n} notes, {tracks} tracks, range {lo} to {hi}, about {secs} seconds.").format(
-                n=st["notes"], tracks=st["tracks"], lo=st["lowest"], hi=st["highest"],
+                n=st["notes"], tracks=st["tracks"],
+                lo=NAMES.note(st["lowest"]), hi=NAMES.note(st["highest"]),
                 secs=int(round(st["length_seconds"])))
         except Exception:
             return ""
@@ -9338,10 +9363,10 @@ class _MqmEditorHost(object):
         for i, tr in enumerate(self.score.tracks):
             tag = ""
             if self._soloed.get(i):
-                tag = " [solo]"
+                tag = ", " + _("soloed")
             elif self._muted.get(i):
-                tag = " [muted]"
-            name = tr.name or ("Track %d" % (i + 1))
+                tag = ", " + _("muted")
+            name = NAMES.say(tr.name or ("Track %d" % (i + 1)))
             out.append("%d. %s%s" % (i + 1, name, tag))
         return out
 
@@ -9353,7 +9378,13 @@ class _MqmEditorHost(object):
     def layer_text(self, index):
         if not (0 <= index < len(self.score.tracks)):
             return ""
-        return MQM.track_to_text(self.score.tracks[index], index)
+        text = MQM.track_to_text(self.score.tracks[index], index)
+        if NAMES.arabic():
+            # Only the remarks: the format itself is the same in every language.
+            text = re.sub("# instrument: (.+)", lambda m: "# الآلة: " + NAMES.say(m.group(1)), text)
+            text = text.replace("# start  dur  pitch  vel  [options]",
+                                "# البداية  المدّة  النغمة  الشدّة  [خيارات]")
+        return text
 
     def layer_summary(self, index):
         if not (0 <= index < len(self.score.tracks)):
@@ -9374,7 +9405,7 @@ class _MqmEditorHost(object):
         elif self._muted.get(index):
             state = ", " + _("muted")
         return _("Layer {i}: {name}, {kind}, {n} notes, volume {v}%, {pan}{state}.").format(
-            i=index + 1, name=tr.name or _("unnamed"), kind=kind, n=n,
+            i=index + 1, name=NAMES.say(tr.name) or _("unnamed"), kind=kind, n=n,
             v=vol, pan=where, state=state)
 
     # -- editing ----------------------------------------------------------
@@ -9385,7 +9416,7 @@ class _MqmEditorHost(object):
             new_track = MQM.parse_layer(text)
         except Exception as e:
             # report the error with its line so the user can fix it
-            return False, _("Could not apply: {err}").format(err=str(e))
+            return False, _("Could not apply: {err}").format(err=REASONS.reason(str(e)))
         # typed numbers can be anything; the players need sane ones
         for n in new_track.notes:
             n.clamp()
@@ -9636,7 +9667,7 @@ class _MqmEditorHost(object):
             sc = MIDIFILE.read_midi(path)
             sc.validate_and_repair()
         except Exception as e:
-            return _("Could not open that MIDI file: {err}").format(err=str(e))
+            return _("Could not open that MIDI file: {err}").format(err=REASONS.reason(str(e)))
         self.score = sc
         self._muted.clear(); self._soloed.clear(); self._volume.clear()
         self.source_name = os.path.basename(path)
@@ -9649,7 +9680,7 @@ class _MqmEditorHost(object):
                 text = f.read()
             sc = MQM.loads(text)
         except Exception as e:
-            return _("Could not open that Maqamusic file: {err}").format(err=str(e))
+            return _("Could not open that Maqamusic file: {err}").format(err=REASONS.reason(str(e)))
         self.score = sc
         self._muted.clear(); self._soloed.clear(); self._volume.clear()
         self.source_name = os.path.basename(path)
@@ -9665,7 +9696,7 @@ class _MqmEditorHost(object):
                     f.write(text)
             self._write_safely(path, write)
         except Exception as e:
-            return _("Could not save: {err}").format(err=str(e))
+            return _("Could not save: {err}").format(err=REASONS.reason(str(e)))
         return _("Saved {name}.").format(name=os.path.basename(path))
 
     def export_midi(self, path):
@@ -9673,7 +9704,7 @@ class _MqmEditorHost(object):
             score = self._score_for_file()
             self._write_safely(path, lambda tmp: MIDIFILE.write_midi(score, tmp))
         except Exception as e:
-            return _("Could not export: {err}").format(err=str(e))
+            return _("Could not export: {err}").format(err=REASONS.reason(str(e)))
         return _("Exported {name}.").format(name=os.path.basename(path))
 
     def editor_closed(self):
@@ -9756,12 +9787,15 @@ if _HAVE_GUI:
         French Horn, etc. Enter or the Choose button applies the selection;
         Escape cancels."""
 
-        def __init__(self, parent, title, items, current):
+        def __init__(self, parent, title, items, current, others=None):
             super(MaqamInstrumentDialog, self).__init__(
                 parent, title=title,
                 style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
             self.on_choose = None
             self._items = items
+            # The same names in Latin letters, so that typing finds them too when
+            # the list is in Arabic and the keyboard is not.
+            self._others = [n.lower() for n in others or ()]
             mainSizer = wx.BoxSizer(wx.VERTICAL)
             # NVDA names a list after the text created just before it
             mainSizer.Add(wx.StaticText(self, label=title), flag=wx.LEFT | wx.TOP,
@@ -9788,7 +9822,24 @@ if _HAVE_GUI:
             # double-clicking or pressing Enter in the list chooses immediately
             self.listBox.Bind(wx.EVT_LISTBOX_DCLICK, self.onOk)
             self.Bind(wx.EVT_CHAR_HOOK, self.onCharHook)
+            if NAMES.arabic():
+                self.listBox.Bind(wx.EVT_CHAR, self.onLetter)
             self.listBox.SetFocus()
+
+        def onLetter(self, evt):
+            """Go to the next name that begins with the letter, in either script.
+            The rows begin with their number, so the list itself finds digits only."""
+            letter = chr(evt.GetUnicodeKey() or 0).lower()
+            if letter.isalpha() and not evt.HasModifiers():
+                rows = [re.sub(r"^\d+\. ", "", x) for x in self._items]
+                n, now = len(rows), self.listBox.GetSelection()
+                for step in range(1, n + 1):
+                    i = (now + step) % n
+                    if rows[i].lower().startswith(letter) or (
+                            i < len(self._others) and self._others[i].startswith(letter)):
+                        self.listBox.SetSelection(i)
+                        return
+            evt.Skip()
 
         def onOk(self, evt):
             idx = self.listBox.GetSelection()
@@ -9989,7 +10040,7 @@ if _HAVE_GUI:
 
             # SoundFont instrument (General MIDI program 0..127)
             if SF_ENGINE is not None:
-                gmNames = ["%d. %s" % (i, n) for i, n in enumerate(SF_ENGINE.GM_NAMES)]
+                gmNames = ["%d. %s" % (i, NAMES.say(n)) for i, n in enumerate(SF_ENGINE.GM_NAMES)]
                 self.sfProgramChoice = helper.addLabeledControl(
                     _("SoundFont &instrument (General MIDI):"), wx.Choice, choices=gmNames)
                 self.sfProgramChoice.SetSelection(min(conf["soundfontProgram"], 127))
@@ -10063,7 +10114,7 @@ if _HAVE_GUI:
                 self.midiSnapCheck.SetValue(conf["midiSnapToMaqam"])
 
             # Default maqam
-            maqamNames = [m["n"] for m in MAQ.MAQAMS]
+            maqamNames = [NAMES.say(m["n"]) for m in MAQ.MAQAMS]
             self.maqamCombo = helper.addLabeledControl(
                 _("Default &maqam:"), wx.Choice, choices=maqamNames)
             self.maqamCombo.SetSelection(min(conf["defaultMaqam"], len(maqamNames) - 1))
@@ -10076,13 +10127,13 @@ if _HAVE_GUI:
                 MAQ.INTONATION_ORDER.index(GlobalPlugin._saved_intonation()))
 
             # Default instrument
-            instNames = [i["n"] for i in SYNTH.INSTRUMENTS]
+            instNames = [NAMES.say(i["n"]) for i in SYNTH.INSTRUMENTS]
             self.instCombo = helper.addLabeledControl(
                 _("Default &instrument:"), wx.Choice, choices=instNames)
             self.instCombo.SetSelection(min(conf["defaultInstrument"], len(instNames) - 1))
 
             # Default rhythm
-            rhythmNames = [r["n"] for r in IQ.IQAAT]
+            rhythmNames = [NAMES.say(r["n"]) for r in IQ.IQAAT]
             self.rhythmCombo = helper.addLabeledControl(
                 _("Default &rhythm:"), wx.Choice, choices=rhythmNames)
             self.rhythmCombo.SetSelection(min(conf["defaultRhythm"], len(rhythmNames) - 1))
@@ -10436,7 +10487,8 @@ if _HAVE_GUI:
                 i = self.sfCatalog.GetSelection()
                 if 0 <= i < len(self._sf_catalog):
                     e = self._sf_catalog[i]
-                    self.sfCatalogDesc.SetLabel("%s — %s" % (e["desc"], e["license"]))
+                    self.sfCatalogDesc.SetLabel("%s %s" % (
+                        REASONS.reason(e["desc"]), REASONS.reason(e["license"])))
             except Exception:
                 pass
 

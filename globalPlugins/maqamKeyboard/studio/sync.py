@@ -11,7 +11,7 @@ import math
 
 from . import history as _history
 from . import model
-from .i18n import _
+from .i18n import _, lib
 from .plugins import resolved
 
 LEVELS = ("vol", "pan", "width", "mute", "solo", "arm")
@@ -243,7 +243,7 @@ class Sync(object):
                 self.notice(str(result))
             else:
                 for warning in result.get("warnings") or ():
-                    self.notice(warning)
+                    self.notice(lib("sayreasons").reason(warning))
                 self._prepare(t.id, result.get("preparing") or ())
         self.ask("track.put", engine_track(self.project, t), done)
 
@@ -282,7 +282,7 @@ class Sync(object):
             # Translators: a recording could not be stretched or shifted; reason
             # comes from the engine.
             self.notice(_("{name} cannot be stretched: {reason}").format(
-                name=(c.name or c.take.name) if c else "", reason=data.get("e", "")))
+                name=(c.name or c.take.name) if c else "", reason=lib("sayreasons").reason(data.get("e", ""))))
         self._prepared()
 
     def _order(self):

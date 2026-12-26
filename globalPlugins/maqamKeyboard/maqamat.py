@@ -278,6 +278,8 @@ PC_ORDER_FLAT = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"
 PC_ORDER_NAT = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 FLAT_TO_SHARP = {"Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#"}
 DEGREE_WORDS = ["tonic", "2nd", "3rd", "4th", "5th", "6th", "7th", "octave"]
+DEGREE_WORDS_AR = [u"القرار", u"الثانية", u"الثالثة", u"الرابعة", u"الخامسة", u"السادسة",
+                   u"السابعة", u"الجواب"]
 
 # Arabic solfège note names (do re mi ...). Used when NVDA runs in Arabic.
 # C=دو, D=ري, E=مي, F=فا, G=صول, A=لا, B=سي. Flats say "بيمول".
@@ -563,7 +565,8 @@ def spoken_note(maqam, col, transpose=0, accidental=0,
     degs = active_degrees(maqam, cur_lower, cur_upper, cur_join)
     n = len(degs)
     step = col % n
-    deg_word = DEGREE_WORDS[step] if step < len(DEGREE_WORDS) else "%dth" % (step + 1)
+    words = DEGREE_WORDS_AR if _is_arabic() else DEGREE_WORDS
+    deg_word = words[step] if step < len(words) else "%dth" % (step + 1)
     tonic_name = FLAT_TO_SHARP.get(maqam["tonic"], maqam["tonic"])
     tonic_idx = PC_ORDER.index(tonic_name) if tonic_name in PC_ORDER else 0
     cents = tonic_idx * 100 + maqam.get("tonicCents", 0) + transpose * 100 + degs[step] + accidental

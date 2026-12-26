@@ -26,7 +26,7 @@ from .actions_notes import NoteActions
 from .actions_time import TimeActions
 from .actions_tracks import TrackActions
 from .base import speaks
-from .i18n import _
+from .i18n import _, lib
 from .meters import MeterActions
 
 # How long the sound may stay in exclusive mode before the user must confirm
@@ -293,7 +293,7 @@ class Studio(TrackActions, ItemActions, TimeActions, NoteActions, FxActions, Fil
     def _on_render_stalled(self, data):
         # Translators: a plug-in does not answer while a sound file is made.
         self.say(_("Rendering is held up. {reason} You can cancel it in the File menu.").format(
-            reason=data.get("e", "")))
+            reason=lib("sayreasons").reason(data.get("e", ""))))
 
     def _on_live_played(self, data):
         if self.step_input and data.get("track") == self.track_id:

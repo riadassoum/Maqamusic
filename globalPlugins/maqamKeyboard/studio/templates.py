@@ -10,7 +10,7 @@ from .projectfile import TEMPLATE_EXTENSION, atomic_write
 
 
 def _track(name, uid, preset, pan=0.0, vol=0.0, output=model.MASTER):
-    t = model.Track(name)
+    t = model.Track(name, made=preset)
     f = model.Fx(plugins.builtin(uid))
     f.preset = preset
     t.fx = [f]
@@ -20,7 +20,7 @@ def _track(name, uid, preset, pan=0.0, vol=0.0, output=model.MASTER):
 
 def _room(p, *tracks):
     # Translators: the name of a bus that adds a small room to every instrument.
-    room = model.Track(_("Room"), "bus")
+    room = model.Track(_("Room"), "bus", "Room")
     reverb = model.Fx(plugins.builtin("reverb"))
     reverb.preset = "Room"
     reverb.params = {"mix": 1.0}        # a send adds only the room, not the player again
@@ -63,7 +63,7 @@ def song():
     """Voice or another microphone over a rhythm and an accompaniment."""
     p = model.Project()
     # Translators: a track for singing.
-    voice = model.Track(_("Voice"))
+    voice = model.Track(_("Voice"), made="Voice")
     voice.input = {"kind": "audio", "channel": 1}
     voice.monitor = False
     voice.fx = [model.Fx(plugins.builtin(u)) for u in ("eq", "compressor")]

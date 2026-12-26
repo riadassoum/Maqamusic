@@ -440,7 +440,7 @@ class MultiTimbralPlayer(object):
         return self.engine.note_on(freq, note.velocity)
 
 
-def describe_midi(score):
+def describe_midi(score, arabic=False):
     """A short, speakable summary of a loaded MIDI file: how many tracks, their
     instruments, the tempo, and the length — what a player would announce when a
     file is opened. Uses General MIDI instrument names."""
@@ -458,6 +458,13 @@ def describe_midi(score):
             parts.append(name)
     minutes = int(total // 60)
     seconds = int(total % 60)
+    if arabic:
+        try:
+            from . import saynames
+        except ImportError:
+            import saynames
+        return u"المسارات %d: %s. السرعة %d. المدّة %d:%02d." % (
+            n_tracks, u"، ".join(saynames.say(p) for p in parts), bpm, minutes, seconds)
     summary = "%d track%s: %s. Tempo %d. Length %d:%02d." % (
         n_tracks, "" if n_tracks == 1 else "s",
         ", ".join(parts), bpm, minutes, seconds)

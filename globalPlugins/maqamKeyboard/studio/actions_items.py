@@ -390,7 +390,7 @@ class ItemActions(Actions):
         first = base.index(self._thawed())
         rows = sorted({row for row, _offset, _data in board["items"]})
         while len(base) <= first + rows[-1]:
-            new = model.Track(self._unique_name(_("Track")))
+            new = self._named("Track")
             self.project.tracks.append(new)
             base.append(new)
         targets = {row: self._thawed(base[first + row].id) for row in rows}
@@ -524,7 +524,7 @@ class ItemActions(Actions):
     @speaks
     def rename_item(self, name):
         for _t, c in self._items():
-            c.name = name.strip()
+            c.name, c.made = name.strip(), ""
         # Translators: the name of an undo step.
         return self._done(_("Rename item"), _("Renamed to {name}").format(name=name.strip()))
 

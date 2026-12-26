@@ -47,6 +47,11 @@ import time
 import types
 
 try:
+    from . import sayreasons
+except ImportError:
+    import sayreasons
+
+try:
     import addonHandler
     addonHandler.initTranslation()
 except Exception:
@@ -332,7 +337,7 @@ class _Process(object):
         else:
             reply._finish(error=EngineError(
                 # Translators: an audio engine problem, spoken as a sentence.
-                message.get("e") or _("The audio engine refused."),
+                sayreasons.reason(message.get("e") or "") or _("The audio engine refused."),
                 message.get("code") or "error"))
 
     def _event(self, message):
@@ -351,7 +356,8 @@ class _Process(object):
                 else:
                     done(False, EngineError(
                         # Translators: an audio engine problem, spoken as a sentence.
-                        message.get("reason") or message.get("e") or _("It failed."),
+                        sayreasons.reason(message.get("reason") or message.get("e") or "")
+                        or _("It failed."),
                         tail))
         self.link._emit(name, message)
 

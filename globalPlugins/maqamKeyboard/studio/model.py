@@ -12,6 +12,7 @@ halves, which is all that comping needs.
 
 import bisect
 import copy
+import re
 import uuid
 
 from .i18n import _, lib
@@ -126,10 +127,20 @@ class Take(object):
         self.ccs.sort(key=lambda c: c[0])
 
 
+def _again(name, made):
+    """A name Maqamusic gave, in the language of today, with its number."""
+    if not made:
+        return name
+    number = re.search(r" \d+$", name)
+    said = lib("saynames").say(made)
+    return said + number.group() if number and not re.search(r"\d$", made) else said
+
+
 class Clip(object):
-    def __init__(self, take=None, pos=0.0, length=4.0, name=""):
+    def __init__(self, take=None, pos=0.0, length=4.0, name="", made=""):
         self.id = new_id("c")
         self.name = name
+        self.made = made           # its internal name, if Maqamusic named it
         self.pos = clean(pos)
         self.len = max(MIN_LEN, clean(length))
         self.gain = 0.0
@@ -153,14 +164,15 @@ class Clip(object):
         return self.pos + self.len
 
     def data(self):
-        return {"id": self.id, "name": self.name, "pos": self.pos, "len": self.len,
+        return {"id": self.id, "name": self.name, "made": self.made, "pos": self.pos, "len": self.len,
                 "gain": self.gain, "fade_in": self.fade_in, "fade_out": self.fade_out,
                 "mute": self.mute, "loop": self.loop, "active": self.active,
                 "takes": [t.data() for t in self.takes]}
 
     @classmethod
     def load(cls, d):
-        c = cls(None, d.get("pos", 0.0), d.get("len", 4.0), d.get("name", ""))
+        made = d.get("made") or ""
+        c = cls(None, d.get("pos", 0.0), d.get("len", 4.0), _again(d.get("name", ""), made), made)
         c.id = d.get("id") or c.id
         for field in ("gain", "fade_in", "fade_out"):
             setattr(c, field, float(d.get(field, 0.0)))
@@ -205,6 +217,10 @@ class Fx(object):
     def instrument(self):
         return bool(self.desc.get("instrument"))
 
+    @property
+    def builtin(self):
+        return self.desc.get("format") == "builtin"
+
     FIELDS = ("desc", "name", "bypass", "isolated", "state", "params", "preset",
               "tuning", "snapshots", "favourites")
 
@@ -217,6 +233,13 @@ class Fx(object):
     @classmethod
     def load(cls, d):
         f = cls(d.get("desc"), d.get("name", ""))
+        if f.builtin:
+            # Our own are called what they are called in the language of today.
+            from . import plugins
+            try:
+                f.name = f.desc["name"] = plugins.builtin(f.desc.get("uid"))["name"]
+            except KeyError:
+                pass            # from a newer version
         f.id = d.get("id") or f.id
         f.bypass = bool(d.get("bypass", False))
         f.isolated = bool(d.get("isolated", True))
@@ -236,12 +259,13 @@ class Fx(object):
 
 class Track(object):
     # Fields that are plain values: stored, compared and undone one by one.
-    FIELDS = ("name", "kind", "vol", "pan", "width", "mute", "solo", "arm",
+    FIELDS = ("name", "made", "kind", "vol", "pan", "width", "mute", "solo", "arm",
               "monitor", "input", "output", "sends", "automation", "frozen")
 
-    def __init__(self, name="", kind="track"):
+    def __init__(self, name="", kind="track", made=""):
         self.id = MASTER if kind == "master" else new_id("t")
         self.name = name
+        self.made = made            # its internal name, if Maqamusic named it
         self.kind = kind
         self.vol = 0.0
         self.pan = 0.0
@@ -299,6 +323,7 @@ class Track(object):
         for field in cls.FIELDS:
             if field in d:
                 setattr(t, field, copy.deepcopy(d[field]))
+        t.name = _again(t.name, t.made)
         t.clips = [Clip.load(c) for c in d.get("clips", ())]
         t.fx = [Fx.load(f) for f in d.get("fx", ())]
         t.sort()
@@ -574,7 +599,7 @@ def position_text(project, beat):
 
 def maqam_named(name):
     for m in lib("maqamat").MAQAMS:
-        if m["n"].lower() == str(name).lower():
+        if m["n"].lower() == lib("saynames").internal(str(name)).lower():
             return m
     return None
 

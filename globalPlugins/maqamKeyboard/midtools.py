@@ -71,17 +71,34 @@ def all_track_info(score):
     return [track_info(t, score) for t in score.tracks]
 
 
-def describe_tracks(score):
+def _track_in_arabic(i, info):
+    try:
+        from . import saynames
+    except ImportError:
+        import saynames
+    parts = [saynames.say(info["name"]) if info["name"] else u"بلا اسم",
+             u"طبول" if info["is_percussion"] else saynames.say(info["family"]),
+             u"عدد النغمات %d" % info["notes"]]
+    if info["lowest"] and info["highest"]:
+        parts.append(u"من %s إلى %s" % (saynames.note(info["lowest"]),
+                                         saynames.note(info["highest"])))
+    return u"المسار %d: %s." % (i + 1, u"، ".join(parts))
+
+
+def describe_tracks(score, arabic=False):
     """A spoken-friendly multi-line description of each track."""
     infos = all_track_info(score)
     if not infos:
-        return "No tracks."
+        return u"لا مسارات." if arabic else "No tracks."
     lines = []
     for i, info in enumerate(infos):
         kind = "drums" if info["is_percussion"] else info["family"]
         rng = ""
         if info["lowest"] and info["highest"]:
             rng = ", %s to %s" % (info["lowest"], info["highest"])
+        if arabic:
+            lines.append(_track_in_arabic(i, info))
+            continue
         nm = info["name"] or ("track %d" % (i + 1))
         lines.append("Track %d: %s, %s, %d notes%s." % (
             i + 1, nm, kind, info["notes"], rng))
@@ -297,8 +314,35 @@ def estimate_tonic(score):
     return (rep.pitch_midi, best_pc)
 
 
-def full_report(score):
+def _tempo_in_arabic(score):
+    tempos = getattr(score, "tempos", None) or []
+    if len(tempos) > 1:
+        bpms = [t.bpm for t in tempos]
+        return u"السرعة من %d إلى %d نبضة في الدقيقة، عدد التغييرات %d." % (
+            min(bpms), max(bpms), len(tempos) - 1)
+    return u"السرعة %d." % round(score.tempo_at(0))
+
+
+def _report_in_arabic(score):
+    try:
+        from . import saynames
+    except ImportError:
+        import saynames
+    lines = [describe_tracks(score, True), _tempo_in_arabic(score)]
+    lo, hi, span = ambitus(score)
+    if lo and hi:
+        lines.append(u"المدى الكامل من %s إلى %s (أنصاف النغمات %d)." % (
+            saynames.note(lo), saynames.note(hi), span))
+    tonic = estimate_tonic(score)[1]
+    if tonic:
+        lines.append(u"القرار المرجَّح: %s." % saynames.note(tonic))
+    return "\n".join(lines)
+
+
+def full_report(score, arabic=False):
     """A complete spoken report of a MIDI file: tracks, tempo, range, tonic."""
+    if arabic:
+        return _report_in_arabic(score)
     lines = []
     lines.append(describe_tracks(score))
     lines.append(describe_tempo(score))

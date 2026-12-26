@@ -163,9 +163,11 @@ class Catalogue(object):
     # ---- the user's own presets and chains ----
     def _preset_folder(self, desc):
         # The hash keeps two plug-ins of one name apart.
+        # Our own go by their identifier, because their name changes with the language.
         code = hashlib.sha1(key_of(desc).encode("utf-8")).hexdigest()[:8]
         return os.path.join(self.folder, "presets",
-                            "%s %s" % (safe_name(desc.get("name", "")), code))
+                            "%s %s" % (safe_name(
+                                desc.get("uid" if desc.get("format") == "builtin" else "name", "")), code))
 
     @staticmethod
     def _names(folder, extension):

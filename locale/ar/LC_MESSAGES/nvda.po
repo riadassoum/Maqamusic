@@ -54,6 +54,13 @@ msgstr "محرّك الصوت غير متاح، ولذلك لا يمكن قيا�
 msgid "Test my sound device: find the shortest latency it plays cleanly"
 msgstr "اختبار جهاز الصوت: البحث عن أقصر زمن استجابة يعمل به دون تقطّع"
 
+#. Translators: no sound device is in use.
+#: globalPlugins/maqamKeyboard/__init__.py
+#: globalPlugins/maqamKeyboard/latency.py
+#: globalPlugins/maqamKeyboard/studio/actions.py
+msgid "No sound device is open."
+msgstr "لا جهاز صوت مفتوح."
+
 #. Translators: the test needs the audio engine, which has just been started
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "The audio engine is starting. Try again in a moment."
@@ -3497,6 +3504,10 @@ msgstr ""
 "نحو {secs}."
 
 #: globalPlugins/maqamKeyboard/__init__.py
+msgid "soloed"
+msgstr "إفراد مفعّل"
+
+#: globalPlugins/maqamKeyboard/__init__.py
 msgid "left {p}%"
 msgstr "يسار {p}%"
 
@@ -3511,10 +3522,6 @@ msgstr "آلة إيقاع"
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "melodic"
 msgstr "آلة لحنية"
-
-#: globalPlugins/maqamKeyboard/__init__.py
-msgid "soloed"
-msgstr "إفراد مفعّل"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Layer {i}: {name}, {kind}, {n} notes, volume {v}%, {pan}{state}."
@@ -3859,7 +3866,7 @@ msgstr "ت&زيين الإيقاع (إضافة ضربات تعبئة خفيفة 
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Concert &pitch, A4 in Hertz (440 is standard):"
-msgstr "ال&طبقة المرجعية، تردّد A4 بالهرتز (المعيار 440):"
+msgstr "ال&طبقة المرجعية، تردّد لا 4 بالهرتز (المعيار 440):"
 
 #: globalPlugins/maqamKeyboard/__init__.py
 msgid "Reverb amount (per&cent, 0 disables):"
@@ -6504,11 +6511,6 @@ msgstr "عاد الوضع المشترك. قارئ الشاشة مسموع من 
 msgid "{name}, {rate} hertz, {latency} milliseconds"
 msgstr "{name}، {rate} هرتز، {latency} ملّي ثانية"
 
-#. Translators: no sound device is in use.
-#: globalPlugins/maqamKeyboard/studio/actions.py
-msgid "No sound device is open."
-msgstr "لا جهاز صوت مفتوح."
-
 #. Translators: how busy the audio engine is.
 #: globalPlugins/maqamKeyboard/studio/actions.py
 msgid "processor {cpu} percent, {n} dropouts"
@@ -7354,6 +7356,7 @@ msgstr "تم قص {items}"
 
 #. Translators: items were deleted.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Delete items"
 msgstr "حذف مقاطع"
 
@@ -7377,12 +7380,6 @@ msgstr "لصق"
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
 msgid "Pasted {items}, now at {where}"
 msgstr "تم لصق {items}، والمؤشر الآن عند {where}"
-
-#. Translators: the name of a new track; a number is added when needed.
-#: globalPlugins/maqamKeyboard/studio/actions_items.py
-#: globalPlugins/maqamKeyboard/studio/actions_tracks.py
-msgid "Track"
-msgstr "مسار"
 
 #. Translators: items were repeated; says where the last copy begins.
 #: globalPlugins/maqamKeyboard/studio/actions_items.py
@@ -7924,12 +7921,6 @@ msgstr "أصبح في مقام {maqam}"
 msgid "Most likely {maqam} on {tonic}, then {other} on {otherTonic}"
 msgstr "الأرجح {maqam} على {tonic}، ثم {other} على {otherTonic}"
 
-#. Translators: the name of a track holding a drone.
-#: globalPlugins/maqamKeyboard/studio/actions_notes.py
-#: globalPlugins/maqamKeyboard/studio/templates.py
-msgid "Drone"
-msgstr "طنين"
-
 #. Translators: undo name, then what was made.
 #: globalPlugins/maqamKeyboard/studio/actions_notes.py
 #: globalPlugins/maqamKeyboard/studio/commands.py
@@ -8379,7 +8370,7 @@ msgstr "الطبقة المرجعية"
 #. Translators: undo name, then the frequency of A 4.
 #: globalPlugins/maqamKeyboard/studio/actions_time.py
 msgid "A is {hz} hertz"
-msgstr "تردّد النغمة A هو {hz} هرتز"
+msgstr "تردّد النغمة لا هو {hz} هرتز"
 
 #. Translators: a number of tracks.
 #: globalPlugins/maqamKeyboard/studio/actions_tracks.py
@@ -9601,6 +9592,10 @@ msgid "Moves the cursor to the beginning of the project."
 msgstr "ينقل المؤشر إلى بداية المشروع."
 
 #: globalPlugins/maqamKeyboard/studio/commands.py
+msgid "End of the project"
+msgstr "نهاية المشروع"
+
+#: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Moves the cursor to the end of the last item."
 msgstr "ينقل المؤشر إلى نهاية آخر مقطع."
 
@@ -9977,7 +9972,7 @@ msgstr "يقول أيّ مقام تبدو نغمات المقطع منه."
 
 #: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Sets the frequency of A."
-msgstr "يضبط تردّد النغمة A."
+msgstr "يضبط تردّد النغمة لا."
 
 #: globalPlugins/maqamKeyboard/studio/commands.py
 msgid "Level of this track"
@@ -10144,12 +10139,6 @@ msgstr "تعذّر فهم هذا الملف."
 msgid "There are no notes in that file."
 msgstr "لا نغمات في هذا الملف."
 
-#. Translators: a built-in instrument.
-#: globalPlugins/maqamKeyboard/studio/imports.py
-#: globalPlugins/maqamKeyboard/studio/plugins.py
-msgid "Percussion"
-msgstr "إيقاع"
-
 #. Translators: a warning that a track is too loud.
 #: globalPlugins/maqamKeyboard/studio/meters.py
 msgid "{name} clips: {level}, {where}"
@@ -10259,6 +10248,11 @@ msgstr "أوتار منقورة"
 #: globalPlugins/maqamKeyboard/studio/plugins.py
 msgid "Synthesizer"
 msgstr "سنثسايزر"
+
+#. Translators: a built-in instrument.
+#: globalPlugins/maqamKeyboard/studio/plugins.py
+msgid "Percussion"
+msgstr "إيقاع"
 
 #. Translators: a built-in instrument.
 #: globalPlugins/maqamKeyboard/studio/plugins.py
@@ -10430,6 +10424,10 @@ msgstr "رقّ"
 #: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Darbuka"
 msgstr "دربكة"
+
+#: globalPlugins/maqamKeyboard/studio/templates.py
+msgid "Drone"
+msgstr "طنين"
 
 #. Translators: a track for singing.
 #: globalPlugins/maqamKeyboard/studio/templates.py
@@ -11360,7 +11358,7 @@ msgstr "كل 8 دورات"
 #. Translators: asks for the frequency of the note A.
 #: globalPlugins/maqamKeyboard/studio/window.py
 msgid "Frequency of A in hertz"
-msgstr "تردّد النغمة A بالهرتز"
+msgstr "تردّد النغمة لا بالهرتز"
 
 #. Translators: title and fields of the window for the sound device.
 #: globalPlugins/maqamKeyboard/studio/window.py
@@ -11439,6 +11437,9 @@ msgid ""
 "The studio did not close properly last time. Do you want to recover {name}?"
 msgstr ""
 "لم يُغلق الاستوديو على نحو سليم في المرّة الماضية. أتريد استعادة {name}؟"
+
+#~ msgid "Track"
+#~ msgstr "مسار"
 
 #~ msgid "  Number keys 1 to 0 choose the maqam."
 #~ msgstr ""

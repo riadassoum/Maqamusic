@@ -326,7 +326,7 @@ def degree_to_cents(maqam, degree_index):
 # shared pivot named, for a "where can I go from here" helper.
 # ---------------------------------------------------------------------------
 
-def modulation_targets(maqam_name, limit=6):
+def modulation_targets(maqam_name, limit=6, arabic=False):
     """Return a ranked list of {maqam, reason, shared} modulation suggestions
     from a maqam, based on shared ajnas and shared scale tones."""
     if _maq is None:
@@ -352,20 +352,25 @@ def modulation_targets(maqam_name, limit=6):
         weight = shared
         # a shared lower jins is a strong, smooth modulation
         if src_low[2] and low[2] and src_low[2] == low[2]:
-            reason = "shares the lower %s jins" % src_low[0]
+            reason = (u"يشتركان في الجنس السفلي %s" % _said(src_low) if arabic
+                      else "shares the lower %s jins" % src_low[0])
             weight += 4
         elif src_up[2] and up[2] and src_up[2] == up[2]:
-            reason = "shares the upper %s jins" % src_up[0]
+            reason = (u"يشتركان في الجنس العلوي %s" % _said(src_up) if arabic
+                      else "shares the upper %s jins" % src_up[0])
             weight += 3
         elif src_low[2] and up[2] and src_low[2] == up[2]:
-            reason = "your lower %s becomes its upper jins" % src_low[0]
+            reason = (u"جنسك السفلي %s يصبح جنسه العلوي" % _said(src_low) if arabic
+                      else "your lower %s becomes its upper jins" % src_low[0])
             weight += 2
         else:
-            reason = "shares %d scale tones" % shared
+            reason = (u"عدد النغمات المشتركة %d" % shared if arabic
+                      else "shares %d scale tones" % shared)
         # same family (same lower jins) is the most natural neighbourhood
         tgt_family = maqam_family(m["n"])
         if src_family and tgt_family and src_family == tgt_family:
-            reason = "in the same %s family" % src_family
+            reason = (u"من عائلة %s نفسها" % maqam_said(src_family) if arabic
+                      else "in the same %s family" % src_family)
             weight += 5
         out.append({"maqam": m["n"], "reason": reason, "shared": shared, "weight": weight})
     out.sort(key=lambda r: r["weight"], reverse=True)
@@ -392,15 +397,15 @@ def describe_maqam(maqam, arabic=False):
     if arabic:
         join_ar = (u"الخامسة" if join >= 650 else
                    u"الرابعة" if join >= 450 else u"الثالثة")
-        parts = [u"مقام %s." % name]
+        parts = [u"مقام %s." % maqam_said(name)]
         if fam:
-            parts.append(u"من عائلة %s." % fam)
+            parts.append(u"من عائلة %s." % maqam_said(fam))
         if low[0]:
             parts.append(u"الجنس السفلي %s." % (_jins_ar(low[2]) or low[0]))
         if up[0]:
             parts.append(u"والجنس العلوي %s على %s." % (_jins_ar(up[2]) or up[0], join_ar))
         if mood:
-            parts.append(u"يرتبط تقليدياً بـ%s." % mood)
+            parts.append(u"يرتبط في التقليد الموسيقي بما يلي: %s." % mood)
         return u" ".join(parts)
     parts = ["Maqam %s." % name]
     if fam:
@@ -412,6 +417,19 @@ def describe_maqam(maqam, arabic=False):
     if mood:
         parts.append("It is traditionally associated with %s." % mood)
     return " ".join(parts)
+
+
+def maqam_said(name):
+    """The Arabic name of a maqam or of a family."""
+    try:
+        from . import saynames
+    except ImportError:
+        import saynames
+    return saynames.say(name)
+
+
+def _said(jins):
+    return _jins_ar(jins[2]) or jins[0]
 
 
 def _jins_ar(key):
@@ -559,8 +577,8 @@ def compare_maqamat(name_a, name_b, arabic=False):
     shared_up = ua[2] and ub[2] and ua[2] == ub[2]
 
     if arabic:
-        parts = [u"%s و%s: " % (name_a, name_b)]
-        parts.append(u"يتّفقان في %d من %d درجة. " % (same, n))
+        parts = [u"%s و%s: " % (maqam_said(name_a), maqam_said(name_b))]
+        parts.append(u"عدد الدرجات المتّفقة %d من %d. " % (same, n))
         if shared_low:
             parts.append(u"ويشتركان في الجنس السفلي %s. " % (_jins_ar(la[2]) or la[0]))
         if shared_up:

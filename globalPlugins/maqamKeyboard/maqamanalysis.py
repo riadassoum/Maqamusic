@@ -306,12 +306,44 @@ def detect_modulations(score, window_seconds=8.0, hop_seconds=4.0):
     return cleaned
 
 
-def format_report(score):
+def _report_in_arabic(score, overall):
+    try:
+        from . import saynames, maqamtheory
+    except ImportError:
+        import saynames
+        import maqamtheory
+    if not overall["maqam"]:
+        return u"لا نغمات لتحليلها."
+    say = saynames.say
+    lines = [u"المقام الأرجح: %s على %s (نسبة الثقة نحو %d بالمئة)." % (
+        say(overall["maqam"]), saynames.note(overall.get("tonic", "?")),
+        int(overall["confidence"] * 100))]
+    for m in _maq.MAQAMS:
+        if m["n"] == overall["maqam"]:
+            lines.append(maqamtheory.describe_maqam(m, True))
+    others = [u"%s (%d بالمئة)" % (say(a[0]), int(a[1] * 100))
+              for a in overall["alternatives"] if a[1] > 0.05]
+    if others:
+        lines.append(u"احتمالات أخرى: %s." % u"، ".join(others))
+    segments = detect_modulations(score)
+    if len(segments) > 1:
+        lines.append(u"يبدو أن القطعة تنتقل بين عدّة مقامات:")
+        for seg in segments:
+            lines.append(u"  %s من الثانية %.0f إلى الثانية %.0f." % (
+                say(seg["maqam"]), seg["start"], seg["end"]))
+    lines.append(u"تنبيه: تمييز المقام تجريبي. فالمقامات التي يجمعها سلّم واحد يصعب التفريق بينها "
+                 u"من النغمات وحدها، لأن الفرق بينها في سير اللحن بقدر ما هو في النغمات.")
+    return "\n".join(lines)
+
+
+def format_report(score, arabic=False):
     """A human-readable, screen-reader-friendly report of the maqam analysis —
     the text the 'analyse this' command speaks or shows. Includes the overall
     guess, its confidence, the alternatives, the maqam's structure (its ajnas),
     and any modulations."""
     overall = detect_maqam(score)
+    if arabic:
+        return _report_in_arabic(score, overall)
     lines = []
     if not overall["maqam"]:
         return "No notes to analyse."

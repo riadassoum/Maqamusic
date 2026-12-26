@@ -905,9 +905,10 @@ class SilentSF(SilentEngineMixin):
 
 
 # --------------------------------------------------------------- install ---
-def install(config_path):
+def install(config_path, lang="en"):
     """Put the stub modules in sys.modules and return the Env."""
     env = Env(config_path)
+    env.lang = lang
 
     def module(name, **attrs):
         m = types.ModuleType(name)
@@ -931,8 +932,16 @@ def install(config_path):
 
     import builtins
 
+    catalogue = os.path.join(os.path.dirname(os.path.dirname(PLUGIN_DIR)), "locale", lang,
+                             "LC_MESSAGES", "nvda.mo")
+    translate = lambda s: s     # noqa: E731
+    if os.path.isfile(catalogue):
+        import gettext
+        with open(catalogue, "rb") as f:
+            translate = gettext.GNUTranslations(f).gettext
+
     def init_translation():
-        builtins._ = lambda s: s
+        builtins._ = translate
         builtins.ngettext = lambda a, b, n: a if n == 1 else b
         builtins.pgettext = lambda c, s: s
     init_translation()
@@ -1243,9 +1252,9 @@ def _gesture_ident(bound):
     return frozenset(names[:-1]), scan, ext
 
 
-def load_plugin(config_path, silent=True):
+def load_plugin(config_path, silent=True, lang="en"):
     """Install the stubs and import the add-on fresh. Returns (module, env)."""
-    env = install(str(config_path))
+    env = install(str(config_path), lang)
     for name, mod in list(sys.modules.items()):
         f = getattr(mod, "__file__", None) or ""
         if name.split(".")[0] == "maqamKeyboard" or (

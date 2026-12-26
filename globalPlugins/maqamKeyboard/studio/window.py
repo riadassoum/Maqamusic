@@ -384,15 +384,15 @@ class ParamDialog(Dialog):
     def show_rows(self):
         now = self.current()
         words = self.words.GetValue().lower().split()
-        self.shown = [p for p in self.rows if all(
-            w in (p["name"] + " " + p.get("group", "")).lower() for w in words)]
+        self.shown = [p for p in self.rows if 
+            lib("saynames").matches(words, p["name"], p.get("group", ""))]
         ids = [p["id"] for p in self.shown]
         self.list.fill([self.row_text(p) for p in self.shown],
                        ids.index(now["id"]) if now and now["id"] in ids else 0)
         self.selected()
 
     def row_text(self, p):
-        parts = [p["name"], p["text"]]
+        parts = [p.get("said", p["name"]), p["text"]]
         if p.get("favourite"):
             parts.append(_("favourite"))
         if p.get("readOnly"):
@@ -529,9 +529,9 @@ class PresetDialog(Dialog):
 
     def refresh(self):
         words = self.words.GetValue().lower().split()
-        self.shown = [p for p in self.found if all(w in p[2].lower() for w in words)]
+        self.shown = [p for p in self.found if lib("saynames").matches(words, p[2])]
         # Translators: marks a preset saved by the user.
-        self.list.fill([p[2] + (", " + _("mine") if p[0] == "own" else "") for p in self.shown], 0)
+        self.list.fill([self.studio.preset_text(self.fid, p[2], p[0]) + (", " + _("mine") if p[0] == "own" else "") for p in self.shown], 0)
 
     def load(self):
         i = self.list.chosen()
@@ -888,7 +888,7 @@ class AutomationDialog(Dialog):
         s = self.studio
         self.targets = s.automation_targets(t)
         if target and target not in [x[0] for x in self.targets]:
-            self.targets.append((target, name))
+            self.targets.append((target, s.param_name(target, name)))
         # Translators: what is automated.
         self.what = self.labelled(_("&What"), lambda: wx.Choice(
             self, choices=[x[1] for x in self.targets]))
@@ -1551,11 +1551,11 @@ class StudioFrame(wx.Frame):
 
     def ask_maqam(self, parent=None):
         maqamat = lib("maqamat")
-        side = "ar" if maqamat._is_arabic() else "n"
+        say = lib("saynames").say
         names = [m["n"] for m in maqamat.MAQAMS]
         now = self.studio.project.maqam_at(self.studio.cursor)[0]
         # Translators: title of the list of maqams.
-        i = self.ask_choice(_("Maqam"), [m[side] for m in maqamat.MAQAMS],
+        i = self.ask_choice(_("Maqam"), [say(n) for n in names],
                             names.index(now) if now in names else 0, parent)
         return None if i is None else names[i]
 
@@ -1709,7 +1709,7 @@ class StudioFrame(wx.Frame):
             return plugins.builtin(ready[i][0]), ready[i][1]
         if i == len(ready):
             names = lib("mqm").GM_NAMES
-            k = self.ask_choice(_("Instrument"), names)
+            k = self.ask_choice(_("Instrument"), [lib("saynames").say(n) for n in names])
             return None if k is None else (plugins.soundfont(), names[k])
         desc = PluginBrowser(self, "instrument").ask()
         return (desc, "") if desc else None
@@ -1937,14 +1937,14 @@ class StudioFrame(wx.Frame):
 
     def maqam(self):
         maqamat, s = lib("maqamat"), self.studio
-        side = "ar" if maqamat._is_arabic() else "n"
+        say = lib("saynames").say
         names = [m["n"] for m in maqamat.MAQAMS]
         name, tonic = s.project.maqam_at(s.cursor)
         # A quarter tone apart, two octaves around the usual tonics.
         tonics = [4800.0 + 50 * i for i in range(49)]
         # Translators: the tonic a maqam usually has.
         answer = self._here_or_change(_("Maqam"), [
-            ("maqam", _("Maqam"), "choice", names.index(name), [m[side] for m in maqamat.MAQAMS]),
+            ("maqam", _("Maqam"), "choice", names.index(name), [say(n) for n in names]),
             # Translators: the first degree of the maqam.
             ("tonic", _("Tonic"), "choice", 0, [_("the usual one")] + [
                 model.pitch_name(t) for t in tonics])])
@@ -1966,10 +1966,10 @@ class StudioFrame(wx.Frame):
 
     def iqaa(self):
         iqaat = lib("iqaat").IQAAT
-        side = "ar" if lib("maqamat")._is_arabic() else "n"
+        say = lib("saynames").say
         # Translators: title and fields of the window that makes a rhythm.
         answer = Form(self, _("Add rhythm"), [
-            ("iqaa", _("Rhythm"), "choice", 0, [x[side] for x in iqaat]),
+            ("iqaa", _("Rhythm"), "choice", 0, [say(x["n"]) for x in iqaat]),
             ("Darbuka", _("Darbuka"), "check", True, None),
             ("Riqq", _("Riqq"), "check", True, None),
             # Translators: a large frame drum.

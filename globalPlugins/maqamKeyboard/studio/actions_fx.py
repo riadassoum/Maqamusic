@@ -30,7 +30,7 @@ class FxActions(Actions):
             parts.append(_("not running"))
         if f.preset:
             # Translators: which preset a plug-in is on.
-            parts.append(_("preset {name}").format(name=f.preset))
+            parts.append(_("preset {name}").format(name=self.preset_text(f.id, f.preset)))
         return ", ".join(parts)
 
     def _fx(self, fid):
@@ -327,6 +327,18 @@ class FxActions(Actions):
         return self._done(_("Tuning method"), self.tuning_route_text(route))
 
     # ---- parameters ----
+    def preset_text(self, fid, name, kind="plugin"):
+        """A preset as it is said. The presets of our own plug-ins have names in
+        Arabic too; those of others, and what the user saved, stay as they are."""
+        _t, f = self.project.find_fx(fid)
+        if f is None or not f.builtin or kind == "own" or name in self.catalogue.presets(f.desc):
+            return name
+        return lib("saynames").say(name, plugin=True)
+
+    @staticmethod
+    def _own_text(f, text):
+        return lib("saynames").value(text) if f.builtin else text
+
     def fx_params(self, fid, done, find=""):
         """done(list of parameters, or None if it cannot be). Favourites come
         first; hidden ones and those nobody can change or read are left out."""
@@ -340,7 +352,8 @@ class FxActions(Actions):
             rows = [p for p in result["params"] if not p.get("hidden") and p.get("name")]
             rows.sort(key=lambda p: p["id"] not in f.favourites)
             for p in rows:
-                p["text"] = self.param_text(p)
+                p["text"] = self._own_text(f, self.param_text(p))
+                p["said"] = lib("saynames").say(p["name"], plugin=True) if f.builtin else p["name"]
                 p["favourite"] = p["id"] in f.favourites
             done(rows)
         request = {"fx": fid}
@@ -378,7 +391,7 @@ class FxActions(Actions):
         pid, old = p["id"], p["value"]
         request = {"fx": fid, "param": pid}
         if text is not None:
-            request["text"] = text
+            request["text"] = lib("saynames").raw_value(text) if f.builtin else text
         else:
             request["value"] = value = max(0.0, min(1.0, value))
 
@@ -391,7 +404,7 @@ class FxActions(Actions):
                 return
             new = result["value"]
             p.update(value=new, text=result.get("text", ""))
-            p["text"] = spoken = self.param_text(p)
+            p["text"] = spoken = self._own_text(f, self.param_text(p))
             if abs(new - old) > 1e-9:
                 # What it was goes in first, so that undo has something to
                 # return to even if nobody had touched it before.
@@ -401,7 +414,7 @@ class FxActions(Actions):
                 self.sync.echo.add((fid, "params"))
                 # Translators: undo step: a parameter of a plug-in was changed.
                 self.history.commit(_("{parameter} of {plugin}").format(
-                    parameter=p["name"], plugin=f.name), merge=("param", fid, pid))
+                    parameter=p.get("said", p["name"]), plugin=f.name), merge=("param", fid, pid))
                 self.sync.echo = set()
             elif value is None or abs(value - old) > 1e-6:
                 # Translators: a plug-in refused a new value and kept the old one.
@@ -484,7 +497,8 @@ class FxActions(Actions):
             def change(then):
                 self.sync.ask("fx.preset", {"fx": fid, "index": which}, then)
         # Translators: the name of an undo step.
-        self._swap_state(fid, change, _("Load preset"), name, name)
+        self._swap_state(fid, change, _("Load preset"), name,
+                         self.preset_text(fid, name, kind))
         return ""
 
     def _send_state(self, fid, state, params, then):
@@ -630,6 +644,11 @@ class FxActions(Actions):
                    for lane in t.automation if lane["target"].startswith("fx:"))
         return out
 
+    def param_name(self, target, name):
+        """The name of a plug-in's parameter as it is said."""
+        _t, f = self.project.find_fx(target.split(":")[1])
+        return lib("saynames").say(name, plugin=True) if f is not None and f.builtin else name
+
     def target_name(self, t, target):
         kind, _sep, rest = target.partition(":")
         if kind == "send":
@@ -639,9 +658,9 @@ class FxActions(Actions):
         if kind == "fx":
             fid, _sep, pid = rest.partition(":")
             _t, f = self.project.find_fx(fid)
-            lane = t.lane(target)
+            name = self.param_name(target, (t.lane(target) or {}).get("name") or pid)
             return _("{parameter} of {plugin}").format(
-                parameter=(lane or {}).get("name") or pid, plugin=f.name if f else "?")
+                parameter=name, plugin=f.name if f else "?")
         return {"vol": _("Volume"), "pan": _("Pan"), "mute": _("Mute")}[kind]
 
     @staticmethod

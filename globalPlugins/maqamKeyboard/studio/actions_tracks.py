@@ -6,7 +6,7 @@ import time
 
 from . import model
 from .base import Actions, Cannot, speaks
-from .i18n import _
+from .i18n import _, lib
 from .model import count_text, db_text, pan_text
 
 
@@ -136,6 +136,12 @@ class TrackActions(Actions):
             n += 1
         return "%s %d" % (name, n)
 
+    def _named(self, internal, kind="track"):
+        """A new track with a name of Maqamusic's own, like "Oud". The internal
+        name is kept with it, so that the project says it in whatever language
+        it is opened; a track the user renames keeps what was typed."""
+        return model.Track(self._unique_name(lib("saynames").say(internal)), kind, internal)
+
     def _insert_track(self, t, after=None):
         index = self.project.index(after or self.track_id)
         self.project.tracks.insert(index + 1 if index >= 0 else len(self.project.tracks), t)
@@ -145,9 +151,9 @@ class TrackActions(Actions):
     @speaks
     def add_track(self, name="", desc=None, preset=""):
         """A new track after the current one, with an instrument if given."""
+        name = name or (not preset and (desc or {}).get("name")) or ""
         # Translators: the name of a new track; a number is added when needed.
-        t = model.Track(self._unique_name(name or preset or (desc or {}).get("name")
-                                          or _("Track")))
+        t = model.Track(self._unique_name(name)) if name else self._named(preset or "Track")
         if desc:
             f = model.Fx(desc)
             f.preset = preset
@@ -159,7 +165,8 @@ class TrackActions(Actions):
     @speaks
     def add_bus(self, name=""):
         # Translators: the name of a new bus.
-        t = model.Track(self._unique_name(name or _("Bus")), "bus")
+        t = self._named("Bus", "bus") if name in ("", _("Bus")) else model.Track(
+            self._unique_name(name), "bus")
         self._insert_track(t)
         # Translators: a bus was added.
         return self._done(_("Add bus"), _("Added bus {name}").format(name=t.name))
@@ -173,7 +180,8 @@ class TrackActions(Actions):
             # Translators: refusal.
             raise Cannot(_("Mark the tracks to put in the folder first."))
         # Translators: the name of a new folder of tracks.
-        t = model.Track(self._unique_name(name or _("Folder")), "bus")
+        t = self._named("Folder", "bus") if name in ("", _("Folder")) else model.Track(
+            self._unique_name(name), "bus")
         outputs = {x.output for x in members}
         if len(outputs) == 1:
             t.output = outputs.pop()
@@ -249,7 +257,7 @@ class TrackActions(Actions):
         if not name:
             # Translators: refusal.
             raise Cannot(_("The name is empty."))
-        t.name = name
+        t.name, t.made = name, ""
         # Translators: something was renamed.
         return self._done(_("Rename track"), _("Renamed to {name}").format(name=name))
 
@@ -469,7 +477,8 @@ class TrackActions(Actions):
                     "automation": [a for a in t.automation if a["target"].startswith("fx:")]}
         take = model.Take("audio", t.name)
         take.file, take.seconds = path, seconds
-        t.clips = [model.Clip(take, start, self.project.beats_after(start, seconds), t.name)]
+        t.clips = [model.Clip(take, start, self.project.beats_after(start, seconds), t.name,
+                              t.made)]
         t.automation = [a for a in t.automation if not a["target"].startswith("fx:")]
         t.fx = []
         t.arm = False

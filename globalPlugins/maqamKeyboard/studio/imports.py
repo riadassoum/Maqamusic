@@ -76,9 +76,10 @@ def score_to_tracks(score, start=0.0):
         if not part.notes:
             continue
         percussion = part.is_percussion or part.channel == 9
-        name = part.name or (_("Percussion") if percussion else
-                             lib("mqm").gm_name(part.program))
-        t = model.Track(name)
+        made = "" if part.name else ("Percussion" if percussion
+                                     else lib("mqm").gm_name(part.program))
+        name = part.name or lib("saynames").say(made)
+        t = model.Track(name, made=made)
         t.pan = round(max(-1.0, min(1.0, part.pan)), 3)
         if part.sound:              # a sampled instrument, from another keyboard's set
             t.fx = [model.Fx(dict(plugins.builtin("sampler"), path=part.sound))]

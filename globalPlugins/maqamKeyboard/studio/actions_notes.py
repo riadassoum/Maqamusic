@@ -85,11 +85,12 @@ class NoteActions(Actions):
         _octave, index, away = model.degree_of(pitch, tonic, degrees)
         if abs(away) > 30:
             # Translators: a note that does not belong to the maqam.
-            return _("outside {maqam}").format(maqam=name)
+            return _("outside {maqam}").format(maqam=lib("saynames").say(name))
         theory = lib("maqamtheory")
         word = theory.degree_name(index, lib("maqamat")._is_arabic())
         # Translators: a note's degree, like "3rd of Rast".
-        return _("{degree} of {maqam}").format(degree=word, maqam=name)
+        return _("{degree} of {maqam}").format(
+            degree=word, maqam=lib("saynames").say(name))
 
     def note_text(self, n, c=None, full=False):
         c = c or self.note_clip()
@@ -565,7 +566,7 @@ class NoteActions(Actions):
                 self._retune(s, (old_tonic if tonic is None else tonic) + octave * 1200.0 + place)
         # Translators: a melody was rewritten in another maqam.
         return self._transform(work, _("Change maqam"), _("Now in {maqam}").format(
-            maqam=maqam["n"]))
+            maqam=lib("saynames").say(maqam["n"])))
 
     @speaks
     def identify_maqam(self):
@@ -576,9 +577,11 @@ class NoteActions(Actions):
             score_lib.Note(n.key, int(n.p * _TPQ), max(1, int(n.len * _TPQ)), 100, n.cents)
             for n in chosen])
         best, second = ranked[0], ranked[1]
+        names = lib("saynames")
         # Translators: the most and second most likely maqam of some notes.
         return _("Most likely {maqam} on {tonic}, then {other} on {otherTonic}").format(
-            maqam=best[0], tonic=best[2], other=second[0], otherTonic=second[2])
+            maqam=names.say(best[0]), tonic=names.note(best[2]),
+            other=names.say(second[0]), otherTonic=names.note(second[2]))
 
     def _span(self):
         """The time a generated track should fill."""
@@ -601,7 +604,7 @@ class NoteActions(Actions):
                 n.set_pitch(tonic - 1200.0 + interval)
                 take.notes.append(n)
         # Translators: the name of a track holding a drone.
-        t = model.Track(self._unique_name(_("Drone")))
+        t = self._named("Drone")
         t.vol = -6.0
         self._give_instrument(t, "analog", preset)
         t.clips = [model.Clip(take, start, end - start)]
@@ -618,7 +621,7 @@ class NoteActions(Actions):
         its own track; fills: ornament every so many cycles, 0 for never."""
         iqa = None
         for x in lib("iqaat").IQAAT:
-            if x["n"].lower() == name.lower():
+            if x["n"].lower() == lib("saynames").internal(name).lower():
                 iqa = x
         if iqa is None:
             # Translators: refusal.
@@ -647,10 +650,11 @@ class NoteActions(Actions):
                                                      0.4 if i % 2 else 0.5))
             take.sort()
             take.period = clean(cycles * cycle)
-            t = model.Track(self._unique_name(layer))
+            t = self._named(layer)
             t.pan = {"Riqq": 0.25, "Daff": -0.15}.get(layer, 0.0)
             self._give_instrument(t, "percussion", layer)
-            c = model.Clip(take, start, max(cycle, end - start), iqa["n"])
+            c = model.Clip(take, start, max(cycle, end - start),
+                           lib("saynames").say(iqa["n"]), iqa["n"])
             c.loop = True
             t.clips = [c]
             self._insert_track(t)
@@ -658,7 +662,7 @@ class NoteActions(Actions):
             self.item_id = c.id
         # Translators: undo name, then the rhythm and the tracks made for it.
         return self._done(_("Add rhythm"), _("{name}, {length} per cycle, on {tracks}").format(
-            name=iqa["n"], length=beats_text(cycle), tracks=", ".join(made)))
+            name=lib("saynames").say(iqa["n"]), length=beats_text(cycle), tracks=", ".join(made)))
 
     @speaks
     def double_melody(self, desc=None, preset="", octave=0, seconds=0.018):
@@ -676,7 +680,8 @@ class NoteActions(Actions):
                 n.set_pitch(n.pitch + 1200.0 * octave)
         new.take.sort()
         # Translators: a track playing the same melody as another.
-        t = model.Track(self._unique_name(preset or _("{name} double").format(name=source.name)))
+        t = self._named(preset) if preset else model.Track(
+            self._unique_name(_("{name} double").format(name=source.name)))
         t.output = source.output
         if desc:
             f = model.Fx(desc)

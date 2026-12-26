@@ -29,6 +29,11 @@ Pure logic. No audio, no NVDA. The host wires "play this note" to an engine and
 
 import copy
 
+try:
+    from . import saynames
+except ImportError:
+    import saynames
+
 # Translations: bind _() to this add-on's own catalogue; identity outside NVDA.
 try:
     import addonHandler
@@ -304,7 +309,7 @@ class ScoreEditor(object):
         if note is None:
             # Translators: spoken when there is no note to describe.
             return _("no note")
-        name = _score.midi_to_name(note.pitch_midi, note.cents)
+        name = saynames.note(_score.midi_to_name(note.pitch_midi, note.cents))
         beats = note.duration / float(self.tpq)
         length = self._beats_word(beats)
         start_beat = note.start / float(self.tpq) + 1
