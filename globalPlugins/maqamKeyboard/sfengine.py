@@ -1403,7 +1403,9 @@ class SFEngine(object):
             self.available = True
         except Exception as e:
             self.last_error = "audio: " + repr(e)
-            self.available = False
+            # The audio engine plays instead, perhaps on the very device that it
+            # keeps for itself; then our own way out is not needed.
+            self.available = self._bus is not None and _live.board().live
 
     # ---- the audio engine plays instead (livesound.py) ----
     def live_state(self):
@@ -1416,7 +1418,13 @@ class SFEngine(object):
         return ((sf.sample_data, (sf.path, sf.sample_offset) if sf.path else None),)
 
     def live_changed(self, on):
-        pass                        # the audio thread looks for itself, see _resting
+        # The audio thread looks for itself, see _resting. Without one, because the
+        # device was taken when we started, try again now that the engine is gone.
+        if not on and self.available and self._thread is None:
+            try:
+                self._open_audio()
+            except Exception as e:
+                self.last_error = "audio: " + repr(e)
 
     def live_adopt(self, groups):
         """The engine is gone: go on with the notes still held."""

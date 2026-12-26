@@ -381,3 +381,23 @@ def test_a_computer_without_a_sound_device_is_told_so():
         assert told == [["No sound device is open."]]
     finally:
         b.shutdown()
+
+
+def test_a_font_needs_no_device_of_its_own_while_the_engine_plays(rig, monkeypatch):
+    """As when the engine has the sound card to itself, in exclusive mode."""
+    b, _link = rig
+    opened = []
+
+    def taken(self):
+        opened.append(self)
+        raise RuntimeError("waveOutOpen failed: 4")
+    monkeypatch.setattr(sfengine, "_HAVE_CTYPES", True)
+    monkeypatch.setattr(sfengine.SFEngine, "_open_audio", taken)
+    assert not sfengine.SFEngine(FONT).available        # nobody plays: say so
+    b.hold(True)
+    assert until(lambda: b.live)
+    font = sfengine.SFEngine(FONT)
+    assert font.available and until(lambda: font._bus.live)
+    del opened[:]
+    b._drop()
+    assert font in opened                               # and tries again by itself
