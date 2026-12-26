@@ -381,7 +381,9 @@ def scenario(nvda, pad, results, args):
         assert not silent, "no voice while holding " + ", ".join(silent)
         wait_for("every voice being released",
                  lambda: not run("len(addon._active_voices)"), 5)
-        bad = run("RAISED[:5]", thread="any")
+        # the runner has no sound card, and the add-on finds that out for itself
+        bad = run("[r for r in RAISED if 'device could not be opened' not in r['text']][:5]",
+                  thread="any")
         assert not bad, "raised while playing: %s" % bad
     results.check("letters, Shift and Alt play and release notes", notes)
 
@@ -452,6 +454,7 @@ def scenario(nvda, pad, results, args):
                             ("chooseRhythm", "shift+y"), ("openPractice", "alt+b"),
                             ("effectsRack", "alt+shift+f"),
                             ("loadSounds", "alt+shift+k"),
+                            ("reportLatency", "alt+shift+r"),
                             ("openNoteEditorWindow", "alt+n"),
                             ("openMidiToolsWindow", "alt+g")):
             pad.focus()
@@ -517,6 +520,24 @@ def scenario(nvda, pad, results, args):
         return "%d commands" % len(names)
     results.check("every command runs and closes", every_command)
 
+    def no_sound_card():
+        """Latency report and device test say what is the matter."""
+        said = []
+        for chord in ("alt+shift+r", "alt+shift+t"):
+            pad.focus()
+            mark = nvda.mark()
+            keys.press("capslock+" + chord)
+            said.append(nvda.wait_said(mark, "No sound device is open", 12))
+        return "; ".join(said)
+    results.check("latency report and device test without a sound card say so", no_sound_card)
+
+    has_engine = os.path.isfile(os.path.join(run(ADDON_DIR), "engine", "maqamengine.exe"))
+    if has_engine:
+        results.check("the live keyboard plays through the engine", live_engine, nvda, pad)
+        results.check("notes play and end with the engine", notes)
+    results.check("Load sounds: a Korg set is opened, played and used", load_sounds,
+                  nvda, pad, os.path.join(args.work, "Riad.SET"), has_engine)
+
     results.check("the BASS plug-in helper starts without Python installed",
                   bass_host, nvda)
     results.check("the 32-bit BASS plug-in helper starts", bass_host32, nvda)
@@ -531,6 +552,87 @@ def scenario(nvda, pad, results, args):
         time.sleep(0.4)
         assert pad.text().lower() == before.lower() + "a", "Notepad holds %r" % pad.text()
     results.check("typing works normally with play mode off", typing)
+
+
+LIVE = """
+from importlib import import_module as _im
+_p = type(addon).__module__
+LINK = _im(_p + '.enginelink').get_link()
+BOARD = _im(_p + '.livesound').board()
+def peak():
+    m = LINK.request('meter.get', {}).wait(5)['live']
+    return max(m['peakL'], m['peakR'])
+"""
+
+
+def live_engine(nvda, pad):
+    """With the engine on its silent device, a key must make sound there, and
+    letting it go must end it."""
+    run = nvda.run
+    run(LIVE)
+    run("LINK.start_and_wait(30)", timeout=40, thread="any")
+    run("LINK.request('device.open', {'type': 'null'}).wait(15)", thread="any")
+    run("BOARD.hold(True)")
+    wait_for("the keyboard joining the engine", lambda: run("BOARD.live", thread="any"), 20)
+    pad.focus()
+    if not run("addon.play_mode"):
+        run("addon.script_togglePlayMode(None)")
+    wait_for("silence", lambda: run("peak()", thread="any") < -80, 10)
+    keys.send("a", True)
+    try:
+        wait_for("the note sounding in the engine",
+                 lambda: run("peak()", thread="any") > -50, 5, 0.05)
+        loud = run("peak()", thread="any")
+        inside = run("LINK.request('live.board', {'o': 'stat'}).wait(5)", thread="any")
+    finally:
+        keys.send("a", False)
+    wait_for("the note ending", lambda: run("peak()", thread="any") < -80, 15)
+    assert inside.get("voices"), "the engine holds no voice: %s" % inside
+    return "peak %.0f dB; %s" % (loud, inside.get("key"))
+
+
+def load_sounds(nvda, pad, folder, has_engine):
+    """A small set made here, with one instrument and one kit in it."""
+    import pathlib
+    root = os.path.dirname(os.path.dirname(HERE))
+    sys.path[:0] = [os.path.dirname(HERE), os.path.join(root, "globalPlugins", "maqamKeyboard")]
+    from test_soundsets_korgpa import make_set
+    if not os.path.isdir(folder):
+        make_set(pathlib.Path(folder))
+    run = nvda.run
+    pad.focus()
+    mark = nvda.mark()
+    keys.press("capslock+alt+shift+k")
+    wait_for("the sounds window", lambda: run("addon._dialog_open"), 10)
+    time.sleep(1)
+    run("""
+import wx
+D = next(w for w in wx.GetTopLevelWindows() if type(w).__name__ == 'LoadSoundsDialog')
+wx.CallAfter(D._load, %r)""" % os.path.abspath(folder))
+    said = [nvda.wait_said(mark, "Loaded Riad.*Instruments: 2.*Drum kits: 1", 30)]
+    names = run("[D.list.GetString(i) for i in range(D.list.GetCount())]")
+    row = next(i for i, n in enumerate(names) if n.startswith("Oud Riad"))
+    run("D.list.SetFocus(); D.list.SetSelection(%d)" % row)
+    mark = nvda.mark()
+    run("wx.CallAfter(D.onUse, None)")
+    said.append(nvda.wait_said(mark, "now plays Oud Riad", 30))
+    for _ in range(4):
+        if user32.GetForegroundWindow() == pad.hwnd:
+            break
+        keys.press("escape")
+        time.sleep(0.4)
+    pad.focus()
+    if not run("addon.play_mode"):
+        run("addon.script_togglePlayMode(None)")
+    if has_engine:
+        time.sleep(1)
+        keys.send("d", True)
+        try:
+            wait_for("the loaded sound sounding", lambda: run("peak()", thread="any") > -60, 8)
+        finally:
+            keys.send("d", False)
+    run("addon.script_resetAll(None)")
+    return " / ".join(said)[:500]
 
 
 def bass_host(nvda):

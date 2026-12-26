@@ -462,18 +462,20 @@ s.render(%r, fmt='wav32f', done=DONE.append)""" % path)
         results.check("studio: the search survives crashing and hanging plug-ins", crashing)
 
         def trouble():
-            """A plug-in in its own process crashes while the project plays."""
+            """Plug-ins get a process of their own unasked; one crashes while the project plays."""
             one = run("next(d for d in s.catalogue.found if 'trouble' in d['name'].lower()"
                       " and d['format'] == 'clap' and d.get('bits') == 64)")
             mark = nvda.mark()
-            run("s.add_track('Trouble'); s.add_fx(%r, isolated=True); "
+            run("s.add_track('Trouble'); s.add_fx(%r); "
                 "s.insert_midi_item(); s.add_note(6900, 4.0, 0.8, 0.0)" % one)
             nvda.wait_said(mark, "trouble.* loaded", 60)
+            assert run("s._track().fx[0].isolated"), "it is not in a process of its own"
             run("s.play_stop()")
             wait_for("playing", lambda: run("s.transport") == "playing", 8)
             fid = run("s._track().fx[0].id")
             run("E.get_link().notify('fx.param', {'fx': %r, 'index': 2, 'value': 0.7})" % fid)
             said = nvda.wait_said(mark, "crashed", 20)
+            assert "trouble" in said.lower(), "the plug-in is not named: " + said
             assert run("s.transport") == "playing", "the music stopped"
             run("s.play_stop()")
             return said

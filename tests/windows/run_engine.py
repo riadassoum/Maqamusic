@@ -204,7 +204,12 @@ def check_plugin(results, eng, folder, desc, isolated=False):
             data = eng.ask("fx.state", fx="f")["data"]
             eng.ask("fx.param", fx="f", index=p["index"], value=0.75)
             eng.ask("fx.state", fx="f", data=data)
-            back = eng.ask("fx.param", fx="f", index=p["index"])
+            # some plug-ins take a state over a little later, on their own thread
+            for _ in range(30):
+                back = eng.ask("fx.param", fx="f", index=p["index"])
+                if abs(back["value"] - 0.25) < 0.02:
+                    break
+                time.sleep(0.1)
             assert abs(back["value"] - 0.25) < 0.02, "%s came back as %s" % (p["name"], back)
             return "%d parameters; %s restored" % (len(params), p["name"])
         results.check(label + ": parameters and saved state", state)
@@ -333,8 +338,19 @@ def level_handles(eng, folder):
         eng.ask("transport.play")
         time.sleep(0.3)
         eng.ask("transport.stop")
+    def missing():
+        try:
+            eng.ask("device.open", type="wasapi", output="no such device")
+        except AssertionError:
+            pass
+        try:
+            eng.ask("device.open", type="wasapi")       # none at all on a runner
+        except AssertionError:
+            pass
+        eng.ask("device.open", type="null")
     steps = [("opening the device", lambda: eng.ask("device.open", type="null")),
              ("the list of devices", lambda: eng.ask("device.list")),
+             ("a device that is not there", missing),
              ("a new project", lambda: eng.ask("project.reset")),
              ("a track", lambda: (track(), eng.ask("project.reset"))),
              ("an instrument", lambda: (track(), eng.ask(

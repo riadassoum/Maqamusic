@@ -43,11 +43,6 @@ jobs:
           echo "engine=$(test -f engine/src/rpc/main.cpp && echo yes || echo no)" >> "$GITHUB_OUTPUT"
           echo "host=$(test -f engine/src/host/host.cpp && echo yes || echo no)" >> "$GITHUB_OUTPUT"
 
-      - name: Python tests
-        run: |
-          python -m pip install --quiet pytest numpy
-          if ls tests/test_*.py >/dev/null 2>&1; then python -m pytest tests -q; else echo "No Python tests yet."; fi
-
       - name: Install the compilers
         if: ${{ !cancelled() && steps.look.outputs.engine == 'yes' }}
         run: |
@@ -62,6 +57,13 @@ jobs:
           if ls engine/tests/test_*.cpp >/dev/null 2>&1; then engine/build-native/mqtests; else echo "No engine tests yet."; fi
           if [ "${{ steps.look.outputs.host }}" = yes ]; then engine/build-native/tests/plugins/hosttests engine/build-native; fi
 
+      # after the engine, because many of them speak to it
+      - name: Python tests
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install --quiet pytest numpy playwright
+          python -m pytest tests -q -rs
+
       - name: Build the engine for Windows, 64 and 32 bits
         if: ${{ !cancelled() && steps.look.outputs.engine == 'yes' }}
         run: |
@@ -70,9 +72,6 @@ jobs:
               -DCMAKE_TOOLCHAIN_FILE="$PWD/engine/cmake/mingw$bits.cmake"
             cmake --build engine/build-$bits
           done
-          mkdir -p globalPlugins/maqamKeyboard/engine
-          cp engine/build-64/maqamengine.exe engine/build-32/maqamengine32.exe \
-            globalPlugins/maqamKeyboard/engine/
 
       - name: Upload the engine builds
         if: ${{ !cancelled() && steps.look.outputs.engine == 'yes' }}
@@ -92,6 +91,7 @@ jobs:
 
       # the later steps run even after a failed test, so that one fault does not
       # hide what the Windows jobs would have found
+      # with the engine programs of the repository: what is tested is what ships
       - name: Build the add-on
         if: ${{ !cancelled() }}
         run: python build.py
@@ -171,7 +171,7 @@ jobs:
     needs: linux
     if: ${{ !cancelled() && needs.linux.outputs.engine == 'yes' }}
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -196,7 +196,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory shipped | Out-Null
-          Copy-Item built/build-64/maqamengine.exe, built/build-32/maqamengine32.exe shipped
+          Copy-Item globalPlugins/maqamKeyboard/engine/*.exe shipped
           & built/build-64/tests/plugins/hosttests.exe built/build-64 built/build-32 --engine32 shipped/maqamengine32.exe
           if ($LASTEXITCODE) { "FAILED, exit code $LASTEXITCODE"; exit 1 }
 
@@ -210,6 +210,25 @@ jobs:
           $folders = Get-ChildItem built -Recurse -Directory -Filter plugins | ForEach-Object { "--plugins"; $_.FullName }
           $real = @(if ("${{ needs.linux.outputs.host }}" -eq "yes") { "--real" })
           python tests/windows/run_engine.py --engine shipped/maqamengine.exe --out engine-logs @real @folders
+
+      - name: The live keyboard on the shipped engine, with plug-in files
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pytest
+          $env:MAQAM_TEST_PLUGINS64 = "$PWD/built/build-64"
+          $env:MAQAM_TEST_PLUGINS32 = "$PWD/built/build-32"
+          python -m pytest tests/test_host_live.py -v -rs
+
+      # figures to read, not a test: these machines are shared and slow
+      - name: What plug-ins in a process of their own cost
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory engine-logs -Force | Out-Null
+          & built/build-64/tests/plugins/hosttests.exe built/build-64 built/build-32 --engine32 shipped/maqamengine32.exe --only cost 2>&1 | Tee-Object engine-logs/cost.txt
 
       - name: Upload the logs
         if: always()
@@ -253,7 +272,7 @@ jobs:
     needs: linux
     if: ${{ !cancelled() }}
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -286,7 +305,7 @@ jobs:
       - name: Install it in NVDA and play it
         shell: pwsh
         run: |
-          python -m pip install --quiet numpy
+          python -m pip install --quiet numpy pytest
           $addon = (Get-ChildItem addon/*.nvda-addon)[0].FullName
           python tests/windows/run_nvda.py --addon $addon --nvda nvda-${{ matrix.nvda }} --out nvda-logs ${{ needs.linux.outputs.host == 'yes' && '--real --odd built/build-64/plugins-odd' || '' }}
 

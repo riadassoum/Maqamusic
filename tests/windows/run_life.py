@@ -131,8 +131,10 @@ import config, inputCore, os, globalVars
 c = config.conf['maqamKeyboard']
 for k, v in %r.items():
     c[k] = v
-inputCore.manager.userGestureMap.add('kb:nvda+control+shift+f11', type(addon).__module__,
-                                     'GlobalPlugin', 'togglePlayMode')
+for key in ('f7', 'f11'):
+    inputCore.manager.userGestureMap.add('kb:nvda+control+shift+' + key,
+                                         type(addon).__module__, 'GlobalPlugin',
+                                         'togglePlayMode')
 inputCore.manager.userGestureMap.save()
 addon.script_togglePlayMode(None)
 addon.script_savePreset1(None)
@@ -185,14 +187,14 @@ addon.script_toggleRecord(None)""" % SETTINGS)
         time.sleep(1)
         got = n.run("len(addon.recorded)")
         assert got == kept["notes"], "%d of %d recorded notes came back" % (got, kept["notes"])
-        # F11, because play mode keeps the keys it uses itself from every other
-        # command, even from one the user has put there
-        for on in (True, False):
-            pad.focus()
-            keys.press("capslock+control+shift+f11")
-            wait_for("the user's own key switching the keyboard",
-                     lambda: n.run("addon.play_mode") == on, 5)
-        return "%d settings, preset, recording, own key" % len(SETTINGS)
+        # play mode uses F7 itself, and must still leave it to the user's choice
+        for key in ("f11", "f7"):
+            for on in (True, False):
+                pad.focus()
+                keys.press("capslock+control+shift+" + key)
+                wait_for("the user's own key %s turning the keyboard %s" % (
+                    key, "on" if on else "off"), lambda: n.run("addon.play_mode") == on, 5)
+        return "%d settings, preset, recording, own keys" % len(SETTINGS)
     if used:
         results.check("the upgrade keeps settings, presets, recordings and own keys", still_there)
     else:
