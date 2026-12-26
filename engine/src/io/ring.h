@@ -84,7 +84,9 @@ private:
 #ifdef _WIN32
         // Awake for microseconds at a time, but then at once.
         DWORD task = 0;
-        if (!AvSetMmThreadCharacteristicsW(L"Pro Audio", &task)) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+        HANDLE mm = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
+        struct Back { HANDLE h; ~Back() { if (h) AvRevertMmThreadCharacteristics(h); } } back{mm};
+        if (!mm) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 #endif
         uint64_t tail = word(64).load();
         std::string s;

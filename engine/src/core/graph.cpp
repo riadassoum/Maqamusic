@@ -121,7 +121,7 @@ Processor::~Processor() {
 void Processor::work(int worker) {
 #ifdef _WIN32
     DWORD task = 0;
-    AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
+    struct Back { HANDLE h; ~Back() { if (h) AvRevertMmThreadCharacteristics(h); } } back{AvSetMmThreadCharacteristicsW(L"Pro Audio", &task)};
 #else
     sched_param sp{};
     sp.sched_priority = 5;

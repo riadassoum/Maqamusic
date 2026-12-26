@@ -230,8 +230,14 @@ bool Device::open(const DeviceRequest& rq, Callback cb, std::string& err) {
         c.notificationCallback = Impl::note;
         c.pUserData = &p;
         closing_ = false;
+        memset(&p.dev, 0, sizeof p.dev);
         r = ma_device_init(&p.ctx, &c, &p.dev);
         p.devOk = r == MA_SUCCESS;
+#ifdef _WIN32
+        // miniaudio 0.11.26 forgets this one event when the system refuses the
+        // device; every other way out clears the structure.
+        if (!p.devOk && p.dev.stopEvent) ma_event_uninit(&p.dev.stopEvent);
+#endif
         return p.devOk;
     };
     auto fast = [&] { return p.dev.playback.internalPeriodSizeInFrames < p.dev.playback.internalSampleRate * 95 / 10000; };
@@ -243,7 +249,10 @@ bool Device::open(const DeviceRequest& rq, Callback cb, std::string& err) {
     // the classic 10 ms path when that is less than asked for, so each size is
     // tried and what really came out decides.
     for (size_t i = 0; i < tries.size(); ++i) {
-        if (!attempt(tries[i])) continue;
+        if (!attempt(tries[i])) {
+            if (r == MA_NO_DEVICE) break;          // no other size will find one
+            continue;
+        }
         if (i + 1 == tries.size() || fast()) break;
         closing_ = true;
         ma_device_uninit(&p.dev);
