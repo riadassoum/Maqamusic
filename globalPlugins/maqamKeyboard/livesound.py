@@ -371,6 +371,7 @@ class Board(object):
         self.device_params = lambda: {}  # what to open it with; latency.py sets this
         self.on_event = None            # fn(name, data): device.tuned, .changed, .lost ...
         self.last_error = ""
+        self.no_device = False          # the last try found no device that opens
         self._numbers = itertools.count(1)
         self._voices = itertools.count(1)
         self._buses = set()
@@ -577,7 +578,9 @@ class Board(object):
     def _open(self):
         status = self.link.request("device.status", {}).wait(5.0)
         if not status.get("open"):          # the studio may have opened it already
+            self.no_device = True
             status = self.link.request("device.open", self.device_params()).wait(15.0)
+        self.no_device = False
         self.device = status
         self._up = True
         for b in list(self._buses):

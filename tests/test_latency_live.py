@@ -142,8 +142,8 @@ def test_the_engine_dies_and_comes_back(rig):
     drone = m.add_voice(110.0, [1], 1.0, True, loop=True)
     assert not m._voices
     link._process.kill()
-    assert until(lambda: not m._bus.live, 5)
-    assert len(m._voices) == 1                          # the drone goes on in Python
+    # The engine can be back before anybody looks, so the drone is the witness.
+    assert until(lambda: len(m._voices) == 1, 5)        # it goes on in Python
     v = m.add_voice(220.0, [1], 1.0, True, loop=True)
     assert v in m._voices or isinstance(v, livesound.RemoteVoice)
     assert until(lambda: m._bus.live, 20), b.last_error
@@ -353,3 +353,31 @@ def test_bluetooth_is_named():
     assert any("Bluetooth" in s for s in latency.describe(st, {}, True))
     assert latency.news("device.tuned", {"latencyMs": 8.0}).count("8") == 1
     assert latency.news("device.changed", {}) == ""
+
+
+def test_a_computer_without_a_sound_device_is_told_so():
+    class Link(object):
+        ready = True
+
+        def request(self, method, params):
+            class Reply(object):
+                def wait(self, _timeout):
+                    if method == "device.open":
+                        raise RuntimeError("Nothing there.")
+                    return {}
+            return Reply()
+
+        def notify(self, *a):
+            pass
+        add_listener = remove_listener = notify
+    b = livesound.Board()
+    b.start(Link())
+    try:
+        b.hold(True)
+        assert until(lambda: b.no_device)
+        told = []
+        latency.report(b.link, b, told.append)
+        assert until(lambda: told)
+        assert told == [["No sound device is open."]]
+    finally:
+        b.shutdown()

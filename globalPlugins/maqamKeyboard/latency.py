@@ -246,6 +246,9 @@ def report(link, board, done):
                     live["key"] = board.last_key
         except Exception:
             status = {}
+        if not board.live and getattr(board, "no_device", False):
+            done([_("No sound device is open.")])
+            return
         done(describe(status, live, board.live))
     threading.Thread(target=run, daemon=True, name="maqamLatencyReport").start()
 

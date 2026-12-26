@@ -1073,6 +1073,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         board = LIVESOUND.board()
         if not board.live:
             board.hold(True)
+            if getattr(board, "no_device", False):
+                # Trying again in a moment would not help before one is connected.
+                self._msg(_("No sound device is open."))
+                return
             # Translators: the test needs the audio engine, which has just been started
             self._msg(_("The audio engine is starting. Try again in a moment."))
             return

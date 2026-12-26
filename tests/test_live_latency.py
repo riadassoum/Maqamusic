@@ -8,7 +8,7 @@ import pytest
 
 class Board(object):
     def __init__(self):
-        self.calls, self.live = [], True
+        self.calls, self.live, self.no_device = [], True, False
 
     def __getattr__(self, name):
         if name.startswith("_"):
@@ -75,6 +75,10 @@ def test_the_commands(env, wired):
     env.chord("NVDA+alt+shift+t")
     env.pump()
     assert "Try again" in env.spoken[-1] and len(wired.tests) == 1
+    wired.board.no_device = True            # a computer without a sound card
+    env.chord("NVDA+alt+shift+t")
+    env.pump()
+    assert env.spoken[-1] == "No sound device is open." and len(wired.tests) == 1
 
 
 def test_the_setting(env, wired):
