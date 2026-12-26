@@ -403,8 +403,10 @@ s.render(%r, fmt='wav32f', done=DONE.append)""" % path)
         """Type a path into the file dialog that a key has just opened."""
         wait_for("the file dialog for " + what, lambda: not in_studio(), 8)
         quiet(0.8)
-        keys.type_text(path)
-        time.sleep(0.2)
+        # The path goes in whole. Letters sent one by one now and then changed
+        # places on the way through the keyboard hooks of a busy machine.
+        keys.fill_focused(path)
+        time.sleep(0.3)
         keys.press("enter")
 
     def keep():

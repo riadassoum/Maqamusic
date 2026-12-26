@@ -5,6 +5,7 @@ It goes in the scratchpad of a throw-away portable copy and is never shipped.
 It runs whatever Python it is sent on a loopback port, so it must never be
 installed anywhere but a disposable test machine."""
 
+import faulthandler
 import json
 import os
 import socketserver
@@ -48,7 +49,8 @@ def _watch_exceptions():
         if line is None:
             line = next((p[0] for i, p in enumerate(code.co_positions())
                          if i == offset // 2), None)
-        RAISED.append({"type": type(exc).__name__, "text": str(exc)[:300],
+        RAISED.append({"type": type(exc).__name__,
+                       "text": str(exc)[:300] + repr(getattr(exc, "doc", ""))[:300],
                        "file": os.path.basename(code.co_filename), "line": line,
                        "function": code.co_qualname})
 
@@ -61,6 +63,19 @@ def _addon():
         if type(p).__module__.split(".")[-1] == "maqamKeyboard":
             return p
     return None
+
+
+def dump_stacks(seconds=4):
+    """From now on write every thread's stack to a file, again and again: should
+    NVDA not get out, the last ones show where it stands."""
+    faulthandler.dump_traceback_later(seconds, repeat=True, file=_stacks)
+
+
+_stacks = None
+if os.environ.get("MAQAMUSIC_STACKS"):
+    _stacks = open(os.environ["MAQAMUSIC_STACKS"], "a")
+    faulthandler.enable(_stacks)        # a crash in native code says where, too
+NAMESPACE["dump_stacks"] = dump_stacks
 
 
 def _run(code):

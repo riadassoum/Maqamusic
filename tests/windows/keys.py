@@ -62,13 +62,20 @@ def press_scan(*codes, hold=0.05):
         time.sleep(hold if flags == 8 else 0)
 
 
-def type_text(text):
-    """Letters as such, whatever the keyboard layout: for file names."""
-    for unit in memoryview(text.encode("utf-16-le")).cast("H"):
-        for flags in (4, 6):
-            i = _INPUT(1, _UNION(ki=_KEY(0, unit, flags, 0, 0)))
-            user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(i))
-        time.sleep(0.01)
+class _THREAD(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD)] + [
+        (n, wintypes.HWND) for n in ("active", "focus", "capture", "menu", "move", "caret")
+    ] + [("rect", wintypes.RECT)]
+
+
+def fill_focused(text):
+    """Put a text into the edit field that has the focus, in any program."""
+    info = _THREAD(cbSize=ctypes.sizeof(_THREAD))
+    user32.GetGUIThreadInfo(0, ctypes.byref(info))
+    name = ctypes.create_unicode_buffer(64)
+    user32.GetClassNameW(info.focus, name, 64)
+    assert name.value == "Edit", "the focus is in a %r" % name.value
+    user32.SendMessageW(info.focus, 0x0C, None, ctypes.c_wchar_p(text))
 
 
 _nvda_released = [0.0]

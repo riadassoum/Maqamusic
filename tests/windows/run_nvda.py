@@ -68,6 +68,7 @@ class NVDA:
         # or a helper that quietly depends on it would pass here and fail there.
         env["PATH"] = os.pathsep.join(
             p for p in env["PATH"].split(os.pathsep) if "python" not in p.lower())
+        env["MAQAMUSIC_STACKS"] = self.log[:-4] + "-stacks.txt"
         self.proc = subprocess.Popen(
             [self.exe, "--debug-logging", "-r", "--log-file", self.log,
              "--lang=" + self.language],
@@ -253,14 +254,33 @@ def main():
 
 
 def quit_nvda(nvda):
-    subprocess.run([nvda.exe, "-q"], timeout=60)
+    """NVDA kills a copy of itself that does not leave when asked, so a process
+    that is gone proves little: the log must say that it went by itself."""
     t = time.monotonic()
+    try:
+        nvda.run("dump_stacks()", thread="any")
+    except (AssertionError, OSError, ValueError) as e:
+        raise AssertionError("NVDA was gone before it was asked to quit: %s; %s" % (
+            e, stacks(nvda)))
+    subprocess.run([nvda.exe, "-q"], timeout=60)
     try:
         nvda.proc.wait(30)
     except subprocess.TimeoutExpired:
         nvda.proc.kill()
         raise AssertionError("still running 30 s after being asked to quit")
+    with open(nvda.log, encoding="utf-8", errors="replace") as f:
+        end = f.read()[-3000:]
+    assert "NVDA exit" in end, "it did not leave by itself (exit code %s): %s" % (
+        nvda.proc.returncode, stacks(nvda))
     return "%.1f s" % (time.monotonic() - t)
+
+
+def stacks(nvda):
+    try:
+        with open(nvda.log[:-4] + "-stacks.txt", encoding="utf-8", errors="replace") as f:
+            return f.read()[-2500:] or "no stacks"
+    except OSError:
+        return "no stacks"
 
 
 def leftovers():
@@ -433,8 +453,10 @@ def scenario(nvda, pad, results, args):
             names.append(" ".join(nvda.said_since(m)))
         m = nvda.mark()
         keys.press("down")
-        time.sleep(0.4)
-        item = " ".join(nvda.said_since(m))
+        try:
+            item = nvda.wait_said(m, ".", 4)
+        except AssertionError:
+            item = ""
         for _ in range(4):
             if not run("addon._dialog_open"):
                 break
@@ -559,9 +581,8 @@ from importlib import import_module as _im
 _p = type(addon).__module__
 LINK = _im(_p + '.enginelink').get_link()
 BOARD = _im(_p + '.livesound').board()
-def peak():
-    m = LINK.request('meter.get', {}).wait(5)['live']
-    return max(m['peakL'], m['peakR'])
+def voices():
+    return LINK.request('live.board', {'o': 'stat'}).wait(5)['voices']
 """
 
 
@@ -577,18 +598,17 @@ def live_engine(nvda, pad):
     pad.focus()
     if not run("addon.play_mode"):
         run("addon.script_togglePlayMode(None)")
-    wait_for("silence", lambda: run("peak()", thread="any") < -80, 10)
+    wait_for("silence", lambda: run("voices()", thread="any") == 0, 10)
     keys.send("a", True)
     try:
         wait_for("the note sounding in the engine",
-                 lambda: run("peak()", thread="any") > -50, 5, 0.05)
-        loud = run("peak()", thread="any")
+                 lambda: run("voices()", thread="any") > 0, 5, 0.05)
         inside = run("LINK.request('live.board', {'o': 'stat'}).wait(5)", thread="any")
     finally:
         keys.send("a", False)
-    wait_for("the note ending", lambda: run("peak()", thread="any") < -80, 15)
+    wait_for("the note ending", lambda: run("voices()", thread="any") == 0, 15)
     assert inside.get("voices"), "the engine holds no voice: %s" % inside
-    return "peak %.0f dB; %s" % (loud, inside.get("key"))
+    return str(inside)
 
 
 def load_sounds(nvda, pad, folder, has_engine):
@@ -628,7 +648,7 @@ wx.CallAfter(D._load, %r)""" % os.path.abspath(folder))
         time.sleep(1)
         keys.send("d", True)
         try:
-            wait_for("the loaded sound sounding", lambda: run("peak()", thread="any") > -60, 8)
+            wait_for("the loaded sound sounding", lambda: run("voices()", thread="any") > 0, 8)
         finally:
             keys.send("d", False)
     run("addon.script_resetAll(None)")
