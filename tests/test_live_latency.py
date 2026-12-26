@@ -90,7 +90,10 @@ def test_the_setting(env, wired):
     assert wired.load("latencyMode") == wired.settings.mode == ids[1]
 
 
-def test_everything_works_without_an_engine(env, plugin):
+def test_everything_works_without_an_engine(env, monkeypatch):
+    # on Windows the shipped engine is there and would be found
+    monkeypatch.setattr(env.mod.ENGINELINK, "engine_path", lambda: None)
+    plugin = env.new_plugin()
     assert plugin._latency is None
     plugin.script_reportLatency(None)
     plugin.script_testSoundDevice(None)

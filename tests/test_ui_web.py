@@ -50,8 +50,11 @@ def page(browser):
     page.close()
 
 
-def said(page):
-    page.wait_for_timeout(60)
+def said(page, part):
+    """The announcement holding `part`; it comes a moment after the key, and on
+    a busy machine a longer moment."""
+    page.wait_for_function("p => document.querySelector('#announcer').innerText.includes(p)",
+                           arg=part, timeout=5000)
     return page.inner_text("#announcer")
 
 
@@ -78,10 +81,12 @@ def test_the_drone_sits_on_the_half_flat_tonic(page):
     sikah = [m["n"] for m in maqamat.MAQAMS].index("Sikah")
     page.evaluate("T.selectMaqam(%d)" % sikah)
     page.keyboard.press("Control+d")
-    drone = page.evaluate("T.drone().nodes[0].frequency.value")
-    assert abs(1200 * math.log2(drone / page.evaluate("T.freqForKey('KeyZ', 0)"))) < 0.1
+    # the audio thread takes the frequency over when it next runs
+    page.wait_for_function("""() => T.drone() && Math.abs(1200 * Math.log2(
+        T.drone().nodes[0].frequency.value / T.freqForKey('KeyZ', 0))) < 0.1""", timeout=5000)
     page.keyboard.press("Shift+W")
-    assert "third" in said(page) and "E half-flat" in said(page) and "Rast.5" not in said(page)
+    text = said(page, "third")
+    assert "E half-flat" in text and "Rast.5" not in text
 
 
 def test_rhythm_speed(page):
@@ -136,8 +141,7 @@ def test_a_played_back_ney_stops(page):
     page.wait_for_timeout(150)
     page.keyboard.up("a")
     page.keyboard.press("F2")
-    page.wait_for_timeout(500)
-    assert page.evaluate("T.voices.size") == 0
+    page.wait_for_function("T.voices.size === 0", timeout=3000)
     page.keyboard.press("F3")
     page.wait_for_function("T.voices.size === 1", timeout=3000)
     page.wait_for_function("T.voices.size === 0", timeout=3000)
@@ -145,7 +149,7 @@ def test_a_played_back_ney_stops(page):
 
 def test_first_press_of_reverb_turns_it_off(page):
     page.keyboard.press("Control+Shift+V")
-    assert said(page) == "Reverb off"
+    assert said(page, "Reverb") == "Reverb off"
 
 
 def test_help_dialog_takes_and_returns_the_focus(page):
