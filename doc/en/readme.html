@@ -278,7 +278,7 @@ tbody th{font-weight:normal;background:none}
 <p>Press <kbd>NVDA+Alt+Shift+V</kbd>. The first time it starts the support for plug-ins and tells you what is ready; pressed again it opens the menu, where you can open a plug-in file, scan a folder, change presets and controls, save an instrument's whole sound under a name, and build a chain of effects. After a crash the menu begins with "Load it again".</p>
 
 <h3>Quarter tones in plug-ins</h3>
-<p>Most plug-ins know only the twelve keys of the piano, so Maqamusic finds a way to bring each quarter tone to them: by tuning each note, by a pitch bend of its own for each note, by MPE, or by playing a chord on several copies of the plug-in. It chooses by itself. If a plug-in can play quarter tones only one note at a time, it tells you. You can choose the way yourself under "More", "How quarter tones reach it". If an instrument on the live keyboard sounds out of tune, look at "Pitch bend range of this instrument" in its menu: the number must be the same as in the plug-in, and is usually 2.</p>
+<p>Most plug-ins know only the twelve keys of the piano, so Maqamusic finds a way to bring each quarter tone to them: by tuning each note, by a pitch bend of its own for each note, by MPE, or by playing a chord on several copies of the plug-in, which needs more memory and more of the processor. It chooses by itself. If a plug-in can play quarter tones only one note at a time, it tells you. You can choose the way yourself under "More", "How quarter tones reach it". If an instrument on the live keyboard sounds out of tune, look at "Pitch bend range of this instrument" in its menu: the number must be the same as in the plug-in, and is usually 2.</p>
 
 <h2 id="studio">The studio</h2>
 <p>Open it with <kbd>NVDA+Alt+Shift+D</kbd> while the keyboard is on. It is a window with two lists, the tracks and the items of the chosen track; Tab goes from one to the other. An item is a piece of music on a track, either notes or recorded sound. Its keys follow the habits of Reaper with the OSARA extension where there is one to follow, so if you know those, you will feel at home.</p>
@@ -414,6 +414,8 @@ tbody th{font-weight:normal;background:none}
 <dd>The keyboard is off. Press <kbd>NVDA+Shift+P</kbd>. All other commands need it on, unless you gave them a key of your own in Input Gestures.</dd>
 <dt>There is no sound.</dt>
 <dd>Press <kbd>NVDA+Ctrl+T</kbd>. It plays a test note and says which engine is active. Check that other programs are heard, and that Windows sends sound to the right device.</dd>
+<dt>NVDA says "No sound device is open."</dt>
+<dd>Windows has no working sound device for Maqamusic, so there is no delay to report or to test. Connect one, or choose one in the sound settings of Windows, and try again.</dd>
 <dt>The sound crackles.</dt>
 <dd>Leave Latency on Automatic and play for a minute; it adjusts itself. If it goes on, choose Balanced or Safest.</dd>
 <dt>Notes come late.</dt>
